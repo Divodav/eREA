@@ -3,14 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../core/services/location_service.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_logo.dart';
 import '../../../core/widgets/provider_card.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/router/app_router.dart';
-import '../../../domain/entities/category_entity.dart';
-import '../../../domain/entities/provider_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import '../bloc/home_cubit.dart';
 import '../bloc/home_state.dart';
 
@@ -86,8 +84,8 @@ class _ReaAppBar extends StatelessWidget {
               GestureDetector(
                 onTap: () => context.go(AppRoutes.search),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
                     color: ReaColors.dark,
                     borderRadius: BorderRadius.circular(12),
@@ -126,13 +124,13 @@ class _CategoriesSection extends StatelessWidget {
         child: BlocBuilder<HomeCubit, HomeState>(
           builder: (context, state) {
             if (state is HomeLoading) {
-              return _ShimmerRow(count: 3, height: 100);
+              return const _ShimmerRow(count: 3, height: 100);
             }
             if (state is HomeLoaded) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Que recherchez-vous ?', style: ReaTextStyles.h4),
+                  const Text('Que recherchez-vous ?', style: ReaTextStyles.h4),
                   const SizedBox(height: 12),
                   Row(
                     children: state.categories
@@ -180,7 +178,7 @@ class _NearbySection extends StatelessWidget {
         child: BlocBuilder<HomeCubit, HomeState>(
           builder: (context, state) {
             if (state is HomeLoading) {
-              return _ShimmerList(count: 2);
+              return const _ShimmerList(count: 2);
             }
             if (state is HomeLoaded) {
               final providers = state.selectedCategory != null
@@ -196,12 +194,11 @@ class _NearbySection extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
+                      const Row(
                         children: [
                           Text('Près de vous', style: ReaTextStyles.h4),
-                          const SizedBox(width: 6),
-                          const Text('📍',
-                              style: TextStyle(fontSize: 16)),
+                          SizedBox(width: 6),
+                          Text('📍', style: TextStyle(fontSize: 16)),
                         ],
                       ),
                       TextButton(
@@ -230,8 +227,7 @@ class _NearbySection extends StatelessWidget {
                                 )
                               : null,
                           onTap: () => context.push(
-                            AppRoutes.providerProfile
-                                .replaceAll(':id', p.id),
+                            AppRoutes.providerProfile.replaceAll(':id', p.id),
                           ),
                           onFavoriteTap: () {},
                           onBookTap: () {},
@@ -262,11 +258,11 @@ class _TopRatedSection extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  const Row(
                     children: [
                       Text('Les mieux notés', style: ReaTextStyles.h4),
-                      const SizedBox(width: 6),
-                      const Text('⭐', style: TextStyle(fontSize: 16)),
+                      SizedBox(width: 6),
+                      Text('⭐', style: TextStyle(fontSize: 16)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -280,8 +276,7 @@ class _TopRatedSection extends StatelessWidget {
                         return _TopRatedCard(
                           provider: p,
                           onTap: () => context.push(
-                            AppRoutes.providerProfile
-                                .replaceAll(':id', p.id),
+                            AppRoutes.providerProfile.replaceAll(':id', p.id),
                           ),
                         );
                       },
@@ -316,7 +311,7 @@ class _TopRatedCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -358,12 +353,12 @@ class _TopRatedCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             if (provider.isVerified)
-              Row(
+              const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.verified_rounded,
+                  Icon(Icons.verified_rounded,
                       color: ReaColors.yellow, size: 12),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4),
                   Text('Vérifié', style: ReaTextStyles.caption),
                 ],
               ),

@@ -30,4 +30,4 @@ dart pub get
 dart run melos list
 ```
 
-Les packages partagés sont volontairement initialisés sans migration de code. Leur extraction progressive fait partie des prochaines phases, afin de préserver le comportement actuel du client.
+L'application cliente consomme déjà `erea_models` (entités de domaine), `erea_ui` (thème eREA) et `erea_core` (constantes et utilitaires). Les autres packages seront enrichis progressivement, sans dupliquer la logique entre les futures applications.

@@ -11,6 +11,8 @@
 **/.pub/
 **/build/
 **/coverage/
+**/pubspec_overrides.yaml
+packages/**/pubspec.lock
 
 # Android local signing and SDK configuration
 **/android/local.properties

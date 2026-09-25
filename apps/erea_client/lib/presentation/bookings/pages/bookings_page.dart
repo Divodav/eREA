@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/booking_status_badge.dart';
-import '../../../domain/entities/booking_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import '../../../core/router/app_router.dart';
 
 class BookingsPage extends StatefulWidget {
@@ -32,50 +31,72 @@ class _BookingsPageState extends State<BookingsPage>
   // Mock bookings — TODO: charger depuis Supabase
   List<BookingEntity> get _activeBookings => [
         BookingEntity(
-          id: 'b1', clientId: 'c1', providerId: 'p1', serviceId: 's1',
+          id: 'b1',
+          clientId: 'c1',
+          providerId: 'p1',
+          serviceId: 's1',
           status: BookingStatus.confirmed,
           scheduledAt: DateTime.now().add(const Duration(days: 1, hours: 3)),
           mode: 'at_home',
           clientAddress: '12 Av. Kasa-Vubu',
-          servicePrice: 10, travelFee: 2, totalAmount: 12,
+          servicePrice: 10,
+          travelFee: 2,
+          totalAmount: 12,
           createdAt: DateTime.now().subtract(const Duration(hours: 2)),
         ),
         BookingEntity(
-          id: 'b2', clientId: 'c1', providerId: 'p2', serviceId: 's2',
+          id: 'b2',
+          clientId: 'c1',
+          providerId: 'p2',
+          serviceId: 's2',
           status: BookingStatus.pending,
           scheduledAt: DateTime.now().add(const Duration(days: 3)),
           mode: 'at_provider',
-          servicePrice: 15, totalAmount: 15,
+          servicePrice: 15,
+          totalAmount: 15,
           createdAt: DateTime.now().subtract(const Duration(hours: 5)),
         ),
       ];
 
   List<BookingEntity> get _pastBookings => [
         BookingEntity(
-          id: 'b3', clientId: 'c1', providerId: 'p1', serviceId: 's3',
+          id: 'b3',
+          clientId: 'c1',
+          providerId: 'p1',
+          serviceId: 's3',
           status: BookingStatus.done,
           scheduledAt: DateTime.now().subtract(const Duration(days: 5)),
           mode: 'at_provider',
-          servicePrice: 10, totalAmount: 10,
+          servicePrice: 10,
+          totalAmount: 10,
           createdAt: DateTime.now().subtract(const Duration(days: 6)),
         ),
         BookingEntity(
-          id: 'b4', clientId: 'c1', providerId: 'p3', serviceId: 's4',
+          id: 'b4',
+          clientId: 'c1',
+          providerId: 'p3',
+          serviceId: 's4',
           status: BookingStatus.done,
           scheduledAt: DateTime.now().subtract(const Duration(days: 12)),
           mode: 'at_home',
-          servicePrice: 20, travelFee: 2, totalAmount: 22,
+          servicePrice: 20,
+          travelFee: 2,
+          totalAmount: 22,
           createdAt: DateTime.now().subtract(const Duration(days: 13)),
         ),
       ];
 
   List<BookingEntity> get _cancelledBookings => [
         BookingEntity(
-          id: 'b5', clientId: 'c1', providerId: 'p2', serviceId: 's1',
+          id: 'b5',
+          clientId: 'c1',
+          providerId: 'p2',
+          serviceId: 's1',
           status: BookingStatus.cancelledByClient,
           scheduledAt: DateTime.now().subtract(const Duration(days: 2)),
           mode: 'at_provider',
-          servicePrice: 10, totalAmount: 10,
+          servicePrice: 10,
+          totalAmount: 10,
           createdAt: DateTime.now().subtract(const Duration(days: 4)),
         ),
       ];
@@ -104,11 +125,14 @@ class _BookingsPageState extends State<BookingsPage>
         controller: _tabController,
         children: [
           _BookingsList(
-              bookings: _activeBookings, emptyMessage: 'Aucune réservation en cours'),
+              bookings: _activeBookings,
+              emptyMessage: 'Aucune réservation en cours'),
           _BookingsList(
-              bookings: _pastBookings, emptyMessage: 'Aucune prestation passée'),
+              bookings: _pastBookings,
+              emptyMessage: 'Aucune prestation passée'),
           _BookingsList(
-              bookings: _cancelledBookings, emptyMessage: 'Aucune réservation annulée'),
+              bookings: _cancelledBookings,
+              emptyMessage: 'Aucune réservation annulée'),
         ],
       ),
     );
@@ -168,7 +192,7 @@ class _BookingCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -180,7 +204,7 @@ class _BookingCard extends StatelessWidget {
           // Header
           Row(
             children: [
-              CircleAvatar(
+              const CircleAvatar(
                 radius: 20,
                 backgroundColor: ReaColors.grey,
                 child: Text('KB', style: ReaTextStyles.bodySmall),
@@ -190,7 +214,7 @@ class _BookingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Kevin Barber', style: ReaTextStyles.labelLarge),
+                    const Text('Kevin Barber', style: ReaTextStyles.labelLarge),
                     Text('Réf : ${booking.id}', style: ReaTextStyles.caption),
                   ],
                 ),
@@ -236,8 +260,8 @@ class _BookingCard extends StatelessWidget {
                 OutlinedButton(
                   onPressed: () {},
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     minimumSize: Size.zero,
                     side: const BorderSide(color: Color(0xFFE5E7EB)),
                   ),
@@ -251,8 +275,8 @@ class _BookingCard extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: ReaColors.yellow,
                     foregroundColor: ReaColors.black,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     minimumSize: Size.zero,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -338,7 +362,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        left: 24, right: 24, top: 16,
+        left: 24,
+        right: 24,
+        top: 16,
       ),
       decoration: const BoxDecoration(
         color: ReaColors.white,
@@ -348,14 +374,15 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 40, height: 4,
+            width: 40,
+            height: 4,
             decoration: BoxDecoration(
               color: const Color(0xFFE5E7EB),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(height: 20),
-          Text('Évaluer la prestation', style: ReaTextStyles.h3),
+          const Text('Évaluer la prestation', style: ReaTextStyles.h3),
           const SizedBox(height: 8),
           Text(
             'Comment s\'est passée votre expérience ?',
@@ -414,11 +441,12 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               ),
               child: _isSubmitting
                   ? const SizedBox(
-                      width: 20, height: 20,
+                      width: 20,
+                      height: 20,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: ReaColors.black),
                     )
-                  : Text('Envoyer mon avis',
+                  : const Text('Envoyer mon avis',
                       style: ReaTextStyles.labelLarge),
             ),
           ),

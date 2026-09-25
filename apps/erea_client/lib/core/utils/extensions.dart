@@ -8,8 +8,7 @@ extension StringExtensions on String {
   bool get isValidEmail =>
       RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(this);
 
-  bool get isValidPhone =>
-      RegExp(r'^\+?[0-9]{8,15}$').hasMatch(this);
+  bool get isValidPhone => RegExp(r'^\+?[0-9]{8,15}$').hasMatch(this);
 }
 
 extension DoubleExtensions on double {
@@ -21,7 +20,8 @@ extension DoubleExtensions on double {
 extension DateTimeExtensions on DateTime {
   String get toDisplayDate => DateFormat('dd MMM yyyy', 'fr_FR').format(this);
   String get toDisplayTime => DateFormat('HH:mm').format(this);
-  String get toDisplayDateTime => DateFormat('dd MMM yyyy à HH:mm', 'fr_FR').format(this);
+  String get toDisplayDateTime =>
+      DateFormat('dd MMM yyyy à HH:mm', 'fr_FR').format(this);
 
   bool get isToday {
     final now = DateTime.now();
@@ -30,7 +30,9 @@ extension DateTimeExtensions on DateTime {
 
   bool get isTomorrow {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
-    return year == tomorrow.year && month == tomorrow.month && day == tomorrow.day;
+    return year == tomorrow.year &&
+        month == tomorrow.month &&
+        day == tomorrow.day;
   }
 }
 
@@ -45,7 +47,8 @@ extension ContextExtensions on BuildContext {
     ScaffoldMessenger.of(this).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? const Color(0xFFEF4444) : const Color(0xFF22C55E),
+        backgroundColor:
+            isError ? const Color(0xFFEF4444) : const Color(0xFF22C55E),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),

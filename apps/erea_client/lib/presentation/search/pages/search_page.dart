@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/provider_card.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/router/app_router.dart';
@@ -80,8 +79,8 @@ class _SearchHeader extends StatelessWidget {
                 hintText: 'Rechercher un service, un pro...',
                 hintStyle: ReaTextStyles.bodyMedium
                     .copyWith(color: const Color(0xFF9CA3AF)),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: Color(0xFF9CA3AF)),
+                prefixIcon:
+                    const Icon(Icons.search_rounded, color: Color(0xFF9CA3AF)),
                 suffixIcon: ValueListenableBuilder(
                   valueListenable: searchCtrl,
                   builder: (_, value, __) => value.text.isNotEmpty
@@ -100,8 +99,8 @@ class _SearchHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
               onChanged: (v) => context.read<SearchCubit>().search(v),
             ),
@@ -110,8 +109,7 @@ class _SearchHeader extends StatelessWidget {
           // Toggle carte / liste
           BlocBuilder<SearchCubit, SearchState>(
             builder: (context, state) {
-              final isMap =
-                  state is SearchLoaded && state.isMapView;
+              final isMap = state is SearchLoaded && state.isMapView;
               return GestureDetector(
                 onTap: () => context.read<SearchCubit>().toggleMapView(),
                 child: Container(
@@ -157,8 +155,8 @@ class _CategoryFilters extends StatelessWidget {
                       .read<SearchCubit>()
                       .applyFilters(state.filters.copyWith(categoryId: null)),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     margin: const EdgeInsets.only(right: 8),
                     decoration: BoxDecoration(
                       color: state.filters.categoryId == null
@@ -188,9 +186,8 @@ class _CategoryFilters extends StatelessWidget {
                       onTap: () {
                         final newId =
                             state.filters.categoryId == cat.id ? null : cat.id;
-                        context
-                            .read<SearchCubit>()
-                            .applyFilters(state.filters.copyWith(categoryId: newId));
+                        context.read<SearchCubit>().applyFilters(
+                            state.filters.copyWith(categoryId: newId));
                       },
                     )),
               ],
@@ -228,8 +225,8 @@ class _FilterBar extends StatelessWidget {
                   ),
                 ),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     color: state.filters.hasActiveFilters
                         ? ReaColors.yellow
@@ -336,7 +333,7 @@ class _EmptyResults extends StatelessWidget {
           children: [
             const Text('🔍', style: TextStyle(fontSize: 56)),
             const SizedBox(height: 16),
-            Text('Aucun résultat', style: ReaTextStyles.h4),
+            const Text('Aucun résultat', style: ReaTextStyles.h4),
             const SizedBox(height: 8),
             Text(
               'Essayez de modifier vos filtres ou votre recherche.',

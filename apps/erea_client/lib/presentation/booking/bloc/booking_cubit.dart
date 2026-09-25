@@ -1,6 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../domain/entities/provider_entity.dart';
-import '../../../domain/entities/service_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import 'booking_state.dart';
 
 class BookingCubit extends Cubit<BookingFlowState> {
@@ -58,7 +57,7 @@ class BookingCubit extends Cubit<BookingFlowState> {
   void goToNextStep() {
     final current = state;
     if (current is! BookingFlowActive) return;
-    final steps = BookingStep.values;
+    const steps = BookingStep.values;
     final idx = steps.indexOf(current.currentStep);
     if (idx < steps.length - 1) {
       var nextStep = steps[idx + 1];
@@ -74,7 +73,7 @@ class BookingCubit extends Cubit<BookingFlowState> {
   void goToPreviousStep() {
     final current = state;
     if (current is! BookingFlowActive) return;
-    final steps = BookingStep.values;
+    const steps = BookingStep.values;
     final idx = steps.indexOf(current.currentStep);
     if (idx > 0) {
       emit(current.copyWith(currentStep: steps[idx - 1]));
@@ -105,17 +104,26 @@ class BookingCubit extends Cubit<BookingFlowState> {
   Future<ProviderEntity> _fetchProvider(String id) async {
     await Future.delayed(const Duration(milliseconds: 200));
     return ProviderEntity(
-      id: id, firstName: 'Kevin', lastName: 'Barber',
-      rating: 4.8, reviewCount: 142, isVerified: true,
-      offersHomeService: true, categoryIds: ['1'],
+      id: id,
+      firstName: 'Kevin',
+      lastName: 'Barber',
+      rating: 4.8,
+      reviewCount: 142,
+      isVerified: true,
+      offersHomeService: true,
+      categoryIds: ['1'],
     );
   }
 
   Future<ServiceEntity> _fetchService(String id) async {
     await Future.delayed(const Duration(milliseconds: 100));
     return ServiceEntity(
-      id: id, providerId: 'p1', categoryId: '1',
-      name: 'Coupe homme', price: 10, durationMinutes: 30,
+      id: id,
+      providerId: 'p1',
+      categoryId: '1',
+      name: 'Coupe homme',
+      price: 10,
+      durationMinutes: 30,
       availableAtHome: true,
     );
   }
@@ -123,8 +131,17 @@ class BookingCubit extends Cubit<BookingFlowState> {
   Future<List<String>> _fetchAvailableSlots(DateTime date) async {
     await Future.delayed(const Duration(milliseconds: 300));
     return [
-      '09:00', '09:30', '10:00', '10:30', '11:00',
-      '14:00', '14:30', '15:00', '15:30', '16:00', '17:00',
+      '09:00',
+      '09:30',
+      '10:00',
+      '10:30',
+      '11:00',
+      '14:00',
+      '14:30',
+      '15:00',
+      '15:30',
+      '16:00',
+      '17:00',
     ];
   }
 }

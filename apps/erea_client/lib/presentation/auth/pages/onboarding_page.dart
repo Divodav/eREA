@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../../../core/widgets/rea_logo.dart';
 import '../../../core/router/app_router.dart';
@@ -45,8 +44,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     _OnboardingSlide(
       emoji: '✨',
       title: 'Profitez',
-      subtitle:
-          'Profitez de votre prestation et évaluez votre expérience.',
+      subtitle: 'Profitez de votre prestation et évaluez votre expérience.',
     ),
   ];
 

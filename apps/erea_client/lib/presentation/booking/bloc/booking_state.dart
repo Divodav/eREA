@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../../domain/entities/service_entity.dart';
-import '../../../domain/entities/provider_entity.dart';
+import 'package:erea_models/erea_models.dart';
 
 enum BookingStep { service, mode, date, time, address, summary }
 
@@ -98,8 +97,7 @@ class BookingFlowActive extends BookingFlowState {
       );
 
   @override
-  List<Object?> get props =>
-      [currentStep, draft, availableSlots, isSubmitting];
+  List<Object?> get props => [currentStep, draft, availableSlots, isSubmitting];
 }
 
 class BookingFlowConfirmed extends BookingFlowState {

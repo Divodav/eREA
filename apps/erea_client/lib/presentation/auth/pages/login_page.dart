@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../../../core/widgets/rea_logo.dart';
 import '../../../core/widgets/rea_text_field.dart';
@@ -72,7 +71,7 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 48),
                     const ReaLogo(fontSize: 36),
                     const SizedBox(height: 32),
-                    Text('Connexion', style: ReaTextStyles.h2),
+                    const Text('Connexion', style: ReaTextStyles.h2),
                     const SizedBox(height: 8),
                     Text(
                       'Bienvenue ! Connectez-vous à votre compte REA.',
@@ -107,11 +106,13 @@ class _LoginPageState extends State<LoginPage> {
                           color: const Color(0xFF9CA3AF),
                           size: 20,
                         ),
-                        onPressed: () =>
-                            setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword),
                       ),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Mot de passe requis';
+                        if (v == null || v.isEmpty) {
+                          return 'Mot de passe requis';
+                        }
                         return null;
                       },
                     ),
@@ -139,7 +140,7 @@ class _LoginPageState extends State<LoginPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
+                        const Text(
                           'Pas encore de compte ? ',
                           style: ReaTextStyles.bodySmall,
                         ),

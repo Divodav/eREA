@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../../../core/widgets/rea_text_field.dart';
 import '../../../core/router/app_router.dart';
@@ -21,7 +20,6 @@ class _ProfilePageState extends State<ProfilePage> {
   final _emailCtrl = TextEditingController(text: 'jean@example.com');
   final _phoneCtrl = TextEditingController(text: '+243 000 000 000');
   bool _isEditing = false;
-  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -38,10 +36,9 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _save() async {
-    setState(() => _isSaving = true);
     // TODO: UPDATE profiles table via Supabase
     await Future.delayed(const Duration(seconds: 1));
-    setState(() { _isSaving = false; _isEditing = false; });
+    setState(() => _isEditing = false);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -66,7 +63,7 @@ class _ProfilePageState extends State<ProfilePage> {
               child: const Text('Annuler')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Déconnecter',
+            child: const Text('Déconnecter',
                 style: TextStyle(color: ReaColors.error)),
           ),
         ],
@@ -95,8 +92,7 @@ class _ProfilePageState extends State<ProfilePage> {
             },
             child: Text(
               _isEditing ? 'Enregistrer' : 'Modifier',
-              style: ReaTextStyles.labelLarge
-                  .copyWith(color: ReaColors.black),
+              style: ReaTextStyles.labelLarge.copyWith(color: ReaColors.black),
             ),
           ),
         ],
@@ -117,14 +113,15 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: Text(
                         '${_firstNameCtrl.text.isNotEmpty ? _firstNameCtrl.text[0] : "J"}${_lastNameCtrl.text.isNotEmpty ? _lastNameCtrl.text[0] : "D"}'
                             .toUpperCase(),
-                        style: ReaTextStyles.h2
-                            .copyWith(color: ReaColors.white),
+                        style:
+                            ReaTextStyles.h2.copyWith(color: ReaColors.white),
                       ),
                     ),
                   ),
                   if (_isEditing)
                     Positioned(
-                      bottom: 0, right: 0,
+                      bottom: 0,
+                      right: 0,
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: const BoxDecoration(
@@ -250,7 +247,7 @@ class _ProfilePageState extends State<ProfilePage> {
               onPressed: _signOut,
             ),
             const SizedBox(height: 12),
-            Text(
+            const Text(
               'REA v1.0.0',
               style: ReaTextStyles.caption,
             ),
@@ -295,8 +292,10 @@ class _ProfileLink extends StatelessWidget {
   final VoidCallback onTap;
   final bool isLast;
   const _ProfileLink({
-    required this.icon, required this.label,
-    required this.onTap, this.isLast = false,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isLast = false,
   });
 
   @override
@@ -314,8 +313,8 @@ class _ProfileLink extends StatelessWidget {
             child: Icon(icon, size: 18, color: ReaColors.black),
           ),
           title: Text(label, style: ReaTextStyles.bodyMedium),
-          trailing: const Icon(Icons.chevron_right_rounded,
-              color: Color(0xFF9CA3AF)),
+          trailing:
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF)),
           onTap: onTap,
         ),
         if (!isLast) const Divider(height: 1),

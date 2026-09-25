@@ -9,6 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  erea_core:
+    path: ../../packages/erea_core
+  erea_models:
+    path: ../../packages/erea_models
+  erea_ui:
+    path: ../../packages/erea_ui
 
   # State management
   flutter_bloc: ^8.1.6

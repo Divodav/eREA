@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../bloc/auth_cubit.dart';
 import '../bloc/auth_state.dart';
@@ -24,8 +23,12 @@ class _OtpPageState extends State<OtpPage> {
 
   @override
   void dispose() {
-    for (final c in _controllers) c.dispose();
-    for (final f in _focusNodes) f.dispose();
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    for (final f in _focusNodes) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -58,7 +61,9 @@ class _OtpPageState extends State<OtpPage> {
         }
         if (state is AuthError) {
           // Effacer les champs en cas d'erreur
-          for (final c in _controllers) c.clear();
+          for (final c in _controllers) {
+            c.clear();
+          }
           _focusNodes.first.requestFocus();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -90,7 +95,7 @@ class _OtpPageState extends State<OtpPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 8),
-                  Text('Vérification', style: ReaTextStyles.h2),
+                  const Text('Vérification', style: ReaTextStyles.h2),
                   const SizedBox(height: 8),
                   Text.rich(
                     TextSpan(
@@ -173,8 +178,8 @@ class _OtpPageState extends State<OtpPage> {
                           children: [
                             TextSpan(
                               text: 'Pas reçu ? ',
-                              style: ReaTextStyles.bodySmall.copyWith(
-                                  color: const Color(0xFF9CA3AF)),
+                              style: ReaTextStyles.bodySmall
+                                  .copyWith(color: const Color(0xFF9CA3AF)),
                             ),
                             TextSpan(
                               text: 'Renvoyer le code',

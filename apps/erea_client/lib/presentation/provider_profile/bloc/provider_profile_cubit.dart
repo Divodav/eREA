@@ -1,7 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../domain/entities/provider_entity.dart';
-import '../../../domain/entities/service_entity.dart';
-import '../../../domain/entities/review_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import 'provider_profile_state.dart';
 
 class ProviderProfileCubit extends Cubit<ProviderProfileState> {
@@ -22,7 +20,7 @@ class ProviderProfileCubit extends Cubit<ProviderProfileState> {
         reviews: results[2] as List<ReviewEntity>,
         portfolioImages: List.generate(
           4,
-          (i) => 'https://picsum.photos/seed/${providerId}$i/300/300',
+          (i) => 'https://picsum.photos/seed/$providerId$i/300/300',
         ),
         distanceKm: 1.2,
       ));
@@ -56,7 +54,8 @@ class ProviderProfileCubit extends Cubit<ProviderProfileState> {
       latitude: 0.01,
       longitude: 0.01,
       address: '12 Rue de la Beauté, Kinshasa',
-      bio: 'Barbier professionnel depuis 10 ans. Spécialisé dans les coupes modernes et les dégradés. Certifié et passionné par mon métier.',
+      bio:
+          'Barbier professionnel depuis 10 ans. Spécialisé dans les coupes modernes et les dégradés. Certifié et passionné par mon métier.',
     );
   }
 
@@ -64,26 +63,42 @@ class ProviderProfileCubit extends Cubit<ProviderProfileState> {
     await Future.delayed(const Duration(milliseconds: 200));
     return [
       ServiceEntity(
-        id: 's1', providerId: providerId, categoryId: '1',
-        name: 'Coupe homme', price: 10, durationMinutes: 30,
+        id: 's1',
+        providerId: providerId,
+        categoryId: '1',
+        name: 'Coupe homme',
+        price: 10,
+        durationMinutes: 30,
         description: 'Coupe classique ou moderne selon vos préférences.',
         availableAtHome: true,
       ),
       ServiceEntity(
-        id: 's2', providerId: providerId, categoryId: '1',
-        name: 'Dégradé', price: 12, durationMinutes: 30,
+        id: 's2',
+        providerId: providerId,
+        categoryId: '1',
+        name: 'Dégradé',
+        price: 12,
+        durationMinutes: 30,
         description: 'Dégradé américain, bas ou haut selon votre style.',
         availableAtHome: true,
       ),
       ServiceEntity(
-        id: 's3', providerId: providerId, categoryId: '1',
-        name: 'Taille de barbe', price: 5, durationMinutes: 15,
+        id: 's3',
+        providerId: providerId,
+        categoryId: '1',
+        name: 'Taille de barbe',
+        price: 5,
+        durationMinutes: 15,
         description: 'Taille et mise en forme de la barbe.',
         availableAtHome: false,
       ),
       ServiceEntity(
-        id: 's4', providerId: providerId, categoryId: '1',
-        name: 'Coupe + Barbe', price: 15, durationMinutes: 45,
+        id: 's4',
+        providerId: providerId,
+        categoryId: '1',
+        name: 'Coupe + Barbe',
+        price: 15,
+        durationMinutes: 45,
         description: 'Coupe complète avec taille de barbe incluse.',
         availableAtHome: true,
       ),
@@ -94,22 +109,32 @@ class ProviderProfileCubit extends Cubit<ProviderProfileState> {
     await Future.delayed(const Duration(milliseconds: 200));
     return [
       ReviewEntity(
-        id: 'r1', clientId: 'c1', providerId: providerId,
-        bookingId: 'b1', rating: 5.0,
-        comment: 'Excellent service ! Kevin est très professionnel et à l\'écoute.',
+        id: 'r1',
+        clientId: 'c1',
+        providerId: providerId,
+        bookingId: 'b1',
+        rating: 5.0,
+        comment:
+            'Excellent service ! Kevin est très professionnel et à l\'écoute.',
         clientName: 'Jean-Pierre M.',
         createdAt: DateTime.now().subtract(const Duration(days: 3)),
       ),
       ReviewEntity(
-        id: 'r2', clientId: 'c2', providerId: providerId,
-        bookingId: 'b2', rating: 4.5,
+        id: 'r2',
+        clientId: 'c2',
+        providerId: providerId,
+        bookingId: 'b2',
+        rating: 4.5,
         comment: 'Très bonne coupe, je recommande.',
         clientName: 'Marc D.',
         createdAt: DateTime.now().subtract(const Duration(days: 7)),
       ),
       ReviewEntity(
-        id: 'r3', clientId: 'c3', providerId: providerId,
-        bookingId: 'b3', rating: 5.0,
+        id: 'r3',
+        clientId: 'c3',
+        providerId: providerId,
+        bookingId: 'b3',
+        rating: 5.0,
         comment: 'Parfait ! Ponctuel et soigné.',
         clientName: 'Samuel K.',
         createdAt: DateTime.now().subtract(const Duration(days: 14)),

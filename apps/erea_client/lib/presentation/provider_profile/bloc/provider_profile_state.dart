@@ -1,7 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../../domain/entities/provider_entity.dart';
-import '../../../domain/entities/service_entity.dart';
-import '../../../domain/entities/review_entity.dart';
+import 'package:erea_models/erea_models.dart';
 
 abstract class ProviderProfileState extends Equatable {
   const ProviderProfileState();

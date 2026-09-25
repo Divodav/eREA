@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../bloc/search_state.dart';
 
@@ -58,7 +57,7 @@ class _FilterSheetState extends State<FilterSheet> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Filtres', style: ReaTextStyles.h3),
+                    const Text('Filtres', style: ReaTextStyles.h3),
                     TextButton(
                       onPressed: () =>
                           setState(() => _filters = const SearchFilters()),
@@ -80,42 +79,42 @@ class _FilterSheetState extends State<FilterSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   children: [
                     // Distance
-                    _SectionTitle('Distance maximale'),
+                    const _SectionTitle('Distance maximale'),
                     const SizedBox(height: 8),
                     _DistanceFilter(
                       value: _filters.maxDistanceKm,
-                      onChanged: (v) =>
-                          setState(() => _filters = _filters.copyWith(maxDistanceKm: v)),
+                      onChanged: (v) => setState(
+                          () => _filters = _filters.copyWith(maxDistanceKm: v)),
                     ),
                     const SizedBox(height: 24),
 
                     // Note
-                    _SectionTitle('Note minimale'),
+                    const _SectionTitle('Note minimale'),
                     const SizedBox(height: 8),
                     _RatingFilter(
                       value: _filters.minRating,
-                      onChanged: (v) =>
-                          setState(() => _filters = _filters.copyWith(minRating: v)),
+                      onChanged: (v) => setState(
+                          () => _filters = _filters.copyWith(minRating: v)),
                     ),
                     const SizedBox(height: 24),
 
                     // Disponibilité
-                    _SectionTitle('Disponibilité'),
+                    const _SectionTitle('Disponibilité'),
                     const SizedBox(height: 8),
                     _AvailabilityFilter(
                       value: _filters.availabilityFilter,
-                      onChanged: (v) =>
-                          setState(() => _filters = _filters.copyWith(availabilityFilter: v)),
+                      onChanged: (v) => setState(() =>
+                          _filters = _filters.copyWith(availabilityFilter: v)),
                     ),
                     const SizedBox(height: 24),
 
                     // Mode
-                    _SectionTitle('Mode de prestation'),
+                    const _SectionTitle('Mode de prestation'),
                     const SizedBox(height: 8),
                     _ModeFilter(
                       value: _filters.modeFilter,
-                      onChanged: (v) =>
-                          setState(() => _filters = _filters.copyWith(modeFilter: v)),
+                      onChanged: (v) => setState(
+                          () => _filters = _filters.copyWith(modeFilter: v)),
                     ),
                     const SizedBox(height: 32),
                   ],
@@ -213,7 +212,8 @@ class _RatingFilter extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star_rounded, size: 14, color: Color(0xFF4B5563)),
+                const Icon(Icons.star_rounded,
+                    size: 14, color: Color(0xFF4B5563)),
                 const SizedBox(width: 4),
                 Text(
                   '${r.toString()} et +',
@@ -305,7 +305,9 @@ class _ModeFilter extends StatelessWidget {
               child: Column(
                 children: [
                   Icon(opt.$3,
-                      color: isSelected ? ReaColors.yellow : const Color(0xFF9CA3AF),
+                      color: isSelected
+                          ? ReaColors.yellow
+                          : const Color(0xFF9CA3AF),
                       size: 24),
                   const SizedBox(height: 6),
                   Text(

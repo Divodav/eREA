@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/services/location_service.dart';
-import '../../../domain/entities/category_entity.dart';
-import '../../../domain/entities/provider_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import 'home_state.dart';
 
 class HomeCubit extends Cubit<HomeState> {
@@ -45,16 +44,16 @@ class HomeCubit extends Cubit<HomeState> {
     await Future.delayed(const Duration(milliseconds: 200));
     return const [
       CategoryEntity(
-        id: '1', name: 'Coiffure homme', iconEmoji: '👨', sortOrder: 1),
+          id: '1', name: 'Coiffure homme', iconEmoji: '👨', sortOrder: 1),
       CategoryEntity(
-        id: '2', name: 'Coiffure femme', iconEmoji: '👩', sortOrder: 2),
-      CategoryEntity(
-        id: '3', name: 'Onglerie', iconEmoji: '💅', sortOrder: 3),
+          id: '2', name: 'Coiffure femme', iconEmoji: '👩', sortOrder: 2),
+      CategoryEntity(id: '3', name: 'Onglerie', iconEmoji: '💅', sortOrder: 3),
     ];
   }
 
   Future<List<ProviderEntity>> _loadNearbyProviders({
-    double? lat, double? lng,
+    double? lat,
+    double? lng,
   }) async {
     await Future.delayed(const Duration(milliseconds: 300));
     return [
@@ -100,7 +99,7 @@ class HomeCubit extends Cubit<HomeState> {
   Future<List<ProviderEntity>> _loadTopRatedProviders() async {
     await Future.delayed(const Duration(milliseconds: 200));
     return [
-      ProviderEntity(
+      const ProviderEntity(
         id: '4',
         firstName: 'Sandra',
         lastName: 'Beauty',
@@ -110,7 +109,7 @@ class HomeCubit extends Cubit<HomeState> {
         offersHomeService: true,
         categoryIds: ['2'],
       ),
-      ProviderEntity(
+      const ProviderEntity(
         id: '5',
         firstName: 'Marco',
         lastName: 'Coiff',

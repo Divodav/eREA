@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_logo.dart';
 import '../bloc/auth_cubit.dart';
 import '../bloc/auth_state.dart';
@@ -75,7 +75,7 @@ class _SplashPageState extends State<SplashPage>
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13,
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       letterSpacing: 0.5,
                     ),
                   ),

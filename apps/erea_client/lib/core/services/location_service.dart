@@ -25,12 +25,18 @@ class LocationService {
 
   /// Calcule la distance en km entre deux points
   double distanceBetween(
-    double startLat, double startLng,
-    double endLat, double endLng,
+    double startLat,
+    double startLng,
+    double endLat,
+    double endLng,
   ) {
     return Geolocator.distanceBetween(
-      startLat, startLng, endLat, endLng,
-    ) / 1000;
+          startLat,
+          startLng,
+          endLat,
+          endLng,
+        ) /
+        1000;
   }
 
   /// Stream de position en temps réel

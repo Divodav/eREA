@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../domain/repositories/payment_repository.dart';
-import '../../core/constants/app_constants.dart';
+import 'package:erea_core/erea_core.dart';
 
 /// Implémentation Flexpaie du PaymentRepository.
 ///

@@ -1,7 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../../domain/entities/category_entity.dart';
-import '../../../domain/entities/provider_entity.dart';
+import 'package:erea_models/erea_models.dart';
 
 abstract class HomeState extends Equatable {
   const HomeState();

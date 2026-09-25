@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../../../core/widgets/rea_text_field.dart';
 import '../../../core/router/app_router.dart';
@@ -40,8 +39,7 @@ class _BookingFlowView extends StatelessWidget {
         if (state is BookingFlowConfirmed) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (_) =>
-                  _BookingConfirmedPage(bookingId: state.bookingId),
+              builder: (_) => _BookingConfirmedPage(bookingId: state.bookingId),
             ),
           );
         }
@@ -99,23 +97,35 @@ class _BookingFlowView extends StatelessWidget {
 
   String _stepTitle(BookingStep step) {
     switch (step) {
-      case BookingStep.service:   return 'Choisir le service';
-      case BookingStep.mode:      return 'Mode de prestation';
-      case BookingStep.date:      return 'Choisir la date';
-      case BookingStep.time:      return 'Choisir l\'heure';
-      case BookingStep.address:   return 'Adresse';
-      case BookingStep.summary:   return 'Récapitulatif';
+      case BookingStep.service:
+        return 'Choisir le service';
+      case BookingStep.mode:
+        return 'Mode de prestation';
+      case BookingStep.date:
+        return 'Choisir la date';
+      case BookingStep.time:
+        return 'Choisir l\'heure';
+      case BookingStep.address:
+        return 'Adresse';
+      case BookingStep.summary:
+        return 'Récapitulatif';
     }
   }
 
   Widget _buildStepContent(BuildContext context, BookingFlowActive state) {
     switch (state.currentStep) {
-      case BookingStep.service: return _ServiceStep(state: state);
-      case BookingStep.mode:    return _ModeStep(state: state);
-      case BookingStep.date:    return _DateStep(state: state);
-      case BookingStep.time:    return _TimeStep(state: state);
-      case BookingStep.address: return _AddressStep(state: state);
-      case BookingStep.summary: return _SummaryStep(state: state);
+      case BookingStep.service:
+        return _ServiceStep(state: state);
+      case BookingStep.mode:
+        return _ModeStep(state: state);
+      case BookingStep.date:
+        return _DateStep(state: state);
+      case BookingStep.time:
+        return _TimeStep(state: state);
+      case BookingStep.address:
+        return _AddressStep(state: state);
+      case BookingStep.summary:
+        return _SummaryStep(state: state);
     }
   }
 }
@@ -128,7 +138,7 @@ class _StepIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final steps = BookingStep.values;
+    const steps = BookingStep.values;
     final currentIdx = steps.indexOf(currentStep);
     return Container(
       color: ReaColors.white,
@@ -150,7 +160,8 @@ class _StepIndicator extends StatelessWidget {
           final isDone = stepIdx < currentIdx;
           final isActive = stepIdx == currentIdx;
           return Container(
-            width: 28, height: 28,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               color: isDone
                   ? ReaColors.yellow
@@ -198,7 +209,7 @@ class _ServiceStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Service sélectionné', style: ReaTextStyles.h4),
+          const Text('Service sélectionné', style: ReaTextStyles.h4),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(16),
@@ -285,9 +296,13 @@ class _ModeCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const _ModeCard({
-    required this.icon, required this.title, required this.subtitle,
-    required this.value, required this.selectedValue,
-    required this.fee, required this.onTap,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.selectedValue,
+    required this.fee,
+    required this.onTap,
   });
 
   bool get isSelected => selectedValue == value;
@@ -307,9 +322,12 @@ class _ModeCard extends StatelessWidget {
             width: isSelected ? 2 : 1,
           ),
           boxShadow: isSelected
-              ? [BoxShadow(
-                  color: ReaColors.yellow.withOpacity(0.2),
-                  blurRadius: 12, offset: const Offset(0, 4))]
+              ? [
+                  BoxShadow(
+                      color: ReaColors.yellow.withValues(alpha: 0.2),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4))
+                ]
               : [],
         ),
         child: Row(
@@ -318,7 +336,7 @@ class _ModeCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? ReaColors.yellow.withOpacity(0.15)
+                    ? ReaColors.yellow.withValues(alpha: 0.15)
                     : ReaColors.grey,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -386,17 +404,17 @@ class _DateStep extends StatelessWidget {
           selectedTextStyle:
               ReaTextStyles.bodySmall.copyWith(color: ReaColors.black),
           todayDecoration: BoxDecoration(
-            color: ReaColors.black.withOpacity(0.1),
+            color: ReaColors.black.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
-          todayTextStyle: ReaTextStyles.bodySmall
-              .copyWith(fontWeight: FontWeight.w700),
+          todayTextStyle:
+              ReaTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w700),
         ),
-        headerStyle: HeaderStyle(
+        headerStyle: const HeaderStyle(
           titleTextStyle: ReaTextStyles.labelLarge,
           formatButtonVisible: false,
-          leftChevronIcon: const Icon(Icons.chevron_left_rounded),
-          rightChevronIcon: const Icon(Icons.chevron_right_rounded),
+          leftChevronIcon: Icon(Icons.chevron_left_rounded),
+          rightChevronIcon: Icon(Icons.chevron_right_rounded),
         ),
       ),
     );
@@ -418,7 +436,7 @@ class _TimeStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Créneaux disponibles', style: ReaTextStyles.h4),
+        const Text('Créneaux disponibles', style: ReaTextStyles.h4),
         const SizedBox(height: 12),
         GridView.builder(
           shrinkWrap: true,
@@ -441,9 +459,8 @@ class _TimeStep extends StatelessWidget {
                   color: isSelected ? ReaColors.black : ReaColors.white,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isSelected
-                        ? ReaColors.black
-                        : const Color(0xFFE5E7EB),
+                    color:
+                        isSelected ? ReaColors.black : const Color(0xFFE5E7EB),
                   ),
                 ),
                 child: Center(
@@ -473,12 +490,12 @@ class _AddressStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Votre adresse', style: ReaTextStyles.h4),
+        const Text('Votre adresse', style: ReaTextStyles.h4),
         const SizedBox(height: 8),
         Text(
           'Le prestataire se déplacera à cette adresse.',
-          style: ReaTextStyles.bodySmall
-              .copyWith(color: const Color(0xFF6B7280)),
+          style:
+              ReaTextStyles.bodySmall.copyWith(color: const Color(0xFF6B7280)),
         ),
         const SizedBox(height: 20),
         ReaTextField(
@@ -491,7 +508,7 @@ class _AddressStep extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: ReaColors.yellow.withOpacity(0.1),
+            color: ReaColors.yellow.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -529,7 +546,7 @@ class _SummaryStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Récapitulatif', style: ReaTextStyles.h4),
+          const Text('Récapitulatif', style: ReaTextStyles.h4),
           const SizedBox(height: 20),
           _SummaryRow('Service', draft.service?.name ?? '-'),
           _SummaryRow('Prestataire', draft.provider?.fullName ?? '-'),
@@ -542,8 +559,7 @@ class _SummaryStep extends StatelessWidget {
               'Date',
               '${draft.date!.day}/${draft.date!.month}/${draft.date!.year}',
             ),
-          if (draft.timeSlot != null)
-            _SummaryRow('Heure', draft.timeSlot!),
+          if (draft.timeSlot != null) _SummaryRow('Heure', draft.timeSlot!),
           if (draft.clientAddress != null && draft.clientAddress!.isNotEmpty)
             _SummaryRow('Adresse', draft.clientAddress!),
           const Divider(height: 32),
@@ -566,7 +582,7 @@ class _SummaryStep extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Total', style: ReaTextStyles.h4),
+                const Text('Total', style: ReaTextStyles.h4),
                 Text('${draft.totalAmount.toStringAsFixed(0)} \$',
                     style: ReaTextStyles.h3),
               ],
@@ -615,12 +631,18 @@ class _BottomBar extends StatelessWidget {
 
   bool get _canProceed {
     switch (state.currentStep) {
-      case BookingStep.service: return state.draft.canProceedFromService;
-      case BookingStep.mode:    return state.draft.canProceedFromMode;
-      case BookingStep.date:    return state.draft.canProceedFromDate;
-      case BookingStep.time:    return state.draft.canProceedFromTime;
-      case BookingStep.address: return state.draft.canProceedFromAddress;
-      case BookingStep.summary: return true;
+      case BookingStep.service:
+        return state.draft.canProceedFromService;
+      case BookingStep.mode:
+        return state.draft.canProceedFromMode;
+      case BookingStep.date:
+        return state.draft.canProceedFromDate;
+      case BookingStep.time:
+        return state.draft.canProceedFromTime;
+      case BookingStep.address:
+        return state.draft.canProceedFromAddress;
+      case BookingStep.summary:
+        return true;
     }
   }
 
@@ -673,14 +695,15 @@ class _BookingConfirmedPage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 100, height: 100,
+                width: 100,
+                height: 100,
                 decoration: const BoxDecoration(
-                  color: ReaColors.yellow, shape: BoxShape.circle),
+                    color: ReaColors.yellow, shape: BoxShape.circle),
                 child: const Icon(Icons.check_rounded,
                     size: 56, color: ReaColors.black),
               ),
               const SizedBox(height: 32),
-              Text('Réservation confirmée !',
+              const Text('Réservation confirmée !',
                   style: ReaTextStyles.h2, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Text(

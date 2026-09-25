@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../../../core/widgets/star_rating.dart';
-import '../../../domain/entities/service_entity.dart';
-import '../../../domain/entities/review_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import '../bloc/provider_profile_cubit.dart';
 import '../bloc/provider_profile_state.dart';
 
@@ -90,7 +88,7 @@ class _ProviderProfileViewState extends State<_ProviderProfileView>
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
+                            color: Colors.black.withValues(alpha: 0.1),
                             blurRadius: 8,
                           ),
                         ],
@@ -109,7 +107,7 @@ class _ProviderProfileViewState extends State<_ProviderProfileView>
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 8,
                             ),
                           ],
@@ -119,7 +117,8 @@ class _ProviderProfileViewState extends State<_ProviderProfileView>
                               ? Icons.favorite_rounded
                               : Icons.favorite_border_rounded,
                           size: 20,
-                          color: state.isFavorite ? Colors.red : ReaColors.black,
+                          color:
+                              state.isFavorite ? Colors.red : ReaColors.black,
                         ),
                       ),
                       onPressed: () =>
@@ -154,7 +153,8 @@ class _ProviderProfileViewState extends State<_ProviderProfileView>
               body: TabBarView(
                 controller: _tabController,
                 children: [
-                  _ServicesTab(services: state.services, providerId: state.provider.id),
+                  _ServicesTab(
+                      services: state.services, providerId: state.provider.id),
                   _PortfolioTab(images: state.portfolioImages),
                   _ReviewsTab(reviews: state.reviews, provider: state),
                   const _HoursTab(),
@@ -165,7 +165,8 @@ class _ProviderProfileViewState extends State<_ProviderProfileView>
           return const SizedBox.shrink();
         },
       ),
-      bottomNavigationBar: BlocBuilder<ProviderProfileCubit, ProviderProfileState>(
+      bottomNavigationBar:
+          BlocBuilder<ProviderProfileCubit, ProviderProfileState>(
         builder: (context, state) {
           if (state is! ProviderProfileLoaded) return const SizedBox.shrink();
           return Container(
@@ -212,7 +213,8 @@ class _ProviderHeader extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 72, height: 72,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   color: ReaColors.grey,
                   borderRadius: BorderRadius.circular(16),
@@ -226,7 +228,8 @@ class _ProviderHeader extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(p.fullName, style: ReaTextStyles.h3)),
+                        Expanded(
+                            child: Text(p.fullName, style: ReaTextStyles.h3)),
                         if (p.isVerified)
                           const Icon(Icons.verified_rounded,
                               color: ReaColors.yellow, size: 20),
@@ -257,7 +260,8 @@ class _ProviderHeader extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               p.bio!,
-              style: ReaTextStyles.bodySmall.copyWith(color: const Color(0xFF4B5563)),
+              style: ReaTextStyles.bodySmall
+                  .copyWith(color: const Color(0xFF4B5563)),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
@@ -268,7 +272,8 @@ class _ProviderHeader extends StatelessWidget {
               if (p.offersHomeService)
                 _InfoChip(
                   icon: Icons.home_rounded,
-                  label: 'Déplacement jusqu\'à ${p.homeServiceRadius?.toInt() ?? 5} km',
+                  label:
+                      'Déplacement jusqu\'à ${p.homeServiceRadius?.toInt() ?? 5} km',
                 ),
               const SizedBox(width: 8),
               if (p.isVerified)
@@ -289,26 +294,31 @@ class _InfoChip extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool isHighlighted;
-  const _InfoChip({required this.icon, required this.label, this.isHighlighted = false});
+  const _InfoChip(
+      {required this.icon, required this.label, this.isHighlighted = false});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isHighlighted ? ReaColors.yellow.withOpacity(0.15) : ReaColors.grey,
+        color: isHighlighted
+            ? ReaColors.yellow.withValues(alpha: 0.15)
+            : ReaColors.grey,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12,
+          Icon(icon,
+              size: 12,
               color: isHighlighted ? ReaColors.black : const Color(0xFF4B5563)),
           const SizedBox(width: 4),
           Text(label,
               style: ReaTextStyles.caption.copyWith(
                 fontWeight: FontWeight.w500,
-                color: isHighlighted ? ReaColors.black : const Color(0xFF4B5563),
+                color:
+                    isHighlighted ? ReaColors.black : const Color(0xFF4B5563),
               )),
         ],
       ),
@@ -327,7 +337,8 @@ class _ServicesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     if (services.isEmpty) {
       return const Center(
-          child: Text('Aucun service disponible', style: ReaTextStyles.bodyMedium));
+          child: Text('Aucun service disponible',
+              style: ReaTextStyles.bodyMedium));
     }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
@@ -338,7 +349,7 @@ class _ServicesTab extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: ReaColors.white, borderRadius: BorderRadius.circular(14)),
+              color: ReaColors.white, borderRadius: BorderRadius.circular(14)),
           child: Row(
             children: [
               Expanded(
@@ -351,7 +362,8 @@ class _ServicesTab extends StatelessWidget {
                       Text(s.description!,
                           style: ReaTextStyles.bodySmall
                               .copyWith(color: const Color(0xFF6B7280)),
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
                     ],
                     const SizedBox(height: 8),
                     Row(
@@ -365,7 +377,8 @@ class _ServicesTab extends StatelessWidget {
                           const Icon(Icons.home_rounded,
                               size: 13, color: Color(0xFF9CA3AF)),
                           const SizedBox(width: 4),
-                          Text('À domicile', style: ReaTextStyles.caption),
+                          const Text('À domicile',
+                              style: ReaTextStyles.caption),
                         ],
                       ],
                     ),
@@ -376,12 +389,14 @@ class _ServicesTab extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('${s.price.toStringAsFixed(0)} \$', style: ReaTextStyles.h4),
+                  Text('${s.price.toStringAsFixed(0)} \$',
+                      style: ReaTextStyles.h4),
                   const SizedBox(height: 8),
                   GestureDetector(
                     onTap: () => context.push('/booking/$providerId/${s.id}'),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 7),
                       decoration: BoxDecoration(
                         color: ReaColors.yellow,
                         borderRadius: BorderRadius.circular(8),
@@ -425,7 +440,7 @@ class _PortfolioTab extends StatelessWidget {
     return GridView.builder(
       padding: const EdgeInsets.all(16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10),
+          crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10),
       itemCount: images.length,
       itemBuilder: (context, i) => ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -480,7 +495,11 @@ class _ReviewsTab extends StatelessWidget {
                 child: Column(
                   children: List.generate(5, (i) {
                     final star = 5 - i;
-                    final frac = star == 5 ? 0.7 : star == 4 ? 0.2 : 0.1;
+                    final frac = star == 5
+                        ? 0.7
+                        : star == 4
+                            ? 0.2
+                            : 0.1;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Row(
@@ -589,7 +608,15 @@ class _HoursTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+    final days = [
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+      'Dimanche'
+    ];
     final today = days[DateTime.now().weekday - 1];
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -609,8 +636,11 @@ class _HoursTab extends StatelessWidget {
                       width: 90,
                       child: Text(day.$1,
                           style: ReaTextStyles.bodySmall.copyWith(
-                            fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
-                            color: isToday ? ReaColors.black : const Color(0xFF6B7280),
+                            fontWeight:
+                                isToday ? FontWeight.w700 : FontWeight.w400,
+                            color: isToday
+                                ? ReaColors.black
+                                : const Color(0xFF6B7280),
                           )),
                     ),
                     if (isToday)
@@ -628,8 +658,11 @@ class _HoursTab extends StatelessWidget {
                     const Spacer(),
                     Text(day.$2,
                         style: ReaTextStyles.bodySmall.copyWith(
-                          color: day.$3 ? ReaColors.black : const Color(0xFF9CA3AF),
-                          fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
+                          color: day.$3
+                              ? ReaColors.black
+                              : const Color(0xFF9CA3AF),
+                          fontWeight:
+                              isToday ? FontWeight.w600 : FontWeight.w400,
                         )),
                   ],
                 ),
@@ -654,7 +687,8 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => tabBar.preferredSize.height;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  Widget build(
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(color: ReaColors.white, child: tabBar);
   }
 

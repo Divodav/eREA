@@ -4,11 +4,13 @@ class ReaColors {
   ReaColors._();
 
   // Couleurs primaires REA
-  static const Color yellow = Color(0xFFFFC400);    // Jaune REA — couleur signature
-  static const Color black = Color(0xFF111111);     // Noir profond
-  static const Color dark = Color(0xFF292929);      // Anthracite
-  static const Color white = Color(0xFFFFFFFF);     // Blanc
-  static const Color grey = Color(0xFFF5F5F5);      // Gris clair
+  static const Color yellow = Color(
+    0xFFFFC400,
+  ); // Jaune REA — couleur signature
+  static const Color black = Color(0xFF111111); // Noir profond
+  static const Color dark = Color(0xFF292929); // Anthracite
+  static const Color white = Color(0xFFFFFFFF); // Blanc
+  static const Color grey = Color(0xFFF5F5F5); // Gris clair
 
   // Couleurs fonctionnelles
   static const Color success = Color(0xFF22C55E);

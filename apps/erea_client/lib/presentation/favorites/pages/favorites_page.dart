@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/provider_card.dart';
-import '../../../core/widgets/star_rating.dart';
-import '../../../domain/entities/provider_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import '../../../core/router/app_router.dart';
 
 class FavoritesPage extends StatefulWidget {
@@ -17,20 +15,35 @@ class FavoritesPage extends StatefulWidget {
 class _FavoritesPageState extends State<FavoritesPage> {
   // Mock favorites — TODO: charger depuis Supabase favorites table
   final List<ProviderEntity> _favorites = [
-    ProviderEntity(
-      id: '1', firstName: 'Kevin', lastName: 'Barber',
-      rating: 4.8, reviewCount: 142, isVerified: true,
-      offersHomeService: true, categoryIds: ['1'],
+    const ProviderEntity(
+      id: '1',
+      firstName: 'Kevin',
+      lastName: 'Barber',
+      rating: 4.8,
+      reviewCount: 142,
+      isVerified: true,
+      offersHomeService: true,
+      categoryIds: ['1'],
     ),
-    ProviderEntity(
-      id: '3', firstName: 'Naomi', lastName: 'Nails',
-      rating: 4.9, reviewCount: 203, isVerified: true,
-      offersHomeService: true, categoryIds: ['3'],
+    const ProviderEntity(
+      id: '3',
+      firstName: 'Naomi',
+      lastName: 'Nails',
+      rating: 4.9,
+      reviewCount: 203,
+      isVerified: true,
+      offersHomeService: true,
+      categoryIds: ['3'],
     ),
-    ProviderEntity(
-      id: '4', firstName: 'Sandra', lastName: 'Beauty',
-      rating: 5.0, reviewCount: 314, isVerified: true,
-      offersHomeService: false, categoryIds: ['2'],
+    const ProviderEntity(
+      id: '4',
+      firstName: 'Sandra',
+      lastName: 'Beauty',
+      rating: 5.0,
+      reviewCount: 314,
+      isVerified: true,
+      offersHomeService: false,
+      categoryIds: ['2'],
     ),
   ];
 
@@ -92,7 +105,7 @@ class _EmptyFavorites extends StatelessWidget {
           children: [
             const Text('❤️', style: TextStyle(fontSize: 64)),
             const SizedBox(height: 16),
-            Text('Aucun favori', style: ReaTextStyles.h4),
+            const Text('Aucun favori', style: ReaTextStyles.h4),
             const SizedBox(height: 8),
             Text(
               'Ajoutez des prestataires à vos favoris pour les retrouver facilement.',

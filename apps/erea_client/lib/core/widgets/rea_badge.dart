@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/rea_colors.dart';
-import '../theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 enum BadgeStyle { yellow, black, success, error, warning, neutral }
 
@@ -45,23 +44,35 @@ class ReaBadge extends StatelessWidget {
 
   Color get _bgColor {
     switch (style) {
-      case BadgeStyle.yellow: return ReaColors.yellow;
-      case BadgeStyle.black: return ReaColors.black;
-      case BadgeStyle.success: return const Color(0xFFDCFCE7);
-      case BadgeStyle.error: return const Color(0xFFFEE2E2);
-      case BadgeStyle.warning: return const Color(0xFFFFF7ED);
-      case BadgeStyle.neutral: return ReaColors.grey;
+      case BadgeStyle.yellow:
+        return ReaColors.yellow;
+      case BadgeStyle.black:
+        return ReaColors.black;
+      case BadgeStyle.success:
+        return const Color(0xFFDCFCE7);
+      case BadgeStyle.error:
+        return const Color(0xFFFEE2E2);
+      case BadgeStyle.warning:
+        return const Color(0xFFFFF7ED);
+      case BadgeStyle.neutral:
+        return ReaColors.grey;
     }
   }
 
   Color get _textColor {
     switch (style) {
-      case BadgeStyle.yellow: return ReaColors.black;
-      case BadgeStyle.black: return ReaColors.white;
-      case BadgeStyle.success: return const Color(0xFF166534);
-      case BadgeStyle.error: return const Color(0xFF991B1B);
-      case BadgeStyle.warning: return const Color(0xFF9A3412);
-      case BadgeStyle.neutral: return const Color(0xFF4B5563);
+      case BadgeStyle.yellow:
+        return ReaColors.black;
+      case BadgeStyle.black:
+        return ReaColors.white;
+      case BadgeStyle.success:
+        return const Color(0xFF166534);
+      case BadgeStyle.error:
+        return const Color(0xFF991B1B);
+      case BadgeStyle.warning:
+        return const Color(0xFF9A3412);
+      case BadgeStyle.neutral:
+        return const Color(0xFF4B5563);
     }
   }
 }

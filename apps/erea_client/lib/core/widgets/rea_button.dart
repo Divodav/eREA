@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/rea_colors.dart';
-import '../theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 enum ReaButtonStyle { primary, secondary, tertiary }
 
@@ -42,7 +41,10 @@ class ReaButton extends StatelessWidget {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (prefixIcon != null) ...[prefixIcon!, const SizedBox(width: 8)],
+                  if (prefixIcon != null) ...[
+                    prefixIcon!,
+                    const SizedBox(width: 8)
+                  ],
                   Text(text, style: _textStyle),
                 ],
               ),
@@ -57,21 +59,24 @@ class ReaButton extends StatelessWidget {
           backgroundColor: ReaColors.yellow,
           foregroundColor: ReaColors.black,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         );
       case ReaButtonStyle.secondary:
         return ElevatedButton.styleFrom(
           backgroundColor: ReaColors.black,
           foregroundColor: ReaColors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         );
       case ReaButtonStyle.tertiary:
         return ElevatedButton.styleFrom(
           backgroundColor: ReaColors.grey,
           foregroundColor: ReaColors.black,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         );
     }
   }
@@ -89,9 +94,12 @@ class ReaButton extends StatelessWidget {
 
   Color get _loadingColor {
     switch (style) {
-      case ReaButtonStyle.primary: return ReaColors.black;
-      case ReaButtonStyle.secondary: return ReaColors.white;
-      case ReaButtonStyle.tertiary: return ReaColors.black;
+      case ReaButtonStyle.primary:
+        return ReaColors.black;
+      case ReaButtonStyle.secondary:
+        return ReaColors.white;
+      case ReaButtonStyle.tertiary:
+        return ReaColors.black;
     }
   }
 }

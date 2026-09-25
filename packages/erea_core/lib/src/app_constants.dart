@@ -2,8 +2,7 @@ class AppConstants {
   AppConstants._();
 
   // ── Supabase ───────────────────────────────────────────────────────────────
-  static const String supabaseUrl =
-      'https://utwfnobtrmwrdhfglpis.supabase.co';
+  static const String supabaseUrl = 'https://utwfnobtrmwrdhfglpis.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0d2Zub2J0cm13cmRoZmdscGlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyMjkyODAsImV4cCI6MjEwNTgwNTI4MH0.qNocx7B2YgsdS23lt4PjfSS78UpG2BTyBHkgiSPoHrw';
 

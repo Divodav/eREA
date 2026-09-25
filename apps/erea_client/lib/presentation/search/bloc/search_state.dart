@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../../domain/entities/provider_entity.dart';
-import '../../../domain/entities/category_entity.dart';
+import 'package:erea_models/erea_models.dart';
 
 class SearchFilters extends Equatable {
   final double maxDistanceKm;
@@ -8,7 +7,7 @@ class SearchFilters extends Equatable {
   final double? maxPrice;
   final double? minRating;
   final String? availabilityFilter; // now | today | tomorrow | custom
-  final String? modeFilter;         // at_provider | at_home | both
+  final String? modeFilter; // at_provider | at_home | both
   final String? categoryId;
 
   const SearchFilters({
@@ -62,8 +61,13 @@ class SearchFilters extends Equatable {
 
   @override
   List<Object?> get props => [
-        maxDistanceKm, minPrice, maxPrice,
-        minRating, availabilityFilter, modeFilter, categoryId,
+        maxDistanceKm,
+        minPrice,
+        maxPrice,
+        minRating,
+        availabilityFilter,
+        modeFilter,
+        categoryId,
       ];
 }
 

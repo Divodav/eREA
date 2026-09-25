@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../domain/entities/category_entity.dart';
-import '../theme/rea_colors.dart';
-import '../theme/rea_text_styles.dart';
+import 'package:erea_models/erea_models.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 class CategoryCard extends StatelessWidget {
   final CategoryEntity category;
@@ -32,7 +31,7 @@ class CategoryCard extends StatelessWidget {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: ReaColors.yellow.withOpacity(0.3),
+                    color: ReaColors.yellow.withValues(alpha: 0.3),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),

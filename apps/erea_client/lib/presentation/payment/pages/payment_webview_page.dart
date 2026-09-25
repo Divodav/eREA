@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
 import '../../../data/services/flexpaie_service.dart';
 
@@ -64,12 +63,14 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(NavigationDelegate(
           onProgress: (p) => setState(() => _loadingProgress = p / 100),
-          onPageFinished: (_) => setState(() => _state = _PaymentPageState.loaded),
+          onPageFinished: (_) =>
+              setState(() => _state = _PaymentPageState.loaded),
           onNavigationRequest: (req) {
             // Détecter le retour Flexpaie
             if (req.url.contains('payment/return') ||
                 req.url.contains('rea.app/payment')) {
-              if (req.url.contains('success') || req.url.contains('completed')) {
+              if (req.url.contains('success') ||
+                  req.url.contains('completed')) {
                 widget.onSuccess(result.transactionId);
               } else {
                 widget.onFailure();
@@ -129,7 +130,7 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
                       Navigator.pop(ctx);
                       widget.onFailure();
                     },
-                    child: Text('Annuler',
+                    child: const Text('Annuler',
                         style: TextStyle(color: ReaColors.error)),
                   ),
                 ],
@@ -143,8 +144,7 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
                 child: LinearProgressIndicator(
                   value: _loadingProgress,
                   backgroundColor: ReaColors.grey,
-                  valueColor:
-                      const AlwaysStoppedAnimation(ReaColors.yellow),
+                  valueColor: const AlwaysStoppedAnimation(ReaColors.yellow),
                 ),
               )
             : null,
@@ -182,7 +182,7 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
             children: [
               const Text('❌', style: TextStyle(fontSize: 56)),
               const SizedBox(height: 16),
-              Text('Erreur de paiement', style: ReaTextStyles.h3),
+              const Text('Erreur de paiement', style: ReaTextStyles.h3),
               const SizedBox(height: 8),
               Text(
                 _errorMessage ?? 'Une erreur s\'est produite.',

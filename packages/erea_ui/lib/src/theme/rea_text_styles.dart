@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'rea_colors.dart';
 
 class ReaTextStyles {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/rea_colors.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 class ReaLogo extends StatelessWidget {
   final double fontSize;

@@ -1,6 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../domain/entities/category_entity.dart';
-import '../../../domain/entities/provider_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import 'search_state.dart';
 
 class SearchCubit extends Cubit<SearchState> {
@@ -70,35 +69,66 @@ class SearchCubit extends Cubit<SearchState> {
     await Future.delayed(const Duration(milliseconds: 300));
     // Mock providers
     final all = [
-      ProviderEntity(
-        id: '1', firstName: 'Kevin', lastName: 'Barber',
-        rating: 4.8, reviewCount: 142, isVerified: true,
-        offersHomeService: true, categoryIds: ['1'],
-        latitude: 0.01, longitude: 0.01, bio: 'Barbier professionnel depuis 10 ans.',
+      const ProviderEntity(
+        id: '1',
+        firstName: 'Kevin',
+        lastName: 'Barber',
+        rating: 4.8,
+        reviewCount: 142,
+        isVerified: true,
+        offersHomeService: true,
+        categoryIds: ['1'],
+        latitude: 0.01,
+        longitude: 0.01,
+        bio: 'Barbier professionnel depuis 10 ans.',
       ),
-      ProviderEntity(
-        id: '2', firstName: 'Marie', lastName: 'Style',
-        rating: 4.6, reviewCount: 89, isVerified: true,
-        offersHomeService: false, categoryIds: ['2'],
-        latitude: 0.02, longitude: 0.02,
+      const ProviderEntity(
+        id: '2',
+        firstName: 'Marie',
+        lastName: 'Style',
+        rating: 4.6,
+        reviewCount: 89,
+        isVerified: true,
+        offersHomeService: false,
+        categoryIds: ['2'],
+        latitude: 0.02,
+        longitude: 0.02,
       ),
-      ProviderEntity(
-        id: '3', firstName: 'Naomi', lastName: 'Nails',
-        rating: 4.9, reviewCount: 203, isVerified: true,
-        offersHomeService: true, categoryIds: ['3'],
-        latitude: 0.015, longitude: 0.005,
+      const ProviderEntity(
+        id: '3',
+        firstName: 'Naomi',
+        lastName: 'Nails',
+        rating: 4.9,
+        reviewCount: 203,
+        isVerified: true,
+        offersHomeService: true,
+        categoryIds: ['3'],
+        latitude: 0.015,
+        longitude: 0.005,
       ),
-      ProviderEntity(
-        id: '4', firstName: 'Sandra', lastName: 'Beauty',
-        rating: 5.0, reviewCount: 314, isVerified: true,
-        offersHomeService: true, categoryIds: ['2'],
-        latitude: 0.03, longitude: 0.01,
+      const ProviderEntity(
+        id: '4',
+        firstName: 'Sandra',
+        lastName: 'Beauty',
+        rating: 5.0,
+        reviewCount: 314,
+        isVerified: true,
+        offersHomeService: true,
+        categoryIds: ['2'],
+        latitude: 0.03,
+        longitude: 0.01,
       ),
-      ProviderEntity(
-        id: '5', firstName: 'Marco', lastName: 'Coiff',
-        rating: 4.9, reviewCount: 167, isVerified: false,
-        offersHomeService: false, categoryIds: ['1'],
-        latitude: 0.025, longitude: 0.02,
+      const ProviderEntity(
+        id: '5',
+        firstName: 'Marco',
+        lastName: 'Coiff',
+        rating: 4.9,
+        reviewCount: 167,
+        isVerified: false,
+        offersHomeService: false,
+        categoryIds: ['1'],
+        latitude: 0.025,
+        longitude: 0.02,
       ),
     ];
 

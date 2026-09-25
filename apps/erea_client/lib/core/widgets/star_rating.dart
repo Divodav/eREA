@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/rea_colors.dart';
-import '../theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 class StarRating extends StatelessWidget {
   final double rating;
@@ -25,8 +24,11 @@ class StarRating extends StatelessWidget {
           final filled = i < rating.floor();
           final half = !filled && i < rating;
           return Icon(
-            half ? Icons.star_half_rounded
-                 : filled ? Icons.star_rounded : Icons.star_border_rounded,
+            half
+                ? Icons.star_half_rounded
+                : filled
+                    ? Icons.star_rounded
+                    : Icons.star_border_rounded,
             color: ReaColors.yellow,
             size: size,
           );
@@ -69,7 +71,9 @@ class StarRatingPicker extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Icon(
-              starValue <= value ? Icons.star_rounded : Icons.star_border_rounded,
+              starValue <= value
+                  ? Icons.star_rounded
+                  : Icons.star_border_rounded,
               color: ReaColors.yellow,
               size: size,
             ),

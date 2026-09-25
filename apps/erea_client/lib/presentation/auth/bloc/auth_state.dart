@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../../domain/entities/user_entity.dart';
+import 'package:erea_models/erea_models.dart';
 
 abstract class AuthState extends Equatable {
   const AuthState();

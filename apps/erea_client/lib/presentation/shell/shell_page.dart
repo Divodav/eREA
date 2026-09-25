@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/rea_colors.dart';
-import '../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../core/router/app_router.dart';
 
 class ShellPage extends StatelessWidget {
@@ -9,11 +8,20 @@ class ShellPage extends StatelessWidget {
   const ShellPage({super.key, required this.child});
 
   static const _tabs = [
-    _Tab(route: AppRoutes.home,      icon: Icons.home_rounded,       label: 'Accueil'),
-    _Tab(route: AppRoutes.search,    icon: Icons.search_rounded,      label: 'Recherche'),
-    _Tab(route: AppRoutes.bookings,  icon: Icons.calendar_month_rounded, label: 'Réservations'),
-    _Tab(route: AppRoutes.messages,  icon: Icons.chat_bubble_rounded, label: 'Messages'),
-    _Tab(route: AppRoutes.profile,   icon: Icons.person_rounded,      label: 'Profil'),
+    _Tab(route: AppRoutes.home, icon: Icons.home_rounded, label: 'Accueil'),
+    _Tab(
+        route: AppRoutes.search,
+        icon: Icons.search_rounded,
+        label: 'Recherche'),
+    _Tab(
+        route: AppRoutes.bookings,
+        icon: Icons.calendar_month_rounded,
+        label: 'Réservations'),
+    _Tab(
+        route: AppRoutes.messages,
+        icon: Icons.chat_bubble_rounded,
+        label: 'Messages'),
+    _Tab(route: AppRoutes.profile, icon: Icons.person_rounded, label: 'Profil'),
   ];
 
   int _currentIndex(BuildContext context) {
@@ -55,7 +63,7 @@ class ShellPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
                         color: isActive
-                            ? ReaColors.yellow.withOpacity(0.12)
+                            ? ReaColors.yellow.withValues(alpha: 0.12)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -76,9 +84,8 @@ class ShellPage extends StatelessWidget {
                               color: isActive
                                   ? ReaColors.black
                                   : const Color(0xFF9CA3AF),
-                              fontWeight: isActive
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
+                              fontWeight:
+                                  isActive ? FontWeight.w600 : FontWeight.w400,
                             ),
                           ),
                         ],

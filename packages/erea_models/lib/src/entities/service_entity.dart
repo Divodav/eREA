@@ -22,7 +22,7 @@ class ServiceEntity {
   });
 
   String get formattedDuration {
-    if (durationMinutes < 60) return '${durationMinutes} min';
+    if (durationMinutes < 60) return '$durationMinutes min';
     final h = durationMinutes ~/ 60;
     final m = durationMinutes % 60;
     return m == 0 ? '${h}h' : '${h}h ${m}min';

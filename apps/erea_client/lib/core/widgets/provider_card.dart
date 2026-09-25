@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../domain/entities/provider_entity.dart';
-import '../../domain/entities/service_entity.dart';
-import '../theme/rea_colors.dart';
-import '../theme/rea_text_styles.dart';
+import 'package:erea_models/erea_models.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 class ProviderCard extends StatelessWidget {
   final ProviderEntity provider;
@@ -37,7 +35,7 @@ class ProviderCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 12,
               offset: const Offset(0, 2),
             ),
@@ -56,8 +54,10 @@ class ProviderCard extends StatelessWidget {
                           width: 60,
                           height: 60,
                           fit: BoxFit.cover,
-                          placeholder: (_, __) => _AvatarPlaceholder(provider.initials),
-                          errorWidget: (_, __, ___) => _AvatarPlaceholder(provider.initials),
+                          placeholder: (_, __) =>
+                              _AvatarPlaceholder(provider.initials),
+                          errorWidget: (_, __, ___) =>
+                              _AvatarPlaceholder(provider.initials),
                         )
                       : _AvatarPlaceholder(provider.initials),
                 ),
@@ -124,11 +124,11 @@ class ProviderCard extends StatelessWidget {
                   ],
                   if (provider.offersHomeService) ...[
                     const SizedBox(height: 4),
-                    Row(
+                    const Row(
                       children: [
-                        const Icon(Icons.home_rounded,
+                        Icon(Icons.home_rounded,
                             size: 12, color: Color(0xFF9CA3AF)),
-                        const SizedBox(width: 4),
+                        SizedBox(width: 4),
                         Text(
                           'Déplacement possible',
                           style: ReaTextStyles.caption,
@@ -147,7 +147,9 @@ class ProviderCard extends StatelessWidget {
                   GestureDetector(
                     onTap: onFavoriteTap,
                     child: Icon(
-                      isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
                       color: isFavorite ? Colors.red : const Color(0xFF9CA3AF),
                       size: 20,
                     ),
@@ -158,7 +160,7 @@ class ProviderCard extends StatelessWidget {
                     onTap: onBookTap,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: ReaColors.yellow,
                         borderRadius: BorderRadius.circular(8),

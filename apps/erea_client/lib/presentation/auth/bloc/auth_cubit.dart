@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
-import '../../../domain/entities/user_entity.dart';
+import 'package:erea_models/erea_models.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
@@ -46,7 +46,7 @@ class AuthCubit extends Cubit<AuthState> {
     } on AuthException catch (e) {
       emit(AuthError(_mapAuthError(e.message)));
     } catch (e) {
-      emit(AuthError('Erreur inattendue. Réessayez.'));
+      emit(const AuthError('Erreur inattendue. Réessayez.'));
     }
   }
 
@@ -89,7 +89,7 @@ class AuthCubit extends Cubit<AuthState> {
     } on AuthException catch (e) {
       emit(AuthError(_mapAuthError(e.message)));
     } catch (e) {
-      emit(AuthError('Erreur inattendue. Réessayez.'));
+      emit(const AuthError('Erreur inattendue. Réessayez.'));
     }
   }
 
@@ -117,7 +117,7 @@ class AuthCubit extends Cubit<AuthState> {
     } on AuthException catch (e) {
       emit(AuthError(_mapAuthError(e.message)));
     } catch (e) {
-      emit(AuthError('Code invalide. Réessayez.'));
+      emit(const AuthError('Code invalide. Réessayez.'));
     }
   }
 
@@ -186,14 +186,16 @@ class AuthCubit extends Cubit<AuthState> {
   String _mapAuthError(String message) {
     final m = message.toLowerCase();
     if (m.contains('invalid login')) return 'Email ou mot de passe incorrect.';
-    if (m.contains('email not confirmed'))
+    if (m.contains('email not confirmed')) {
       return 'Confirmez votre email d\'abord.';
+    }
     if (m.contains('user already registered')) return 'Ce compte existe déjà.';
     if (m.contains('password should be at least')) {
       return 'Le mot de passe doit faire au moins 6 caractères.';
     }
-    if (m.contains('rate limit'))
+    if (m.contains('rate limit')) {
       return 'Trop de tentatives. Attendez quelques minutes.';
+    }
     if (m.contains('token has expired') || m.contains('otp')) {
       return 'Code invalide ou expiré.';
     }

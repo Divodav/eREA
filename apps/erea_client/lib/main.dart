@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'core/constants/app_constants.dart';
+import 'package:erea_core/erea_core.dart';
 import 'core/router/app_router.dart';
-import 'core/theme/rea_theme.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +24,7 @@ Future<void> main() async {
   // ── Initialisation Supabase ────────────────────────────────────────────────
   await Supabase.initialize(
     url: AppConstants.supabaseUrl,
-    anonKey: AppConstants.supabaseAnonKey,
+    publishableKey: AppConstants.supabaseAnonKey,
     debug: false,
   );
   // ───────────────────────────────────────────────────────────────────────────

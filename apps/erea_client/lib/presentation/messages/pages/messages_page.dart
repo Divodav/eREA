@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 /// Page liste des conversations
 class MessagesPage extends StatefulWidget {
@@ -98,8 +97,7 @@ class _MessagesPageState extends State<MessagesPage> {
 class _ConversationTile extends StatelessWidget {
   final Map<String, dynamic> conversation;
   final VoidCallback onTap;
-  const _ConversationTile(
-      {required this.conversation, required this.onTap});
+  const _ConversationTile({required this.conversation, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -120,8 +118,7 @@ class _ConversationTile extends StatelessWidget {
       ),
       child: ListTile(
         onTap: onTap,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           radius: 24,
           backgroundColor: ReaColors.dark,
@@ -129,8 +126,7 @@ class _ConversationTile extends StatelessWidget {
             (conversation['partner_name'] as String).isNotEmpty
                 ? (conversation['partner_name'] as String)[0]
                 : '?',
-            style: ReaTextStyles.labelLarge
-                .copyWith(color: ReaColors.white),
+            style: ReaTextStyles.labelLarge.copyWith(color: ReaColors.white),
           ),
         ),
         title: Text(
@@ -140,11 +136,8 @@ class _ConversationTile extends StatelessWidget {
         subtitle: Text(
           conversation['last_message'] as String,
           style: ReaTextStyles.bodySmall.copyWith(
-            color: unread > 0
-                ? ReaColors.black
-                : const Color(0xFF9CA3AF),
-            fontWeight:
-                unread > 0 ? FontWeight.w600 : FontWeight.w400,
+            color: unread > 0 ? ReaColors.black : const Color(0xFF9CA3AF),
+            fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -292,7 +285,6 @@ class _ChatPageState extends State<ChatPage> {
     final text = _msgCtrl.text.trim();
     if (text.isEmpty || _isSending) return;
 
-    final myId = _client.auth.currentUser?.id;
     _msgCtrl.clear();
 
     setState(() {
@@ -353,11 +345,8 @@ class _ChatPageState extends State<ChatPage> {
               radius: 18,
               backgroundColor: ReaColors.dark,
               child: Text(
-                widget.partnerName.isNotEmpty
-                    ? widget.partnerName[0]
-                    : '?',
-                style: ReaTextStyles.bodySmall
-                    .copyWith(color: ReaColors.white),
+                widget.partnerName.isNotEmpty ? widget.partnerName[0] : '?',
+                style: ReaTextStyles.bodySmall.copyWith(color: ReaColors.white),
               ),
             ),
             const SizedBox(width: 10),
@@ -368,14 +357,15 @@ class _ChatPageState extends State<ChatPage> {
                 Row(
                   children: [
                     Container(
-                      width: 8, height: 8,
+                      width: 8,
+                      height: 8,
                       decoration: const BoxDecoration(
                         color: ReaColors.success,
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Text('En ligne', style: ReaTextStyles.caption),
+                    const Text('En ligne', style: ReaTextStyles.caption),
                   ],
                 ),
               ],
@@ -430,7 +420,7 @@ class _MessageBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 4,
             ),
           ],
@@ -452,9 +442,7 @@ class _MessageBubble extends StatelessWidget {
                 Text(
                   '${msg.time.hour.toString().padLeft(2, '0')}:${msg.time.minute.toString().padLeft(2, '0')}',
                   style: ReaTextStyles.caption.copyWith(
-                    color: msg.isMe
-                        ? Colors.white54
-                        : const Color(0xFF9CA3AF),
+                    color: msg.isMe ? Colors.white54 : const Color(0xFF9CA3AF),
                   ),
                 ),
                 if (msg.isMe) ...[
@@ -464,9 +452,7 @@ class _MessageBubble extends StatelessWidget {
                         ? Icons.access_time_rounded
                         : Icons.done_all_rounded,
                     size: 12,
-                    color: msg.isPending
-                        ? Colors.white38
-                        : ReaColors.yellow,
+                    color: msg.isPending ? Colors.white38 : ReaColors.yellow,
                   ),
                 ],
               ],
@@ -494,14 +480,16 @@ class _InputBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        left: 16, right: 8,
+        left: 16,
+        right: 8,
         bottom: MediaQuery.of(context).viewInsets.bottom + 12,
         top: 8,
       ),
       decoration: const BoxDecoration(
         color: ReaColors.white,
         boxShadow: [
-          BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, -2)),
+          BoxShadow(
+              color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, -2)),
         ],
       ),
       child: Row(
@@ -523,8 +511,8 @@ class _InputBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 10),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
               onSubmitted: (_) => onSend(),
             ),
@@ -534,7 +522,8 @@ class _InputBar extends StatelessWidget {
             onTap: isSending ? null : onSend,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 44, height: 44,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: isSending ? ReaColors.grey : ReaColors.yellow,
                 shape: BoxShape.circle,

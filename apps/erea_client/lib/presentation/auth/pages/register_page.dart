@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/rea_colors.dart';
-import '../../../core/theme/rea_text_styles.dart';
+import 'package:erea_ui/erea_ui.dart';
 import '../../../core/widgets/rea_button.dart';
-import '../../../core/widgets/rea_logo.dart';
 import '../../../core/widgets/rea_text_field.dart';
 import '../../../core/router/app_router.dart';
 import '../bloc/auth_cubit.dart';
@@ -44,7 +42,8 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!_acceptedTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Veuillez accepter les conditions d\'utilisation.'),
+          content:
+              const Text('Veuillez accepter les conditions d\'utilisation.'),
           backgroundColor: ReaColors.warning,
           behavior: SnackBarBehavior.floating,
           shape:
@@ -102,7 +101,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 8),
-                    Text('Créer un compte', style: ReaTextStyles.h2),
+                    const Text('Créer un compte', style: ReaTextStyles.h2),
                     const SizedBox(height: 8),
                     Text(
                       'Rejoignez REA et trouvez le bon prestataire.',
@@ -120,9 +119,8 @@ class _RegisterPageState extends State<RegisterPage> {
                             hint: 'Jean',
                             controller: _firstNameCtrl,
                             textCapitalization: TextCapitalization.words,
-                            validator: (v) => v == null || v.trim().isEmpty
-                                ? 'Requis'
-                                : null,
+                            validator: (v) =>
+                                v == null || v.trim().isEmpty ? 'Requis' : null,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -132,9 +130,8 @@ class _RegisterPageState extends State<RegisterPage> {
                             hint: 'Dupont',
                             controller: _lastNameCtrl,
                             textCapitalization: TextCapitalization.words,
-                            validator: (v) => v == null || v.trim().isEmpty
-                                ? 'Requis'
-                                : null,
+                            validator: (v) =>
+                                v == null || v.trim().isEmpty ? 'Requis' : null,
                           ),
                         ),
                       ],
@@ -177,8 +174,8 @@ class _RegisterPageState extends State<RegisterPage> {
                           color: const Color(0xFF9CA3AF),
                           size: 20,
                         ),
-                        onPressed: () =>
-                            setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword),
                       ),
                       validator: (v) {
                         if (v == null || v.isEmpty) return 'Requis';
@@ -206,7 +203,8 @@ class _RegisterPageState extends State<RegisterPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SizedBox(
-                          width: 24, height: 24,
+                          width: 24,
+                          height: 24,
                           child: Checkbox(
                             value: _acceptedTerms,
                             onChanged: (v) =>
@@ -222,14 +220,13 @@ class _RegisterPageState extends State<RegisterPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: GestureDetector(
-                            onTap: () =>
-                                setState(() => _acceptedTerms = !_acceptedTerms),
+                            onTap: () => setState(
+                                () => _acceptedTerms = !_acceptedTerms),
                             child: Text.rich(
                               TextSpan(
                                 style: ReaTextStyles.bodySmall,
                                 children: [
-                                  const TextSpan(
-                                      text: 'J\'accepte les '),
+                                  const TextSpan(text: 'J\'accepte les '),
                                   TextSpan(
                                     text: 'Conditions d\'utilisation',
                                     style: ReaTextStyles.bodySmall.copyWith(
@@ -262,7 +259,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('Déjà un compte ? ', style: ReaTextStyles.bodySmall),
+                        const Text('Déjà un compte ? ',
+                            style: ReaTextStyles.bodySmall),
                         GestureDetector(
                           onTap: () => context.pop(),
                           child: Text(
