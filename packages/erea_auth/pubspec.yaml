@@ -1,0 +1,10 @@
+name: erea_auth
+description: Contrats et composants Flutter d'authentification eREA.
+publish_to: none
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter

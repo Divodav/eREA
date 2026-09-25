@@ -1,0 +1,10 @@
+name: erea_ui
+description: Composants visuels Flutter partagés par les applications eREA.
+publish_to: none
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
