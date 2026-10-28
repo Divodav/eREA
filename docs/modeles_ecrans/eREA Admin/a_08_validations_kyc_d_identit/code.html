@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="fr"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Montserrat:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"on-primary-fixed":"#251a00","on-background":"#e5e2e1","inverse-primary":"#775a00","surface-dim":"#131313","on-tertiary-fixed-variant":"#004395","on-primary-container":"#6d5300","on-primary":"#3f2e00","surface":"#131313","surface-container":"#201f1f","tertiary":"#e2e9ff","on-error":"#690005","outline":"#9c8f78","secondary-fixed":"#6ffbbe","on-primary-fixed-variant":"#5a4300","on-tertiary-container":"#0053b4","on-tertiary-fixed":"#001a42","tertiary-fixed":"#d8e2ff","on-surface-variant":"#d3c5ab","inverse-on-surface":"#313030","surface-container-highest":"#353534","outline-variant":"#4f4632","background":"#131313","secondary-fixed-dim":"#4edea3","tertiary-container":"#b8cdff","primary-container":"#ffc400","on-secondary-fixed-variant":"#005236","surface-container-lowest":"#0e0e0e","secondary":"#4edea3","on-secondary-fixed":"#002113","surface-variant":"#353534","on-tertiary":"#002e6a","primary-fixed-dim":"#f7be00","on-secondary-container":"#00311f","surface-container-high":"#2a2a2a","tertiary-fixed-dim":"#adc6ff","surface-bright":"#3a3939","surface-container-low":"#1c1b1b","primary":"#ffe6b3","error":"#ffb4ab","on-error-container":"#ffdad6","on-surface":"#e5e2e1","on-secondary":"#003824","error-container":"#93000a","surface-tint":"#f7be00","secondary-container":"#00a572","inverse-surface":"#e5e2e1","primary-fixed":"#ffdf99"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"gutter":"1rem","space-xl":"2rem","space-md":"1rem","space-sm":"0.5rem","space-xs":"0.25rem","margin":"1rem","space-lg":"1.5rem"},fontFamily:{"headline-xl-mobile":["Montserrat"],"currency-display":["Inter"],"headline-lg":["Montserrat"],"headline-xl":["Montserrat"],"label-lg":["Inter"],"title-md":["Montserrat"],"body-sm":["Inter"],"headline-md":["Montserrat"],"label-sm":["Inter"],"currency-display-mobile":["Inter"],"label-md":["Inter"],"body-md":["Inter"],"headline-lg-mobile":["Montserrat"],"body-lg":["Inter"]},fontSize:{"headline-xl-mobile":["28px",{lineHeight:"34px",fontWeight:"800"}],"currency-display":["32px",{lineHeight:"38px",fontWeight:"700"}],"headline-lg":["28px",{lineHeight:"36px",fontWeight:"700"}],"headline-xl":["36px",{lineHeight:"44px",fontWeight:"800"}],"label-lg":["14px",{lineHeight:"18px",fontWeight:"600"}],"title-md":["16px",{lineHeight:"22px",fontWeight:"600"}],"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"headline-md":["20px",{lineHeight:"26px",fontWeight:"700"}],"label-sm":["10px",{lineHeight:"14px",fontWeight:"600"}],"currency-display-mobile":["26px",{lineHeight:"32px",fontWeight:"700"}],"label-md":["12px",{lineHeight:"16px",fontWeight:"600"}],"body-md":["14px",{lineHeight:"20px",fontWeight:"400"}],"headline-lg-mobile":["22px",{lineHeight:"28px",fontWeight:"700"}],"body-lg":["16px",{lineHeight:"24px",fontWeight:"400"}]}}}}</script></head><body class="bg-background font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-[260px] bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="flex flex-col flex-1 overflow-y-auto"><div class="h-16 px-space-md flex items-center gap-space-sm bg-surface-container-low"><img alt="Brand logo. - Primary color: #ffc400
+- Font: montserrat
+- Mode: light
+- Roundness: rounded-md
+" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XRhiQwbpngoNRgLjjUCYvkTN0QhzfUGpW6-ja076c_dP8nqO8gSqeGkmFVOHb_FMMbyQrqOP-C7blze23ZWyXGkGCgNdYWDtm_NHB4qd18lV7mQTJ6qBAfcT9D7Q6BKahrIERoNFTQ10h_Wsm4TuN8I4gFShy0amrrv1K9mYn3K5ZmRIAjjx6CSv-C1wwIJajqF57rlkcnVZMONl9Cd_9i9sGWnIzTVOLivoV85s7FFMosEtlkRTD09PA"/><div class="flex flex-col"><span class="font-title-md text-title-md text-primary tracking-wide leading-tight">eREA Admin</span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Supervision Hub</span></div></div><div class="px-space-md py-space-sm bg-surface-container flex items-center justify-between"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-primary-container">schedule</span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Kinshasa UTC+1</span></div><span class="font-label-sm text-label-sm text-secondary font-bold">14:32</span></div><nav class="flex-1 px-space-sm py-space-md space-y-space-md" data-active-classes="bg-primary-container text-on-primary-container font-bold rounded-lg"><div class="space-y-space-xs"><div class="px-space-sm font-label-sm text-label-sm text-outline uppercase tracking-wider font-bold">Vue Générale</div><div class="space-y-1"><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="tableau-de-bord" href="#"><span class="material-symbols-outlined text-[18px]">dashboard</span><span class="font-label-md text-label-md">Tableau de bord</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="carte-live-en-direct" href="#"><span class="material-symbols-outlined text-[18px]">map</span><span class="font-label-md text-label-md">Carte Live en direct</span></a></div></div><div class="space-y-space-xs"><div class="px-space-sm font-label-sm text-label-sm text-outline uppercase tracking-wider font-bold">Opérations</div><div class="space-y-1"><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="gestion-des-pros" href="#"><span class="material-symbols-outlined text-[18px]">badge</span><span class="font-label-md text-label-md">Gestion des Pros</span></a><a class="flex items-center justify-between px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="validations-kyc-d-identite" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">verified_user</span><span class="font-label-md text-label-md">Validations KYC</span></div><span class="bg-error-container text-on-error-container font-label-sm text-label-sm px-1.5 py-0.5 rounded-full font-bold">3</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="clients" href="#"><span class="material-symbols-outlined text-[18px]">group</span><span class="font-label-md text-label-md">Clients</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="commandes-courses" href="#"><span class="material-symbols-outlined text-[18px]">local_shipping</span><span class="font-label-md text-label-md">Commandes &amp; Courses</span></a></div></div><div class="space-y-space-xs"><div class="px-space-sm font-label-sm text-label-sm text-outline uppercase tracking-wider font-bold">Gestion &amp; Finance</div><div class="space-y-1"><a class="flex items-center justify-between px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="litiges-reclamations" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="font-label-md text-label-md">Litiges &amp; Réclamations</span></div><span class="bg-primary-container text-on-primary-container font-label-sm text-label-sm px-1.5 py-0.5 rounded-full font-bold">2</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="transactions-flexpaie-wallets" href="#"><span class="material-symbols-outlined text-[18px]">account_balance_wallet</span><span class="font-label-md text-label-md">Transactions Flexpaie</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="impayes" href="#"><span class="material-symbols-outlined text-[18px]">warning</span><span class="font-label-md text-label-md">Impayés</span></a></div></div><div class="space-y-space-xs"><div class="px-space-sm font-label-sm text-label-sm text-outline uppercase tracking-wider font-bold">Configuration</div><div class="space-y-1"><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="parametres-systeme-tarification" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span class="font-label-md text-label-md">Paramètres &amp; Tarifs</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="journal-d-audit" href="#"><span class="material-symbols-outlined text-[18px]">history</span><span class="font-label-md text-label-md">Journal d'audit</span></a></div></div></nav></div><div class="p-space-md bg-surface-container-low"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="flex flex-col min-w-0 flex-1"><span class="font-label-md text-label-md text-on-surface truncate font-semibold">Admin Principal</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">supervision@erea.cd</span></div><span class="material-symbols-outlined text-on-surface-variant text-[18px] cursor-pointer hover:text-on-surface">logout</span></div></div></aside><div class="pl-[260px]"><header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.4)] z-40 flex items-center justify-between px-space-md"><div class="flex items-center gap-space-md flex-1 max-w-xl"><div class="flex items-center gap-space-sm w-full bg-surface-container px-space-sm py-1.5 rounded-lg text-on-surface-variant"><span class="material-symbols-outlined text-[20px] text-outline">search</span><input class="bg-transparent text-on-surface font-body-sm text-body-sm focus:outline-none w-full placeholder:text-outline" placeholder="Recherche globale (commandes, utilisateurs, pros, réf Flexpaie)..." type="text"/></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-1.5 rounded-lg text-on-surface"><span class="material-symbols-outlined text-[16px] text-primary-container">location_city</span><select class="bg-transparent font-label-md text-label-md text-on-surface focus:outline-none cursor-pointer"><option class="bg-surface-container" value="kinshasa-all">Toutes Communes</option><option class="bg-surface-container" value="gombe">Gombe</option><option class="bg-surface-container" value="kintambo">Kintambo</option><option class="bg-surface-container" value="ngaliema">Ngaliema</option><option class="bg-surface-container" value="limete">Limete</option><option class="bg-surface-container" value="bandalungwa">Bandalungwa</option><option class="bg-surface-container" value="lemba">Lemba</option></select></div><div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-1.5 rounded-lg"><span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span><span class="font-label-sm text-label-sm text-secondary font-semibold">Supabase Sync</span></div><div class="flex items-center bg-surface-container rounded-lg p-0.5"><button class="px-2 py-1 rounded font-label-sm text-label-sm bg-primary-container text-on-primary-container font-bold" type="button">CDF</button><button class="px-2 py-1 rounded font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface" type="button">USD</button></div><button class="relative p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary-container"></span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="relative pt-16 w-full bg-background min-h-screen"><div class="flex flex-col w-full">
+<!-- Top Context Header Area -->
+<div class="w-full px-space-md py-space-lg flex flex-col md:flex-row md:items-end justify-between gap-space-md bg-surface-container-low shadow-sm">
+<div class="space-y-space-xs max-w-3xl">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Validation des Identités Pros</span>
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container shadow-sm">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">pending_actions</span>
+<span class="font-label-sm text-label-sm font-bold uppercase tracking-wider">3 dossiers en attente de vérification</span>
+</div>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">
+        Vérification de conformité légale et qualification artisanale avant activation du statut Live
+      </p>
+</div>
+<!-- Quick Ops Badges -->
+<div class="flex items-center gap-space-md shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Taux de conformité 24h</span>
+<span class="font-currency-display text-currency-display text-secondary">94.2%</span>
+</div>
+<div class="h-10 w-px bg-surface-variant"></div>
+<div class="flex flex-col items-end">
+<span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Délai moyen d'instruction</span>
+<span class="font-currency-display text-currency-display text-primary">38 min</span>
+</div>
+</div>
+</div>
+<!-- Modern Split-View Workspace -->
+<div class="w-full flex flex-col lg:flex-row min-h-[calc(100vh-160px)]">
+<!-- LEFT PANEL: Queue (360px) -->
+<div class="w-full lg:w-[360px] lg:shrink-0 bg-surface-container-lowest flex flex-col shadow-md lg:shadow-none">
+<!-- Queue Filter & Search Bar -->
+<div class="p-space-md space-y-space-sm bg-surface-container-low/60">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-[20px] text-outline">search</span>
+<input class="w-full bg-surface-container pl-10 pr-4 py-2 rounded-lg text-on-surface font-body-sm text-body-sm focus:outline-none placeholder:text-outline shadow-inner" placeholder="Rechercher artisan, ID, salon..." type="text"/>
+</div>
+<div class="flex items-center gap-space-xs">
+<div class="flex-1 bg-surface-container rounded-lg p-1 flex items-center justify-between">
+<span class="text-[12px] font-label-sm text-on-surface-variant px-2">Trier :</span>
+<select class="bg-transparent font-label-sm text-label-sm text-on-surface font-semibold focus:outline-none cursor-pointer pr-1">
+<option class="bg-surface-container text-on-surface" value="recent">Plus récents</option>
+<option class="bg-surface-container text-on-surface" value="priority">Priorité Urgence</option>
+<option class="bg-surface-container text-on-surface" value="doc_type">Carte Électeur RDC</option>
+<option class="bg-surface-container text-on-surface" value="passport">Passeports RDC</option>
+</select>
+</div>
+<button class="p-2 rounded-lg bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</div>
+<!-- Queue Cards List -->
+<div class="flex-1 overflow-y-auto p-space-sm space-y-space-sm">
+<!-- Queue Counter Bar -->
+<div class="px-space-sm py-1 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline uppercase font-bold tracking-wider">Dossiers Non-Traités (3)</span>
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+</div>
+<!-- Card 1: Selected (Junior Malonga) -->
+<div class="relative p-space-md rounded-xl bg-surface-container shadow-md cursor-pointer transition-all duration-150 ring-2 ring-primary-container">
+<div class="absolute -left-1 top-4 w-2 h-8 bg-primary-container rounded-r-full"></div>
+<div class="flex items-start justify-between gap-space-sm mb-space-xs">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-title-md text-title-md text-on-surface font-bold">Junior Malonga</span>
+<span class="material-symbols-outlined text-[16px] text-primary" title="Compte Pro vérification requise">stars</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Soumis il y a 2h</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm font-bold">
+              À vérifier
+            </span>
+</div>
+<div class="space-y-1 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-primary-container">content_cut</span>
+<span class="font-medium">Coiffure homme</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-outline">storefront</span>
+<span class="truncate">Salon 'Atelier Junior Gombe'</span>
+</div>
+<div class="flex items-center gap-1.5 text-[11px] text-outline">
+<span class="material-symbols-outlined text-[14px]">badge</span>
+<span>Carte d'électeur RDC</span>
+</div>
+</div>
+</div>
+<!-- Card 2: Béatrice Tshisekedi -->
+<div class="p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface transition-all duration-150 cursor-pointer shadow-sm">
+<div class="flex items-start justify-between gap-space-sm mb-space-xs">
+<div class="flex flex-col">
+<span class="font-title-md text-title-md font-semibold text-on-surface">Béatrice Tshisekedi</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Soumis il y a 5h</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm font-bold">
+              À vérifier
+            </span>
+</div>
+<div class="space-y-1 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-secondary">brush</span>
+<span class="font-medium text-on-surface">Nails &amp; Make-up</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-outline">home_pin</span>
+<span>Domicile exclusif (Kinshasa)</span>
+</div>
+<div class="flex items-center gap-1.5 text-[11px] text-outline">
+<span class="material-symbols-outlined text-[14px]">downloading</span>
+<span>Passeport RDC</span>
+</div>
+</div>
+</div>
+<!-- Card 3: Arnaud Mbayo -->
+<div class="p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface transition-all duration-150 cursor-pointer shadow-sm">
+<div class="flex items-start justify-between gap-space-sm mb-space-xs">
+<div class="flex flex-col">
+<span class="font-title-md text-title-md font-semibold text-on-surface">Arnaud Mbayo</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Soumis hier</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-error-container/30 text-error font-label-sm text-label-sm font-bold">
+              Complément
+            </span>
+</div>
+<div class="space-y-1 mt-2 text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-outline">face_retouching_natural</span>
+<span class="font-medium text-on-surface">Coiffure &amp; Barbe</span>
+</div>
+<div class="flex items-center gap-1.5 text-[11px] text-error">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+<span>Verso de pièce flou (notification envoyée)</span>
+</div>
+</div>
+</div>
+<!-- Processed History Section -->
+<div class="pt-space-md mt-space-md">
+<div class="px-space-sm py-1 flex items-center justify-between mb-2">
+<span class="font-label-sm text-label-sm text-outline uppercase font-bold tracking-wider">Traités Récemment</span>
+<span class="font-label-sm text-label-sm text-outline">24h</span>
+</div>
+<div class="space-y-2">
+<!-- Validated Item -->
+<div class="p-space-sm rounded-lg bg-surface-container-lowest flex items-center justify-between text-on-surface-variant">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-secondary text-[18px]">verified</span>
+<div class="truncate">
+<span class="font-label-md text-label-md text-on-surface block truncate">Sarah N. (Tresses)</span>
+<span class="font-body-sm text-body-sm text-outline">Validé ce matin à 09:15</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-[16px]">chevron_right</span>
+</div>
+<!-- Refused Item -->
+<div class="p-space-sm rounded-lg bg-surface-container-lowest flex items-center justify-between text-on-surface-variant">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-error text-[18px]">cancel</span>
+<div class="truncate">
+<span class="font-label-md text-label-md text-on-surface block truncate">Patrick M. (Tatouage)</span>
+<span class="font-body-sm text-body-sm text-outline">Refusé hier (Fausse pièce)</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-[16px]">chevron_right</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT PANEL: Dossier Review & Direct Instruction (Junior Malonga) -->
+<div class="flex-1 flex flex-col bg-surface p-space-md lg:p-space-xl overflow-y-auto space-y-space-xl">
+<!-- Artisan Header Profile Card -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-md relative overflow-hidden">
+<div class="absolute -right-16 -top-16 w-56 h-56 bg-primary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-lg relative z-10">
+<div class="flex items-center gap-space-md">
+<div class="relative">
+<img class="w-20 h-20 rounded-xl object-cover shadow-sm ring-2 ring-primary-container" data-alt="Close up realistic portrait photo of Junior Malonga, a confident 28-year-old Congolese male barber in Kinshasa smiling in modern dark barber uniform, cinematic warm studio lighting with dark textured background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCrTI1EBgYZzF1bMCRWk4GjG-ydlnPLElziLZrYXdGhUuWuw-uvmtt2z6M_8xNC2Bdoi4V9D4VzjtxygsUQMJkkwGJuIo3DCbTypr7Dnb_Y_KpHttAJDvq0_QNclXMi9tU6ldwrGm7iCiRbw9hTfzfHHlYleHkZ368Zsnq6mHd4xciZKIXJLz2qqewH_LibOaygCt4HbN8VDqBfUPqQUYdupUmDhWoe9Kc1AayGXRAZh9CE3CagOZvR"/>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-secondary ring-2 ring-surface-container-low" title="En ligne"></span>
+</div>
+<div class="space-y-1">
+<div class="flex items-center gap-space-sm flex-wrap">
+<h1 class="font-headline-md text-headline-md text-on-surface font-bold">Junior Malonga</h1>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-highest text-primary font-label-sm text-label-sm uppercase font-semibold">Coiffeur Barbier Pro</span>
+</div>
+<div class="flex items-center gap-space-md flex-wrap text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-outline">fingerprint</span>
+<span>ID RDC : <strong class="text-on-surface font-semibold tracking-wider font-mono">11-04-2001-98762</strong></span>
+</div>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-outline">calendar_today</span>
+<span>Soumission : <strong class="text-on-surface">Aujourd'hui, 12:30</strong></span>
+</div>
+<div class="flex items-center gap-1 text-secondary">
+<span class="material-symbols-outlined text-[16px]">verified</span>
+<span>Numéro vérifié Flexpaie</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Direct Communication Controls -->
+<div class="flex items-center gap-space-sm shrink-0 flex-wrap">
+<a class="h-11 px-4 rounded-xl bg-secondary-container hover:bg-secondary text-on-secondary font-label-md text-label-md font-bold flex items-center gap-2 shadow-sm transition-transform active:scale-95" href="https://wa.me/243814928842" rel="noopener noreferrer" target="_blank">
+<span class="material-symbols-outlined text-[18px]">chat</span>
+<span>WhatsApp Pro (+243 81 492 88 42)</span>
+</a>
+<button class="h-11 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[18px]">call</span>
+<span>Appeler</span>
+</button>
+</div>
+</div>
+</div>
+<!-- SECTION: KYC Identity Documents (Recto, Verso, Selfie) -->
+<div class="space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container text-[22px]">fact_check</span>
+<span class="font-headline-md text-headline-md text-on-surface">Pièces Justificatives d'Identité</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Résolution certifiée 300 DPI</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<!-- Document 1: Recto -->
+<div class="p-space-md rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between group">
+<div class="space-y-space-xs mb-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary font-bold">1. RECTO</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-label-sm font-semibold">CENI Valide</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Carte d'électeur RDC — Nom &amp; Photo nette</p>
+</div>
+<div class="relative rounded-lg overflow-hidden bg-surface-container-lowest h-52 flex items-center justify-center">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Detailed macro photograph of a legitimate Republic of Congo DRC national voter voter card, crisp official blue and yellow crest, clear portrait photo of Junior Malonga, CENI watermark visible, sharp focus, perfectly aligned flat lay on dark slate." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAxqCn9877heOMQiczHNRmU86t20qwDrJd0kYEZBXEiA7lvlJwJ0wELUM4rrH4S9rAMAhW_5gF4r8Dwzs7FCCK7fpVypwxsNdmeYI0YawkdIr3DzsWb3H2c7htlKWGAlVjsyOt0nKjLwTfcJ-s2OwfdC8X6caqmHGH3OhtUtg6hY5OLmqxHeK6soVpIs9AmZ12SJb5s4iwnCA6aAldiXDLANmhtTTcnIH-RCd03lBG8XNn9fr-OlGJl"/>
+<div class="absolute inset-0 bg-surface-dim/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+<button class="p-2.5 rounded-full bg-primary-container text-on-primary-container shadow-md" title="Plein écran">
+<span class="material-symbols-outlined text-[20px]">zoom_in</span>
+</button>
+<button class="p-2.5 rounded-full bg-surface-container text-on-surface shadow-md" title="Vérifier filigrane">
+<span class="material-symbols-outlined text-[20px]">policy</span>
+</button>
+</div>
+</div>
+<div class="mt-space-sm pt-space-xs flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Filigrane CENI OK</span>
+<span class="text-outline">4.2 MB · JPG</span>
+</div>
+</div>
+<!-- Document 2: Verso -->
+<div class="p-space-md rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between group">
+<div class="space-y-space-xs mb-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary font-bold">2. VERSO</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-label-sm font-semibold">Code-barres lisible</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Empreinte digitale &amp; Adresse légale Gombe</p>
+</div>
+<div class="relative rounded-lg overflow-hidden bg-surface-container-lowest h-52 flex items-center justify-center">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Detailed close up photograph of the reverse back side of a Democratic Republic of Congo voter card, high resolution barcode, official electoral stamp, fingerprint graphic, official address printed in clear black ink, high contrast on dark backdrop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD07raWzJGXm6aPAU1ANMyiHwRhdf99rBas7SSnvn5WDShYCwh8DEpMiBgcp0Mcrk7NGJ8bSnhHc_U9UMqCIIEV2Dyd1SFiWckTVjtQ_xRI53vpU10pbIQaHNY-UrzbFaZt9b11XdLLmxLAxh-LnVB6wdPMxkpIK7dqxdn3e_k1gkDbs_3ProPajxpyRsb1MELjVRo3hgCZahe3sup-Dbe25rHLFY1HQxwJwnEHUiAYHsetly0o0SDY"/>
+<div class="absolute inset-0 bg-surface-dim/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+<button class="p-2.5 rounded-full bg-primary-container text-on-primary-container shadow-md" title="Plein écran">
+<span class="material-symbols-outlined text-[20px]">zoom_in</span>
+</button>
+<button class="p-2.5 rounded-full bg-surface-container text-on-surface shadow-md" title="Scanner code-barres">
+<span class="material-symbols-outlined text-[20px]">qr_code_scanner</span>
+</button>
+</div>
+</div>
+<div class="mt-space-sm pt-space-xs flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Empreinte vérifiée</span>
+<span class="text-outline">3.8 MB · JPG</span>
+</div>
+</div>
+<!-- Document 3: Live Verification Selfie -->
+<div class="p-space-md rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between group">
+<div class="space-y-space-xs mb-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary font-bold">3. SELFIE DE CONFORMITÉ</span>
+<span class="px-2 py-0.5 rounded bg-secondary/20 text-secondary font-label-sm text-label-sm font-bold">Face-Match 98%</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Prise directe in-app avec pièce en main</p>
+</div>
+<div class="relative rounded-lg overflow-hidden bg-surface-container-lowest h-52 flex items-center justify-center">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="High quality authentic verification selfie of Junior Malonga holding his DRC national voter registration card next to his face, clear daylight illumination, direct neutral eye contact with smartphone lens, sharp facial features match card photo, dark background ambiance." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0_Rn29QRmevCbD2CGO-qX4Sn5pDK-bLILy5lMqgSCUVbzGt41NdqMIHuITFYNv8gU0m_5zfSGJlBO51KHX_p59i_ApCqTGThJsR9aEPGQpS4XgLQQYllI2Nb9vsyjLs3ehn1UupC-1z9sB1l39hiqPOyINalvxNoYQxrjdCTQRjxqdiWWZM1K_dHvocj-B7h5IQ3e_snzXAPM6grbh8QmmUqxux0cOBPpKSyaod0ywrwzVpFSqrdz"/>
+<div class="absolute inset-0 bg-surface-dim/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+<button class="p-2.5 rounded-full bg-primary-container text-on-primary-container shadow-md" title="Comparer facialement">
+<span class="material-symbols-outlined text-[20px]">compare</span>
+</button>
+<button class="p-2.5 rounded-full bg-surface-container text-on-surface shadow-md" title="Plein écran">
+<span class="material-symbols-outlined text-[20px]">zoom_in</span>
+</button>
+</div>
+<div class="absolute bottom-2 left-2 bg-surface-container-lowest/80 backdrop-blur-md px-2 py-1 rounded text-[11px] font-label-sm text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">face</span>
+<span>Concordance faciale évidente</span>
+</div>
+</div>
+<div class="mt-space-sm pt-space-xs flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-secondary"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>Liveness Test OK</span>
+<span class="text-outline">5.1 MB · RAW</span>
+</div>
+</div>
+</div>
+</div>
+<!-- SECTION: Tarifs & Services + Salon Rattaché (Split Mosaic) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+<!-- Left: Prestations Déclarées (5 cols) -->
+<div class="lg:col-span-5 p-space-md rounded-xl bg-surface-container-low shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container text-[20px]">receipt_long</span>
+<span class="font-title-md text-title-md text-on-surface font-bold">Grille Tarifaire Déclarée</span>
+</div>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest font-label-sm text-label-sm text-primary">CDF (FC)</span>
+</div>
+<div class="space-y-space-sm">
+<!-- Service 1 -->
+<div class="p-space-sm rounded-lg bg-surface-container flex items-center justify-between">
+<div class="space-y-0.5">
+<span class="font-label-md text-label-md text-on-surface font-semibold block">Coiffure homme complet</span>
+<span class="font-body-sm text-body-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">timer</span> ~45 minutes
+                </span>
+</div>
+<div class="text-right">
+<span class="font-currency-display-mobile text-currency-display-mobile text-primary font-bold">15 000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant block">CDF</span>
+</div>
+</div>
+<!-- Service 2 -->
+<div class="p-space-sm rounded-lg bg-surface-container flex items-center justify-between">
+<div class="space-y-0.5">
+<span class="font-label-md text-label-md text-on-surface font-semibold block">Barbe sculptée aux ciseaux</span>
+<span class="font-body-sm text-body-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">timer</span> ~20 minutes
+                </span>
+</div>
+<div class="text-right">
+<span class="font-currency-display-mobile text-currency-display-mobile text-primary font-bold">5 000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant block">CDF</span>
+</div>
+</div>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-lowest text-on-surface-variant font-body-sm text-body-sm flex items-start gap-2">
+<span class="material-symbols-outlined text-secondary text-[18px] shrink-0 mt-0.5">shield</span>
+<span>Les tarifs respectent la fourchette marchande certifiée pour la commune de Gombe (moyenne : 12 000 - 20 000 CDF).</span>
+</div>
+</div>
+<!-- Right: Salon Rattaché & Installations (7 cols) -->
+<div class="lg:col-span-7 p-space-md rounded-xl bg-surface-container-low shadow-sm space-y-space-md">
+<div class="flex items-center justify-between flex-wrap gap-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container text-[20px]">storefront</span>
+<div>
+<span class="font-title-md text-title-md text-on-surface font-bold block">Salon Élégance Gombe</span>
+<span class="font-body-sm text-body-sm text-outline">Avenue du Commerce n°18, Kinshasa Gombe</span>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container/20 text-secondary font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">sanitizer</span> Stérilisateur UV Conforme
+            </span>
+</div>
+<!-- 3 Photos du salon -->
+<div class="grid grid-cols-3 gap-space-sm">
+<div class="space-y-1">
+<div class="h-28 rounded-lg overflow-hidden bg-surface-container-lowest">
+<img class="w-full h-full object-cover hover:scale-105 transition-transform" data-alt="Interior wide shot of modern upscale barbershop in Gombe Kinshasa, sleek black leather barber chairs, pristine mirrors with LED ring lights, polished floor, luxurious urban African grooming studio." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDX3p0gJiBrFvL94mze_viJVj4Y252tIy-BR36NsUAveuGS_HEtNDeWNHGDnhBjy2fIlNI34kvuhnO4r3jc69ecJL0_Tdk-DJTVC8iapKvfyHAEnuE7yAhXdo6b1cHyve5CDHthUl4e7Oe3KbeaLIsv_xsosApj983VzXhOohb3Gx1tEo-8rDXd3_jAeN8zlLGgS5bIg-X0HsZimj0yDznRdbGP-UQlWSINQiZ4SVFZEnV62aIPzdPz"/>
+</div>
+<span class="font-label-sm text-label-sm text-outline block truncate">Postes de coiffure</span>
+</div>
+<div class="space-y-1">
+<div class="h-28 rounded-lg overflow-hidden bg-surface-container-lowest">
+<img class="w-full h-full object-cover hover:scale-105 transition-transform" data-alt="Detailed photograph of professional barber sterilization equipment, UV sanitizing cabinet glowing with subtle blue light, pristine stainless steel scissors, clippers, comb accessories aligned neatly." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyFuYN-NWaSoYM7xX0Pdvo9ikKN_OV9bbo9hlEekZbppSyyMMLpo-01pg9xLYSAygNgatApDA46qqAQl6atnwE6ijtEYxSvfxjj75BPw5b7Okxh9t7Y8_1yGSP1AVaLyylHGvNnCc-y06TYocN_2Iqim7z9B4hexuQGma5bwzXGrF9uK7YdUd3vAhsQ3tobJ3WSklQGuKU3k-tPSk0SaTSE8HeFsH3TW5DPT6FQDz3x-RQpJLkaHbG"/>
+</div>
+<span class="font-label-sm text-label-sm text-secondary block truncate">Stérilisateur UV pro</span>
+</div>
+<div class="space-y-1">
+<div class="h-28 rounded-lg overflow-hidden bg-surface-container-lowest">
+<img class="w-full h-full object-cover hover:scale-105 transition-transform" data-alt="Photograph of the facade entrance of Salon Elegance Gombe on Avenue du Commerce in Kinshasa, clear commercial signage, glass door, tidy clean street front in daylight." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAlYVN7U3OIJDtmBwfFYz8DqPWSiZsFqk_0YXrDGB8h4fSdDXUdVFAgW_BVtCZ3YgzxD_FmM9GuICaSFTddlCeTHzSA3l1lqPTbFUWETBRDX8b2gJpomSuVh62ZZ0OCK_Ug89RSIz1EoF5ql6yAqPFEUa0otLuHp-YrQV74su6Kb4vKhA8L3WRbuUiKIybkoblKvP70megIpBXDrVA9a0YBFN6zM9cFeUI6Ksi6FE_8EDweaghaoy0P"/>
+</div>
+<span class="font-label-sm text-label-sm text-outline block truncate">Façade &amp; Enseigne</span>
+</div>
+</div>
+</div>
+</div>
+<!-- SECTION: Zone de Décision Admin Obligatoire -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-xl space-y-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container text-[24px]">gavel</span>
+<div>
+<span class="font-headline-md text-headline-md text-on-surface font-bold block">Décision de Validation Admin</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">L'activation accorde à l'artisan la réception des courses et commandes en temps réel</span>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded bg-surface-container-highest text-primary font-mono font-label-sm text-label-sm">
+            Auditeur : supervision@erea.cd
+          </span>
+</div>
+<!-- Decision Control Inputs -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-space-md pt-space-xs">
+<!-- Internal Private Note -->
+<div class="space-y-space-xs">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-semibold flex items-center justify-between">
+<span>Note interne privée (Visible uniquement par l'équipe support &amp; conformité)</span>
+<span class="text-outline">Facultative pour validation</span>
+</label>
+<textarea class="w-full bg-surface-container p-3 rounded-xl text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary-container shadow-inner resize-none" placeholder="Ex: Concordance faciale excellente, salon visité le 12/03 par l'agent terrain..." rows="3"></textarea>
+</div>
+<!-- Rejection / Request Reason Dropdown -->
+<div class="space-y-space-xs flex flex-col justify-between">
+<div class="space-y-space-xs">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-semibold">
+                Motif en cas de refus ou demande de complément :
+              </label>
+<div class="relative">
+<select class="w-full bg-surface-container px-3 py-3 rounded-xl text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary-container cursor-pointer appearance-none shadow-inner">
+<option class="bg-surface-container text-outline" value="">Sélectionner un motif prédéfini...</option>
+<option class="bg-surface-container text-on-surface" value="unclear">Document flou ou illisible</option>
+<option class="bg-surface-container text-on-surface" value="expired">Pièce d'identité expirée</option>
+<option class="bg-surface-container text-on-surface" value="mismatch">Non-concordance avec le selfie</option>
+<option class="bg-surface-container text-on-surface" value="salon">Photos du salon insuffisantes ou hygiène non attestée</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-3 text-[20px] text-outline pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Instant WhatsApp & SMS Notification Checkbox -->
+<div class="pt-2">
+<label class="flex items-center gap-space-sm cursor-pointer select-none">
+<input checked="" class="w-5 h-5 rounded bg-surface-container accent-primary-container cursor-pointer" type="checkbox"/>
+<span class="font-label-sm text-label-sm text-on-surface font-medium">
+                  Notifier l'artisan immédiatement par Notification Push &amp; SMS WhatsApp
+                </span>
+</label>
+</div>
+</div>
+</div>
+<!-- Action CTAs Strip -->
+<div class="pt-space-md flex flex-col sm:flex-row items-center justify-end gap-space-md">
+<button class="w-full sm:w-auto h-12 px-6 rounded-xl bg-error-container/20 hover:bg-error-container/40 text-error font-label-md text-label-md font-bold flex items-center justify-center gap-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">block</span>
+<span>Refuser / Demander une pièce</span>
+</button>
+<button class="w-full sm:w-auto h-13 px-8 rounded-xl bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98" type="button">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span>Valider &amp; Activer le compte Pro</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>
