@@ -1,0 +1,117 @@
+import 'package:equatable/equatable.dart';
+
+typedef Json = Map<String, dynamic>;
+
+enum Product { client, pro }
+
+String money(dynamic amount, [String currency = 'USD']) {
+  final value = amount is num
+      ? amount.toDouble()
+      : double.tryParse('$amount') ?? 0;
+  return '${value.toStringAsFixed(currency == 'CDF' ? 0 : 2)} $currency';
+}
+
+String phone(String input) {
+  var value = input.replaceAll(RegExp(r'[^0-9]'), '');
+  if (value.startsWith('00243')) value = value.substring(2);
+  if (value.startsWith('0')) value = value.substring(1);
+  if (value.length == 9) value = '243$value';
+  if (!RegExp(r'^243[0-9]{9}$').hasMatch(value)) {
+    throw const FormatException(
+      'Indiquez un numéro congolais valide (+243 et 9 chiffres).',
+    );
+  }
+  return '+$value';
+}
+
+bool activeOrder(Json order) =>
+    ['pending', 'accepted', 'in_progress'].contains(order['status']);
+String serviceName(String? service) => switch (service) {
+  'coiffure_homme' => 'Coiffure homme',
+  'nails' => 'Nails',
+  'makeup' => 'Make-up',
+  _ => 'Service',
+};
+String statusName(String? status) => switch (status) {
+  'pending' => 'Recherche en cours',
+  'accepted' => 'Prestataire trouvé',
+  'in_progress' => 'En prestation',
+  'completed' => 'Terminée',
+  'cancelled' => 'Annulée',
+  'approved' => 'Validé',
+  'rejected' => 'À corriger',
+  'draft' => 'Dossier à compléter',
+  'success' => 'Réussie',
+  'failed' => 'Échouée',
+  'unknown' => 'Vérification en cours',
+  _ => status ?? '',
+};
+String displayDate(dynamic input) {
+  final d = DateTime.tryParse('$input')?.toUtc().add(const Duration(hours: 1));
+  if (d == null) return '';
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+}
+
+class AppState extends Equatable {
+  final bool ready, busy, onboardingSeen, recovering;
+  final Json? profile, professional, settings;
+  final List<Json> orders, wallets, offers, notifications;
+  final String? error;
+  const AppState({
+    this.ready = false,
+    this.busy = false,
+    this.onboardingSeen = false,
+    this.recovering = false,
+    this.profile,
+    this.professional,
+    this.settings,
+    this.orders = const [],
+    this.wallets = const [],
+    this.offers = const [],
+    this.notifications = const [],
+    this.error,
+  });
+  Json? get currentOrder => orders.where(activeOrder).firstOrNull;
+  AppState copy({
+    bool? ready,
+    bool? busy,
+    bool? onboardingSeen,
+    bool? recovering,
+    Json? profile,
+    Json? professional,
+    Json? settings,
+    List<Json>? orders,
+    List<Json>? wallets,
+    List<Json>? offers,
+    List<Json>? notifications,
+    String? error,
+  }) => AppState(
+    ready: ready ?? this.ready,
+    busy: busy ?? this.busy,
+    onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+    recovering: recovering ?? this.recovering,
+    profile: profile ?? this.profile,
+    professional: professional ?? this.professional,
+    settings: settings ?? this.settings,
+    orders: orders ?? this.orders,
+    wallets: wallets ?? this.wallets,
+    offers: offers ?? this.offers,
+    notifications: notifications ?? this.notifications,
+    error: error,
+  );
+  @override
+  List<Object?> get props => [
+    ready,
+    busy,
+    onboardingSeen,
+    recovering,
+    profile,
+    professional,
+    settings,
+    orders,
+    wallets,
+    offers,
+    notifications,
+    error,
+  ];
+}

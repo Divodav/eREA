@@ -1,6 +1,0 @@
-name: erea_supabase
-description: Contrats d'intégration Supabase partagés par les applications eREA.
-publish_to: none
-
-environment:
-  sdk: '>=3.13.0 <4.0.0'

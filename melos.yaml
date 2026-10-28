@@ -1,8 +1,10 @@
 name: erea
 
 packages:
-  - apps/*
-  - packages/*
+  - apps/erea_client
+  - apps/erea_pro
+  - packages/erea_mobile
+  - packages/erea_ui
 
 scripts:
   analyze:
@@ -15,3 +17,4 @@ scripts:
     run: melos exec -- flutter test
     packageFilters:
       flutter: true
+      dirExists: test

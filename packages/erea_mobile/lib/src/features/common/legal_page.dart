@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+
+import '../../ui.dart';
+
+class LegalPage extends StatelessWidget {
+  const LegalPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Screen(
+    'Conditions et confidentialité',
+    child: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        ReaCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Fonctionnement eREA'),
+                style: const TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                tr(
+                  'eREA met en relation clients et professionnels de beauté à Kinshasa. Le prix confirmé est payé en espèces au professionnel. Les professionnels rechargent leur wallet pour régler les commissions de la plateforme.',
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        ReaCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Vos données'),
+                style: const TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                tr(
+                  'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés.',
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
