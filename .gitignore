@@ -18,9 +18,26 @@ packages/**/pubspec.lock
 **/android/local.properties
 **/android/key.properties
 *.keystore
+*.jks
+*.p12
 
 # Supabase local state and application secrets
 supabase/.temp/
+Documentation API - FlexPlay - SCOPA/
 .env
 .env.*
 !.env.example
+Connexions.md
+
+# eREA Admin web dependencies and preview bundles
+apps/erea_admin/node_modules/
+apps/erea_admin/dist/
+
+# Local recovery snapshots, signing material and delivery bundles
+.rebuild-backup/
+.local/
+deliverables/
+output/playwright/
+.playwright-cli/
+
+AuthKey_*.p8

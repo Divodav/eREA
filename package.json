@@ -1,0 +1,18 @@
+{
+  "name": "erea-monorepo",
+  "version": "2.0.0",
+  "private": true,
+  "description": "eREA Kinshasa — Web Portals (Admin & Vitrine) & Supabase Backend",
+  "workspaces": [
+    "apps/erea_admin",
+    "apps/erea_web"
+  ],
+  "scripts": {
+    "start:admin": "npm --workspace=apps/erea_admin run dev",
+    "start:web": "npm --workspace=apps/erea_web run dev",
+    "build:admin": "npm --workspace=apps/erea_admin run build",
+    "build:web": "npm --workspace=apps/erea_web run build",
+    "test:admin": "npm --workspace=apps/erea_admin run test",
+    "test": "npm run test:admin"
+  }
+}
