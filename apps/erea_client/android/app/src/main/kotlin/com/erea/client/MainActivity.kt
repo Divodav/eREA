@@ -1,4 +1,4 @@
-package com.rea.rea_client
+package com.erea.client
 
 import io.flutter.embedding.android.FlutterActivity
 
