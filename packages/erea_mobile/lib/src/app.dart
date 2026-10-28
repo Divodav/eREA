@@ -21,17 +21,17 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 Future<void> startErea(Product product) async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  const defaultUrl = 'https://jlhxekawyooctjoigbbe.supabase.co';
-  const defaultKey = 'sb_publishable_ABeIrM9hAr_WI4wWG9eaEA_uEiC_su2';
-
-  const url = String.fromEnvironment('SUPABASE_URL', defaultValue: defaultUrl);
+  const url = String.fromEnvironment('SUPABASE_URL');
   const key = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: defaultKey,
   );
 
-  if (key.startsWith('sb_secret_')) {
-    throw StateError('Clé secrète interdite dans l’application mobile.');
+  if (url != 'https://jlhxekawyooctjoigbbe.supabase.co' ||
+      !key.startsWith('sb_publishable_')) {
+    throw StateError(
+      'Configuration Supabase PROD manquante ou invalide. Fournissez '
+      'SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY au build.',
+    );
   }
 
   await Supabase.initialize(url: url, publishableKey: key, debug: false);

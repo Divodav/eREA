@@ -16,11 +16,14 @@ val releaseStoreFilePath = releaseKeyProperties.getProperty("storeFile")
 val releaseStorePassword = releaseKeyProperties.getProperty("storePassword")
 val releaseKeyAlias = releaseKeyProperties.getProperty("keyAlias")
 val releaseKeyPassword = releaseKeyProperties.getProperty("keyPassword")
+val releaseStoreFile = releaseStoreFilePath?.let { rootProject.file(it) }
 val releaseSigningReady = !releaseStoreFilePath.isNullOrBlank() &&
     !releaseStorePassword.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank() &&
-    rootProject.file(releaseStoreFilePath).isFile
+    releaseStoreFile != null &&
+    releaseStoreFile.isFile &&
+    !releaseStoreFile.name.contains("dev", ignoreCase = true)
 
 fun releasePublicConfigReady(): Boolean {
     val encoded = project.findProperty("dart-defines")?.toString().orEmpty()
@@ -32,7 +35,12 @@ fun releasePublicConfigReady(): Boolean {
     }.toMap()
     val url = defines["SUPABASE_URL"].orEmpty()
     val key = defines["SUPABASE_PUBLISHABLE_KEY"].orEmpty()
-    return url.startsWith("https://") && key.isNotBlank() && !key.startsWith("sb_secret_")
+    val mapsEnabled = defines["GOOGLE_MAPS_ENABLED"].toBoolean()
+    val mapsKeyReady = !mapsEnabled || !System.getenv("EREA_GOOGLE_MAPS_ANDROID_KEY").isNullOrBlank()
+    return defines["APP_ENV"] == "production" &&
+        url == "https://jlhxekawyooctjoigbbe.supabase.co" &&
+        key.startsWith("sb_publishable_") &&
+        mapsKeyReady
 }
 
 android {
@@ -85,12 +93,12 @@ tasks.configureEach {
         name.endsWith("Release", ignoreCase = true)) {
         doFirst {
             check(releaseSigningReady) {
-                "Release signing is not configured. Create apps/erea_client/android/key.properties " +
-                    "and provide a dedicated upload keystore outside Git."
+                "Production release signing is not configured. Set apps/erea_client/android/key.properties " +
+                    "to a valid production upload keystore outside Git (DEV keystores are rejected)."
             }
             check(releasePublicConfigReady()) {
-                "Release public configuration is missing. Build with " +
-                    "--dart-define-from-file=../../.local/dev-public.json."
+                "Release must use PROD Supabase configuration and a Maps key when Maps are enabled. Build with " +
+                    "--dart-define-from-file=../../.local/prod-public.json."
             }
         }
     }
