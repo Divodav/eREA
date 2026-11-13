@@ -1,127 +1,134 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { labels, rpc } from '../backend.js';
-import { ErrorBanner } from './Feedback.jsx';
+import { Button, ErrorBanner, Field, Modal, Select, useToast } from './ui.jsx';
 
+/**
+ * Boîte de dialogue d'action sensible.
+ * - champs contrôlés, justification obligatoire selon l'action ;
+ * - double-clic neutralisé (bouton désactivé pendant l'envoi) ;
+ * - erreur serveur affichée sans fermer la fenêtre.
+ */
 export function ActionDialog({
   title,
+  subtitle,
   onClose,
   onSubmit,
   fields = [],
   initial = {},
   reasonRequired = true,
+  reasonLabel = 'Justification',
+  reasonHint = 'Visible dans le journal d’audit, avec votre identité et l’horodatage.',
   warning,
+  submitLabel = 'Confirmer',
+  danger = false,
+  onDone,
 }) {
+  const { push } = useToast();
   const [data, setData] = useState(initial);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submit() {
     setBusy(true);
     setError('');
     try {
-      await onSubmit(data, reason);
+      await onSubmit(data, reason.trim());
+      push({ title: `${title} — effectué`, message: 'L’action a été enregistrée et auditée.' });
+      onDone?.();
       onClose();
-    } catch (err) {
-      setError(err.message);
+    } catch (exception) {
+      setError(exception.message ?? 'Action impossible.');
     } finally {
       setBusy(false);
     }
   }
 
-  useEffect(() => {
-    const listener = (e) => {
-      if (e.key === 'Escape' && !busy) onClose();
-    };
-    document.addEventListener('keydown', listener);
-    return () => document.removeEventListener('keydown', listener);
-  }, [busy, onClose]);
+  const ready = !reasonRequired || reason.trim().length >= 3;
 
   return (
-    <div className="modal-backdrop">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dialog-title"
-        className="modal"
-      >
-        <div className="modal-heading">
-          <h2 id="dialog-title">{title}</h2>
-          <button
-            type="button"
-            className="quiet"
-            aria-label="Fermer"
-            disabled={busy}
-            onClick={onClose}
+    <Modal
+      title={title}
+      subtitle={subtitle}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Annuler
+          </Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            onClick={submit}
+            loading={busy}
+            disabled={!ready}
           >
-            ×
-          </button>
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner message={error} />
+
+      {warning ? (
+        <div className="callout warn">
+          <AlertTriangle size={14} aria-hidden="true" />
+          <span>{warning}</span>
         </div>
-        {warning && <p className="warning">{warning}</p>}
-        <ErrorBanner message={error} />
-        <form onSubmit={submit}>
-          {fields.map((f) => (
-            <label key={f.key}>
-              {f.label}
-              {f.options ? (
-                <select
-                  value={data[f.key] ?? ''}
-                  onChange={(e) =>
-                    setData({ ...data, [f.key]: e.target.value })
-                  }
-                  required
-                >
-                  <option value="" disabled>
-                    Choisir
-                  </option>
-                  {f.options.map((o) => (
-                    <option key={o.value ?? o} value={o.value ?? o}>
-                      {o.label ?? labels[o] ?? o}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  autoFocus={f === fields[0]}
-                  type={f.type ?? 'text'}
-                  step={f.type === 'number' ? '0.01' : undefined}
-                  value={data[f.key] ?? ''}
-                  onChange={(e) =>
-                    setData({ ...data, [f.key]: e.target.value })
-                  }
-                  required
-                />
-              )}
-            </label>
-          ))}
-          {reasonRequired && (
-            <label>
-              Justification
-              <textarea
-                minLength={3}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
+      ) : null}
+
+      <div className="modal-form">
+        {fields.map((field) => (
+          <Field key={field.key} label={field.label} hint={field.hint} htmlFor={`field-${field.key}`}>
+            {field.options ? (
+              <Select
+                id={`field-${field.key}`}
+                value={data[field.key] ?? ''}
+                onChange={(event) => setData({ ...data, [field.key]: event.target.value })}
+                options={field.options}
                 required
               />
-            </label>
-          )}
-          <div className="modal-actions">
-            <button
-              className="secondary"
-              type="button"
-              onClick={onClose}
-              disabled={busy}
-            >
-              Annuler
-            </button>
-            <button disabled={busy}>
-              {busy ? 'Enregistrement…' : 'Confirmer'}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+            ) : field.type === 'textarea' ? (
+              <textarea
+                id={`field-${field.key}`}
+                className="textarea"
+                value={data[field.key] ?? ''}
+                onChange={(event) => setData({ ...data, [field.key]: event.target.value })}
+                required
+              />
+            ) : (
+              <input
+                id={`field-${field.key}`}
+                className="input"
+                type={field.type ?? 'text'}
+                step={field.type === 'number' ? '0.01' : undefined}
+                min={field.min}
+                max={field.max}
+                autoFocus={field === fields[0]}
+                value={data[field.key] ?? ''}
+                onChange={(event) => setData({ ...data, [field.key]: event.target.value })}
+                required
+              />
+            )}
+          </Field>
+        ))}
+
+        {reasonRequired ? (
+          <Field label={reasonLabel} hint={reasonHint} htmlFor="action-reason">
+            <textarea
+              id="action-reason"
+              className="textarea"
+              minLength={3}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              required
+              autoFocus={!fields.length}
+              placeholder="Décrivez le motif de façon compréhensible pour un auditeur."
+            />
+          </Field>
+        ) : null}
+      </div>
+    </Modal>
   );
 }
 
@@ -132,3 +139,19 @@ export const action = (type, target, data, reason) =>
     p_data: data,
     p_reason: reason,
   });
+
+export const ROLE_OPTIONS = [
+  { value: 'super_admin', label: labels.super_admin },
+  { value: 'support', label: labels.support },
+  { value: 'finance', label: labels.finance },
+  { value: 'read_only', label: labels.read_only },
+];
+
+export const KYC_REASONS = [
+  { value: 'Document illisible ou tronqué', label: 'Document illisible ou tronqué' },
+  { value: 'Pièce d’identité expirée', label: 'Pièce d’identité expirée' },
+  { value: 'Selfie non conforme', label: 'Selfie non conforme' },
+  { value: 'Informations incohérentes', label: 'Informations incohérentes' },
+  { value: 'Doublon de compte', label: 'Doublon de compte' },
+  { value: 'Autre motif', label: 'Autre motif (préciser en justification)' },
+];

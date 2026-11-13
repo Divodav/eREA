@@ -5,17 +5,20 @@ do $$ declare t record; begin
   execute format('revoke all on public.%I from public,anon,authenticated',t.tablename);
   execute format('grant all on public.%I to service_role',t.tablename);
   if t.tablename in ('wallet_accounts','wallet_transactions','recharge_requests','payment_events') then
-   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() in (''super_admin'',''finance'',''read_only''))',t.tablename);
+   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() in (''super_admin'',''finance''))',t.tablename);
   elsif t.tablename in ('admin_memberships','admin_audit_log','account_deletion_requests') then
-   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() in (''super_admin'',''read_only''))',t.tablename);
+   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() = ''super_admin'')',t.tablename);
   elsif t.tablename in ('disputes','dispute_messages') then
-   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() in (''super_admin'',''support'',''read_only''))',t.tablename);
+   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() in (''super_admin'',''support''))',t.tablename);
+  elsif t.tablename in ('app_settings','device_tokens') then
+   null;
   else
-   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() is not null)',t.tablename);
+   execute format('create policy admin_read on public.%I for select to authenticated using (public.admin_access() in (''super_admin'',''support''))',t.tablename);
   end if;
  end loop;
 end $$;
 grant usage,select on all sequences in schema public to service_role;
+grant select,delete on public.device_tokens to service_role;
 grant select on public.profiles,public.pro_profiles,public.admin_memberships,public.app_settings,public.wallet_accounts,public.pro_services,public.salons,public.pro_documents,public.orders,public.order_locations,public.dispatch_offers,public.order_events,public.wallet_transactions,public.recharge_requests,public.payment_events,public.reviews,public.disputes,public.dispute_messages,public.notifications,public.admin_audit_log to authenticated;
 -- Quotes expose only the financial summary to the client, never server routing candidates.
 grant select(id,client_id,service_type,travel_option,currency,base_price,distance_km,travel_price,night_surcharge,total,commission_rate,commission_amount,address,landmark,salon_id,created_at,expires_at) on public.order_quotes to authenticated;

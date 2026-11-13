@@ -1,57 +1,92 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { db } from '../backend.js';
 
-export function useRemote(load, deps = []) {
+/**
+ * Chargement distant avec reprise automatique.
+ *
+ * - `pollMs` : rafraîchissement de secours borné (30 s par défaut).
+ * - `realtime` : liste explicite de tables à écouter (jamais `*` sur tout le
+ *   schéma). La clé est normalisée pour éviter de recréer l'abonnement à
+ *   chaque rendu.
+ * - `erea:refresh` : événement global déclenché depuis la palette de commandes.
+ */
+export function useRemote(load, deps = [], options = {}) {
+  const { pollMs = 30000, realtime = null, enabled = true } = options;
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const realtimeKey = Array.isArray(realtime) ? realtime.join(',') : '';
 
-  const reload = useCallback(async () => {
+  const run = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await load();
+      const result = await loadRef.current();
       setData(result);
       setError('');
-    } catch (e) {
-      setError(e.message ?? 'Chargement impossible.');
+      setUpdatedAt(new Date());
+    } catch (exception) {
+      setError(exception?.message ?? 'Chargement impossible.');
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let disposed = false;
+    let poll;
     let debounce;
 
-    const refreshVisible = () => {
-      if (!disposed && document.visibilityState === 'visible') {
-        reload();
-      }
+    const safeRun = () => {
+      if (!disposed) run();
     };
 
-    reload();
-    const poll = window.setInterval(refreshVisible, 15000);
-    document.addEventListener('visibilitychange', refreshVisible);
+    const refreshVisible = () => {
+      if (document.visibilityState === 'visible') safeRun();
+    };
 
-    const channel = db.channel('admin:' + crypto.randomUUID())
-      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-        clearTimeout(debounce);
-        debounce = setTimeout(() => !disposed && reload(), 500);
-      })
-      .subscribe((status) => {
+    safeRun();
+    if (pollMs > 0) poll = window.setInterval(refreshVisible, pollMs);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('erea:refresh', safeRun);
+    window.addEventListener('focus', safeRun);
+
+    let channel;
+    const tables = realtimeKey ? realtimeKey.split(',').filter(Boolean) : [];
+    if (tables.length) {
+      channel = db.channel(`admin:${crypto.randomUUID()}`);
+      tables.forEach((table) => {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+          window.clearTimeout(debounce);
+          debounce = window.setTimeout(safeRun, 600);
+        });
+      });
+      channel.subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           db.removeChannel(channel);
         }
       });
+    }
 
     return () => {
       disposed = true;
-      clearTimeout(debounce);
-      window.clearInterval(poll);
+      window.clearTimeout(debounce);
+      if (poll) window.clearInterval(poll);
       document.removeEventListener('visibilitychange', refreshVisible);
-      db.removeChannel(channel);
+      window.removeEventListener('erea:refresh', safeRun);
+      window.removeEventListener('focus', safeRun);
+      if (channel) db.removeChannel(channel);
     };
-  }, [reload]);
+  }, [run, pollMs, enabled, realtimeKey, refreshToken]);
 
-  return { data, error, loading, reload };
+  const reload = useCallback(() => {
+    setRefreshToken((token) => token + 1);
+  }, []);
+
+  return { data, error, loading, reload, updatedAt };
 }
