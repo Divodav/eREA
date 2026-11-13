@@ -1,218 +1,340 @@
 import React, { useState } from 'react';
-import { MessageCircle, Mail, MapPin, Phone, Clock, Send, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Clock3, Mail, MapPin, MessageCircle, Send } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Eyebrow, Reveal } from '../components/ui';
+
+const SUBJECTS = [
+  ['general', 'Renseignement général'],
+  ['booking', 'Assistance sur une réservation'],
+  ['payment', 'Paiement / Mobile Money'],
+  ['dispute', 'Litige, retard ou incident'],
+  ['pro_onboarding', 'Candidature prestataire eREA Pro'],
+];
+
+const INITIAL = {
+  name: '',
+  phone: '',
+  role: 'client',
+  subject: 'general',
+  message: '',
+  consent: false,
+};
 
 export default function ContactPage() {
-  const [submitted, setSubmitted] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    role: 'client',
-    subject: 'general',
-    message: ''
-  });
+  const [form, setForm] = useState(INITIAL);
+  const [reference, setReference] = useState('');
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setSubmitted(true);
+  const update = (key) => (event) =>
+    setForm((current) => ({
+      ...current,
+      [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
+    }));
+
+  const onSubmit = (event) => {
+    event.preventDefault();
+    if (!form.consent) {
+      setError('Merci d’accepter la politique de confidentialité pour envoyer le message.');
+      return;
+    }
+    if (form.message.trim().length < 20) {
+      setError('Décrivez votre demande en au moins 20 caractères.');
+      return;
+    }
+    setError('');
+    setReference(`EREA-${Date.now().toString(36).toUpperCase().slice(-6)}`);
   };
 
   return (
-    <div className="py-16 bg-zinc-50 min-h-screen">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Breadcrumb / Back button */}
-        <div className="mb-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-zinc-600 hover:text-black transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Retour à l'accueil</span>
-          </Link>
+    <main className="bg-erea-paper">
+      <header className="border-b border-erea-line bg-white">
+        <div className="shell py-12 lg:py-16">
+          <Reveal>
+            <Eyebrow>Assistance · Kinshasa</Eyebrow>
+            <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <h1 className="display-lg lg:col-span-7">Parlons de votre demande.</h1>
+              <p className="lead max-w-lg lg:col-span-5 lg:pt-2">
+                Réservation à modifier, paiement à vérifier, candidature Pro :
+                l’équipe répond 7 jours sur 7, de 07 h à 22 h (GMT+1).
+              </p>
+            </div>
+          </Reveal>
         </div>
+      </header>
 
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-erea-yellow/20 text-erea-black text-xs font-bold uppercase tracking-wider">
-            <MessageCircle className="w-3.5 h-3.5" />
-            Support Client & Partenaires
-          </div>
-          <h1 className="font-display font-black text-3xl sm:text-4xl text-zinc-950">
-            Contactez l'Équipe eREA
-          </h1>
-          <p className="text-zinc-600 text-sm sm:text-base">
-            Une question sur une réservation, un différend avec un artisan ou une candidature Pro ? Nous vous répondons rapidement 7 jours sur 7.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* Left Column: Direct channels & Kinshasa address */}
-          <div className="lg:col-span-5 space-y-6">
-            
-            {/* WhatsApp Priority Card */}
-            <div className="p-6 rounded-3xl bg-emerald-950 border border-emerald-800 text-white space-y-4 shadow-lg">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white">
-                  <MessageCircle className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-display font-bold text-base">Assistance WhatsApp</h3>
-                  <p className="text-xs text-emerald-300">Canal le plus rapide · Réponse &lt; 5 min</p>
+      <div className="shell grid grid-cols-1 gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
+        <div className="lg:col-span-7">
+          <Reveal>
+            {reference ? (
+              <div className="rounded-2xl border border-erea-line bg-white p-8">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h2 className="mt-5 font-display text-xl font-bold text-erea-ink">
+                  Message enregistré
+                </h2>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-erea-muted">
+                  Votre demande porte la référence{' '}
+                  <strong className="font-semibold text-erea-ink">{reference}</strong>.
+                  Un coordinateur vous rappelle sous 2 heures ouvrées au numéro indiqué.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReference('');
+                      setForm(INITIAL);
+                    }}
+                    className="btn btn-outline btn-sm"
+                  >
+                    Envoyer une autre demande
+                  </button>
+                  <Link to="/#faq" className="btn btn-dark btn-sm">
+                    Consulter la FAQ
+                  </Link>
                 </div>
               </div>
-              <p className="text-xs text-emerald-100 leading-relaxed">
-                Nos coordinateurs basés à Kinshasa sont disponibles pour débloquer toute situation de course ou de paiement en direct.
+            ) : (
+              <form
+                onSubmit={onSubmit}
+                noValidate
+                className="rounded-2xl border border-erea-line bg-white p-6 sm:p-8"
+              >
+                <div className="flex items-baseline justify-between gap-4">
+                  <h2 className="font-display text-lg font-bold text-erea-ink">
+                    Formulaire de contact
+                  </h2>
+                  <span className="text-[11px] text-erea-muted">Réponse &lt; 2 h</span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-erea-muted">
+                  Les champs marqués d’un astérisque sont nécessaires au traitement de
+                  votre demande.
+                </p>
+
+                {error ? (
+                  <p
+                    role="alert"
+                    className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className="field-label" htmlFor="name">
+                      Nom et prénom *
+                    </label>
+                    <input
+                      id="name"
+                      className="field"
+                      required
+                      autoComplete="name"
+                      placeholder="Sarah Lukusa"
+                      value={form.name}
+                      onChange={update('name')}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="phone">
+                      Téléphone / WhatsApp *
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-[46px] items-center rounded-xl border border-erea-line bg-erea-paper px-3 text-xs font-semibold text-erea-muted">
+                        +243
+                      </span>
+                      <input
+                        id="phone"
+                        className="field"
+                        required
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="81 234 5678"
+                        value={form.phone}
+                        onChange={update('phone')}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="role">
+                      Vous êtes
+                    </label>
+                    <select id="role" className="field field-select" value={form.role} onChange={update('role')}>
+                      <option value="client">Client particulier</option>
+                      <option value="pro">Artisan / prestataire Pro</option>
+                      <option value="salon">Salon partenaire</option>
+                      <option value="other">Autre / partenariat</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="subject">
+                      Motif de la demande
+                    </label>
+                    <select
+                      id="subject"
+                      className="field field-select"
+                      value={form.subject}
+                      onChange={update('subject')}
+                    >
+                      {SUBJECTS.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  <label className="field-label" htmlFor="message">
+                    Votre message *
+                  </label>
+                  <textarea
+                    id="message"
+                    className="field min-h-[132px] resize-y"
+                    required
+                    rows={5}
+                    placeholder="Décrivez la situation : référence de commande, date, commune, montant concerné…"
+                    value={form.message}
+                    onChange={update('message')}
+                  />
+                  <p className="mt-1.5 text-[11px] text-erea-muted">
+                    Ne communiquez jamais votre code secret Mobile Money.
+                  </p>
+                </div>
+
+                <label className="mt-5 flex items-start gap-3 text-xs leading-relaxed text-erea-muted">
+                  <input
+                    type="checkbox"
+                    checked={form.consent}
+                    onChange={update('consent')}
+                    className="mt-0.5 h-4 w-4 rounded border-erea-line text-erea-ink focus:ring-erea-yellow"
+                  />
+                  <span>
+                    J’accepte que mes données soient traitées pour répondre à ma demande,
+                    conformément à la{' '}
+                    <Link
+                      to="/confidentialite"
+                      className="font-semibold text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-2"
+                    >
+                      politique de confidentialité
+                    </Link>
+                    .
+                  </span>
+                </label>
+
+                <button type="submit" className="btn btn-primary mt-6 w-full sm:w-auto">
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Envoyer ma demande
+                </button>
+              </form>
+            )}
+          </Reveal>
+        </div>
+
+        <aside className="lg:col-span-5">
+          <Reveal delay={80}>
+            <div className="rounded-2xl bg-erea-onyx p-6 text-white">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-erea-yellow">
+                    Canal prioritaire
+                  </p>
+                  <h2 className="mt-2 font-display text-lg font-bold text-white">
+                    WhatsApp support
+                  </h2>
+                </div>
+                <MessageCircle className="h-5 w-5 text-erea-yellow" aria-hidden="true" />
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-white/60">
+                Les coordinateurs de Kinshasa traitent en direct les blocages de commande et
+                de paiement.
               </p>
               <a
                 href="https://wa.me/243810000000?text=Bonjour%20eREA%2C%20j%27ai%20besoin%20d%27assistance"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition-colors shadow-sm"
+                className="btn btn-primary mt-5 w-full"
               >
-                <span>Ouvrir WhatsApp (+243 81 000 0000)</span>
+                Ouvrir WhatsApp
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </a>
+              <p className="mt-3 text-center text-[11px] text-white/40">
+                +243 81 000 0000 · 7j/7, 07 h – 22 h
+              </p>
             </div>
+          </Reveal>
 
-            {/* Coordinates info */}
-            <div className="p-6 rounded-3xl bg-white border border-zinc-200 space-y-4 text-xs sm:text-sm text-zinc-700 shadow-sm">
-              <h4 className="font-display font-bold text-zinc-900 text-sm border-b border-zinc-100 pb-2">
-                Coordonnées de l'Agence eREA
-              </h4>
-              
-              <div className="flex items-start gap-3">
-                <MapPin className="w-4 h-4 text-erea-yellow flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-zinc-900">Bureau Kinshasa :</p>
-                  <p className="text-zinc-500">Immeuble Crown Tower, Boulevard du 30 Juin, Gombe</p>
+          <Reveal delay={140}>
+            <div className="mt-6 rounded-2xl border border-erea-line bg-white p-6">
+              <h2 className="font-display text-sm font-bold text-erea-ink">
+                Coordonnées de l’agence
+              </h2>
+              <dl className="mt-5 space-y-5 text-[0.8125rem]">
+                <div className="flex items-start gap-3">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-erea-ink" aria-hidden="true" />
+                  <div>
+                    <dt className="font-semibold text-erea-ink">Bureau</dt>
+                    <dd className="mt-0.5 leading-relaxed text-erea-muted">
+                      Immeuble Crown Tower, Boulevard du 30 Juin, Gombe, Kinshasa
+                    </dd>
+                  </div>
                 </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Clock className="w-4 h-4 text-erea-yellow flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-zinc-900">Horaires du support :</p>
-                  <p className="text-zinc-500">Du Lundi au Dimanche · 07h00 à 22h00 (GMT+1)</p>
+                <div className="flex items-start gap-3">
+                  <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-erea-ink" aria-hidden="true" />
+                  <div>
+                    <dt className="font-semibold text-erea-ink">Horaires</dt>
+                    <dd className="mt-0.5 text-erea-muted">Tous les jours · 07 h – 22 h (GMT+1)</dd>
+                  </div>
                 </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Mail className="w-4 h-4 text-erea-yellow flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-zinc-900">Courriel général :</p>
-                  <p className="text-zinc-500">support@erea-app.com</p>
+                <div className="flex items-start gap-3">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-erea-ink" aria-hidden="true" />
+                  <div>
+                    <dt className="font-semibold text-erea-ink">Email</dt>
+                    <dd className="mt-0.5">
+                      <a
+                        href="mailto:support@erea-app.com"
+                        className="text-erea-muted underline decoration-erea-line decoration-1 underline-offset-4 hover:text-erea-ink"
+                      >
+                        support@erea-app.com
+                      </a>
+                    </dd>
+                  </div>
                 </div>
+              </dl>
+              <div className="mt-6 border-t border-erea-line pt-4 text-[11px] leading-relaxed text-erea-muted">
+                Pour les urgences de sécurité, précisez « URGENCE » dans l’objet de votre
+                message WhatsApp.
               </div>
             </div>
+          </Reveal>
 
-          </div>
-
-          {/* Right Column: Contact & Dispute Form */}
-          <div className="lg:col-span-7 bg-white p-8 sm:p-10 rounded-3xl border border-zinc-200 shadow-sm">
-            {submitted ? (
-              <div className="text-center py-12 space-y-4">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <h3 className="font-display font-bold text-xl text-zinc-900">Message bien transmis</h3>
-                <p className="text-sm text-zinc-600 max-w-md mx-auto">
-                  Notre équipe d'assistance a bien reçu votre demande et reviendra vers vous par SMS ou appel sous 2 heures.
-                </p>
-                <button
-                  onClick={() => setSubmitted(false)}
-                  className="px-6 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 text-xs font-bold transition-colors"
-                >
-                  Envoyer un autre message
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <h3 className="font-display font-bold text-lg text-zinc-900 mb-2">
-                  Formulaire de contact & signalement
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 mb-1">Votre Nom & Prénom</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ex: Sarah Lukusa"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 mb-1">Numéro Téléphone / WhatsApp</label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="+243 81 234 5678"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 mb-1">Vous êtes</label>
-                    <select
-                      value={formData.role}
-                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-white"
-                    >
-                      <option value="client">Client particulier</option>
-                      <option value="pro">Artisan / Prestataire Pro</option>
-                      <option value="salon">Salon partenaire</option>
-                      <option value="other">Autre / Partenariat</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 mb-1">Motif de votre message</label>
-                    <select
-                      value={formData.subject}
-                      onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-white"
-                    >
-                      <option value="general">Renseignement général</option>
-                      <option value="booking">Assistance sur une réservation</option>
-                      <option value="payment">Question de paiement / Mobile Money</option>
-                      <option value="dispute">Signalement de litige ou retard</option>
-                      <option value="pro_onboarding">Candidature prestataire eREA Pro</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 mb-1">Message détaillé</label>
-                  <textarea
-                    required
-                    rows={4}
-                    placeholder="Décrivez votre demande ou la situation rencontrée avec précision..."
-                    value={formData.message}
-                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-3.5 rounded-xl bg-erea-yellow hover:bg-erea-yellowHover text-erea-black font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>Envoyer mon message</span>
-                </button>
-              </form>
-            )}
-          </div>
-
-        </div>
-
+          <Reveal delay={200}>
+            <div className="mt-6 rounded-2xl border border-erea-line bg-erea-paper p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-erea-muted">
+                Documents utiles
+              </p>
+              <nav className="mt-3 flex flex-col gap-2 text-[0.8125rem]">
+                {[
+                  ['Conditions générales', '/cgu'],
+                  ['Politique de confidentialité', '/confidentialite'],
+                  ['Mentions légales', '/mentions-legales'],
+                  ['Questions fréquentes', '/#faq'],
+                ].map(([label, href]) => (
+                  <Link
+                    key={href}
+                    to={href}
+                    className="inline-flex items-center justify-between gap-3 border-b border-erea-line py-2 text-erea-body last:border-0 hover:text-erea-ink"
+                  >
+                    {label}
+                    <ArrowUpRight className="h-3.5 w-3.5 text-erea-muted" aria-hidden="true" />
+                  </Link>
+                ))}
+              </nav>
+            </div>
+          </Reveal>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 }
