@@ -100,23 +100,93 @@ Ces écrans partagent la même structure logique dans les deux applications Flut
 ```
 
 ### C-06 — Recherche en Cours & C-10 — Suivi Temps Réel de l'Artisan
+
+> [!IMPORTANT]
+> **`SearchProMapPage` — 3 états distincts (implémentation réelle)** : L'écran `C-06` est une page plein-écran avec **carte en fond** (Google Maps ou fallback Kinshasa stylisé) et **bottom sheet dynamique** qui change selon l'état de la recherche.
+
+```text
+┌─────────────────────────────────┐   ┌─────────────────────────────────┐   ┌─────────────────────────────────┐
+│  C-06a : État SEARCHING          │   │  C-06b : État NOT FOUND          │   │  C-06c : État FOUND              │
+│                                 │   │                                 │   │                                 │
+│  [eREA logo]          [🔔]      │   │  [eREA logo]          [🔔]      │   │  [eREA logo]          [🔔]      │
+│                                 │   │                                 │   │                                 │
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │   │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │   │  ▓▓ Carte GPS + Route dorée ▓▓ │
+│  ▓  (●) Recherche d'un pro... ▓ │   │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │   │  ▓▓  [Marqueur Pro] → Client ▓▓ │
+│  ▓  CARTE KINSHASA (markers)  ▓ │   │  ▓▓  CARTE KINSHASA (markers)  ▓ │   │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │   │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │   │                                 │
+│                                 │   │                                 │   │  ── Bottom Sheet ───────────────│
+│  ── Bottom Sheet ───────────────│   │  ── Bottom Sheet ───────────────│   │  [✂️ Coiffure homme             ]│
+│  [✂️ Coiffure homme             ]│   │  [👥 Aucun professionnel        ]│   │  [●──●──○] Recherche✓ Estim. Confirm│
+│  Recherche en cours   ↻         │   │  disponible autour de vous      │   │                                 │
+│  [📍 Localisation détectée ✅]  │   │  [↺ Réessayer                  >]│   │  [Avatar] Chris Coiffure        │
+│                                 │   │  [📍 Élargir la zone           >]│   │  ★ 4.8 (124 avis)               │
+│  [✓]──[↻]──[○]                 │   │  [⚏ Changer de service         >]│   │  [Pro certifié] [Intervention]  │
+│  Localisation Recherche Estim.  │   │  [🏪 Aller en salon partenaire  >]│   │  🚗 à 1,8 km · 6 min d'arrivée  │
+│                                 │   │  ℹ La carte reste ouverte...    │   │                                 │
+│  [ ↻  Recherche en cours...  ]  │   │  [✓]──[✓]──[✗]                 │   │  Service (Coiffure)  10 000 FC  │
+│  La carte reste ouverte pendant │   │  Localisation Recherche Estimat.│   │  Déplacement         2 000 FC  │
+│  la recherche.                  │   │                                 │   │  Total              12 000 FC  │
+└─────────────────────────────────┘   └─────────────────────────────────┘   │  [ Confirmer la réservation → ]│
+                                                                             │  Voir un autre pro              │
+                                                                             └─────────────────────────────────┘
+```
+
+**États implémentés dans `search_pro_map_page.dart`** :
+- `searching` : Spinner tournant, stepper `Localisation ✓ → Recherche ↻ → Estimation ...`, bouton désactivé.
+- `notFound` : 4 tuiles d'action (Réessayer / Élargir la zone / Changer de service / Aller en salon), bannière info, stepper `Localisation ✓ → Recherche ✓ → Estimation ✗`.
+- `found` : Carte pro (avatar initiales, rating, badges), décomposition du prix, bouton "Confirmer la réservation →", "Voir un autre pro", stepper `Recherche ✓ → Estimation ↻ → Confirmation`.
+
+### C-10 — Suivi Temps Réel de l'Artisan
+
+---
+
+### C-NEW-1 — ServiceDetailPage & RequestPage (Redesign Yango)
+
 ```text
 ┌─────────────────────────────────┐      ┌─────────────────────────────────┐
-│              C-06               │      │              C-10               │
-│  ← Annuler                      │      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
-│                                 │      │  ▓   CARTE GOOGLE MAPS LIVE   ▓ │
-│          ┌──────────┐           │      │  ▓        🏍️ (Pro)            ▓ │
-│          │  02:45   │           │      │  ▓         \                  ▓ │
-│          └──────────┘           │      │  ▓          📍 (Votre maison) ▓ │
-│                                 │      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
-│  Recherche d'un artisan...      │      │                                 │
-│  Nous contactons les meilleurs  │      │  Yannick M. arrive dans 8 min   │
-│  coiffeurs proches de chez vous.│      │  4.9 ★ · 142 coupes réussies    │
+│  ServiceDetailPage              │      │  RequestPage (style Yango)       │
 │                                 │      │                                 │
-│  [ Rayon d'action : 8 km ]      │      │  [ 💬 Ouvrir WhatsApp ]         │
-│                                 │      │  ( 📞 Appeler le prestataire )  │
-│  ( Annuler la recherche )       │      │  ( Annuler la course )          │
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │      │  [eREA logo]          [🔔]      │
+│  ▓  Photo service plein écran ▓ │      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │      │  ▓  CARTE KINSHASA + marqueurs ▓ │
+│                                 │      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
+│  Coiffure homme                 │      │                                 │
+│  ★ 4.7 (320 avis)               │      │  ── Bottom Sheet ───────────────│
+│                                 │      │  [✂️ Coiffure homme             ]│
+│  [✂️ Coupe] [↗ Dégradé] [🧔 Barbe]│      │  Intervention express à Kinshasa│
+│                                 │      │                                 │
+│  ● Service à domicile ou salon  │      │  Où souhaitez-vous la prestation?│
+│  ● Professionnels certifiés     │      │  [🏠 Le pro vient chez moi  ●]  │
+│  ● Prix transparents            │      │  [🏪 Je vais au salon       ○]  │
+│  ● Disponible dans 24 communes  │      │                                 │
+│                                 │      │  [📍 Localisation détectée  ✅] │
+│  [ Réserver ce service ]        │      │                                 │
+│                                 │      │  [⚡ Pros certifiés][🛡 Rapide]  │
+│                                 │      │  [ Voir l'estimation →         ]│
 └─────────────────────────────────┘      └─────────────────────────────────┘
+```
+
+### C-NEW-2 — MessagesPage & OrderChatPage
+
+```text
+┌─────────────────────────────────┐      ┌─────────────────────────────────┐
+│  MessagesPage (Onglet 3)        │      │  OrderChatPage                  │
+│                                 │      │  ← Chris Coiffure               │
+│  Messages                       │      │  Commande #4829                 │
+│                                 │      │                                 │
+│  ┌───────────────────────────┐  │      │                                 │
+│  │ [●] Coiffure homme #4829  │  │      │  [Bulle Pro] Bonjour, j'arrive  │
+│  │ Chris Coiffure · Il y a 5min│  │      │              dans 8 min 🚗      │
+│  │ "Bonjour, j'arrive dans..." │  │      │                                 │
+│  └───────────────────────────┘  │      │  [Bulle Client] Ok merci !      │
+│  ┌───────────────────────────┐  │      │                                 │
+│  │ [●] Manucure #4821        │  │      │                                 │
+│  │ Terminée · Hier           │  │      │                                 │
+│  │ "Merci pour votre confiance"│  │      │  ┌────────────────────────────┐│
+│  └───────────────────────────┘  │      │  │ Écrire un message...        ││
+│                                 │      │  └──────────────── [ Envoyer ] ┘│
+│  [🏠 Accueil][📋 Rés.][💬 Msg●][👤 Profil]│      └─────────────────────────────────┘
+└─────────────────────────────────┘
 ```
 
 ---

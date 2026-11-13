@@ -7,4 +7,5 @@ export 'info_view.dart';
 export 'panel.dart';
 export 'remote_list.dart';
 export 'screen.dart';
+export 'select_field.dart';
 export 'status_badge.dart';

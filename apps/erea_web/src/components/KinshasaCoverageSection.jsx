@@ -1,77 +1,122 @@
 import React from 'react';
-import { MapPin, Users, Clock, ShieldAlert } from 'lucide-react';
-import { KINSHASA_COMMUNES } from '../data/communesData';
+import { ArrowRight, Clock3, MapPin, ShieldAlert, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { KINSHASA_COMMUNES, PAYMENT_METHODS } from '../data/communesData';
+import { Reveal, SectionHeading } from './ui';
 
 export default function KinshasaCoverageSection() {
   return (
-    <section id="couverture" className="py-20 bg-zinc-50 border-t border-zinc-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-14">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-erea-yellow/20 text-erea-black text-xs font-bold uppercase tracking-wider">
-            <MapPin className="w-3.5 h-3.5 text-erea-black" />
-            Couverture Géographique
-          </div>
-          <h2 className="font-display font-black text-3xl sm:text-4xl text-zinc-950 tracking-tight">
-            Disponible dans les 24 communes de Kinshasa
-          </h2>
-          <p className="text-zinc-600 text-base">
-            Que vous soyez à Gombe, Ma Campagne, Limete Résidentiel ou Bandalungwa, un artisan qualifié eREA se déplace chez vous rapidement.
-          </p>
-        </div>
+    <section id="couverture" className="border-b border-erea-line bg-white py-20 lg:py-28">
+      <div className="shell">
+        <SectionHeading
+          eyebrow="Couverture géographique"
+          title="Toute Kinshasa, commune par commune"
+          lead="Les artisans sont affectés par proximité réelle, pas par ordre d’inscription. Voici les communes ouvertes en priorité, avec leur délai d’accès moyen."
+          aside={
+            <div className="flex items-end gap-3 rounded-2xl border border-erea-line bg-erea-paper px-5 py-4">
+              <span className="font-display text-4xl font-extrabold leading-none text-erea-ink">
+                24
+              </span>
+              <span className="pb-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-erea-muted">
+                communes
+                <br />
+                de Kinshasa
+              </span>
+            </div>
+          }
+        />
 
-        {/* Communes Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {KINSHASA_COMMUNES.map((c) => (
+        <div className="mt-12 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-erea-line bg-erea-line sm:grid-cols-2 lg:grid-cols-4">
+          {KINSHASA_COMMUNES.map((commune) => (
             <div
-              key={c.name}
-              className="bg-white p-5 rounded-2xl border border-zinc-200 hover:border-yellow-400 hover:shadow-md transition-all flex flex-col justify-between"
+              key={commune.name}
+              className="group bg-white p-5 transition-colors duration-300 hover:bg-erea-paper"
             >
-              <div>
-                <div className="flex items-center justify-between gap-1 mb-2">
-                  <span className="text-[10px] uppercase font-extrabold text-zinc-400 tracking-wider">
-                    {c.zone}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Actif
-                  </span>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-erea-muted">
+                    {commune.zone}
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-bold text-erea-ink">
+                    {commune.name}
+                  </h3>
                 </div>
-                <h4 className="font-display font-extrabold text-lg text-zinc-900">
-                  {c.name}
-                </h4>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500">
-                <span className="flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-zinc-400" />
-                  <strong className="text-zinc-800">{c.activePros}</strong> pros
+                <span className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  actif
                 </span>
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-zinc-400" />
-                  ~{c.eta}
+              </div>
+              <div className="mt-5 flex items-center justify-between border-t border-erea-line pt-3 text-[11px] text-erea-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  <strong className="font-semibold text-erea-ink">{commune.activePros}</strong>
+                  &nbsp;pros
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {commune.eta}
                 </span>
               </div>
             </div>
           ))}
-        </div>
 
-        {/* Safety Note banner */}
-        <div className="mt-10 p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-amber-950">
-          <div className="flex items-center gap-3">
-            <ShieldAlert className="w-5 h-5 text-amber-600 flex-shrink-0" />
-            <span>
-              <strong>Sécurité Géospatiale eREA :</strong> Les coordonnées GPS exactes des clients restent anonymisées et floutées jusqu'à ce que l'artisan accepte formellement la mission.
-            </span>
+          <div className="flex flex-col gap-5 bg-erea-ink p-6 text-white sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:col-span-4">
+            <div className="flex items-start gap-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/15">
+                <MapPin className="h-4 w-4 text-erea-yellow" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-bold text-white">
+                  Votre commune n’est pas encore listée ?
+                </h3>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-white/55">
+                  Le réseau s’étend progressivement aux 24 communes. Écrivez-nous pour
+                  être prévenu dès l’ouverture de votre zone.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/contact"
+              className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-erea-yellow hover:text-white"
+            >
+              Demander une ouverture
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
-          <a
-            href="#faq"
-            className="font-bold underline text-amber-900 whitespace-nowrap hover:text-black"
-          >
-            En savoir plus
-          </a>
         </div>
 
+        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+            <p className="text-[0.8125rem] leading-relaxed text-amber-950">
+              <strong className="font-semibold">Floutage des coordonnées.</strong>{' '}
+              Les positions GPS et les numéros des clients restent anonymisés
+              jusqu’à l’acceptation formelle de la mission par l’artisan.
+            </p>
+          </div>
+          <Link
+            to="/confidentialite"
+            className="shrink-0 text-xs font-semibold text-amber-900 underline decoration-amber-400 decoration-2 underline-offset-4 hover:text-erea-ink"
+          >
+            Détail du dispositif
+          </Link>
+        </div>
+
+        <div className="mt-16">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-erea-muted">
+            Règlements acceptés
+          </p>
+          <div className="mt-5 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-erea-line bg-erea-line sm:grid-cols-2 lg:grid-cols-4">
+            {PAYMENT_METHODS.map((method) => (
+              <div key={method.name} className="bg-white p-5">
+                <p className="font-display text-sm font-bold text-erea-ink">{method.name}</p>
+                <p className="mt-2 text-xs leading-relaxed text-erea-muted">
+                  {method.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

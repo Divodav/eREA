@@ -8,7 +8,7 @@ import zipfile
 root = pathlib.Path(__file__).resolve().parents[1]
 config = json.loads((root / '.local/dev-public.json').read_text(encoding='utf-8'))
 if (config.get('APP_ENV') != 'development' or
-        config.get('SUPABASE_URL') != 'https://utwfnobtrmwrdhfglpis.supabase.co' or
+        config.get('SUPABASE_URL') != 'https://uxqrnhyvynjsrggkaldl.supabase.co' or
         not config.get('SUPABASE_PUBLISHABLE_KEY') or
         config['SUPABASE_PUBLISHABLE_KEY'].startswith('sb_secret_')):
     raise SystemExit('Configuration publique DEV absente ou invalide.')

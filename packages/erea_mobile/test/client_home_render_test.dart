@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:erea_mobile/src/app.dart';
 import 'package:erea_mobile/src/controller.dart';
 import 'package:erea_mobile/src/repository.dart';
@@ -23,6 +24,15 @@ class _MockDb extends Fake implements SupabaseClient {
 }
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://test.supabase.co',
+      publishableKey: 'test-anon-key',
+    );
+  });
+
   testWidgets('AppShell renders ClientHome with content visible in light mode', (tester) async {
     final db = _MockDb();
     final repo = EreaRepository(db);

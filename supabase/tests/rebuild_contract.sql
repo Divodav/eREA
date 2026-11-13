@@ -59,6 +59,8 @@ select pg_temp.assert_that(admin_access()='super_admin','AAL2 administrator admi
 select pg_temp.assert_that((admin_dashboard()->>'completed')::int=1,'dashboard includes completed order');
 select admin_action('adjust_wallet','10000000-0000-0000-0000-000000000002','{"amount":-4,"currency":"USD","idempotency_key":"test-adjustment"}','Ajustement de recette');
 select pg_temp.assert_that((select not is_live from pro_profiles where id='10000000-0000-0000-0000-000000000002'),'insufficient wallet is forced offline');
+select admin_action('settings',null,'{"commission_rate":0.2}','Recette de publication des paramètres');
+select pg_temp.assert_that((select commission_rate from app_settings)=0.2,'settings publication succeeds with a WHERE clause');
 reset role;
 update admin_memberships set admin_role='support' where user_id='10000000-0000-0000-0000-000000000003';
 set local role authenticated;

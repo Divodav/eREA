@@ -1,16 +1,144 @@
-export const money = (value, currency = 'USD') => new Intl.NumberFormat('fr-CD', {style:'currency', currency, maximumFractionDigits:currency === 'CDF' ? 0 : 2}).format(Number(value ?? 0));
-export const date = value => value ? new Intl.DateTimeFormat('fr-FR', {dateStyle:'short', timeStyle:'short', timeZone:'Africa/Kinshasa'}).format(new Date(value)) : '—';
-export function can(role, capability) {
-  return role === 'super_admin' || (capability === 'support' && role === 'support') || (capability === 'finance' && role === 'finance');
+import { can, canRead } from './capabilities.js';
+
+export { can, canRead };
+
+const DAY = 86400;
+const HOUR = 3600;
+const MINUTE = 60;
+
+export const money = (value, currency = 'USD') =>
+  new Intl.NumberFormat('fr-CD', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: currency === 'CDF' ? 0 : 2,
+  }).format(Number(value ?? 0));
+
+export const number = (value) =>
+  new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(value ?? 0));
+
+export const date = (value) =>
+  value
+    ? new Intl.DateTimeFormat('fr-FR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'Africa/Kinshasa',
+      }).format(new Date(value))
+    : '—';
+
+export const dateOnly = (value) =>
+  value
+    ? new Intl.DateTimeFormat('fr-FR', {
+        dateStyle: 'medium',
+        timeZone: 'Africa/Kinshasa',
+      }).format(new Date(value))
+    : '—';
+
+export const timeOnly = (value) =>
+  value
+    ? new Intl.DateTimeFormat('fr-FR', {
+        timeStyle: 'short',
+        timeZone: 'Africa/Kinshasa',
+      }).format(new Date(value))
+    : '—';
+
+export function ageSeconds(value, now = Date.now()) {
+  if (!value) return null;
+  const then = new Date(value).getTime();
+  if (Number.isNaN(then)) return null;
+  return Math.max(0, Math.round((now - then) / 1000));
 }
-export function canRead(role, section) {
-  if (!['super_admin','support','finance','read_only'].includes(role)) return false;
-  if (['finance','transactions','recharges','debts'].includes(section)) return ['super_admin','finance','read_only'].includes(role);
-  if (['admins','audit'].includes(section)) return ['super_admin','read_only'].includes(role);
-  if (['kyc','disputes'].includes(section)) return ['super_admin','support','read_only'].includes(role);
-  return true;
+
+/** « 12 min », « 3 h 05 », « 2 j 4 h ». */
+export function durationFR(seconds) {
+  if (seconds === null || seconds === undefined) return '—';
+  if (seconds < MINUTE) return 'à l’instant';
+  if (seconds < HOUR) return `${Math.floor(seconds / MINUTE)} min`;
+  if (seconds < DAY) {
+    const hours = Math.floor(seconds / HOUR);
+    const minutes = Math.floor((seconds % HOUR) / MINUTE);
+    return minutes ? `${hours} h ${String(minutes).padStart(2, '0')}` : `${hours} h`;
+  }
+  const days = Math.floor(seconds / DAY);
+  const hours = Math.floor((seconds % DAY) / HOUR);
+  return hours ? `${days} j ${hours} h` : `${days} j`;
 }
+
+export function relativeTime(value, now = Date.now()) {
+  const seconds = ageSeconds(value, now);
+  if (seconds === null) return '—';
+  if (seconds < 45) return 'à l’instant';
+  return `il y a ${durationFR(seconds)}`;
+}
+
+/**
+ * État d'un dossier par rapport à son délai cible.
+ * `ratio` > 1 signifie que le délai est dépassé.
+ */
+export function slaInfo(value, slaSeconds, now = Date.now()) {
+  const age = ageSeconds(value, now);
+  if (age === null || !slaSeconds) return { age, ratio: 0, state: 'none', label: '—' };
+  const ratio = age / slaSeconds;
+  const state = ratio >= 1 ? 'breach' : ratio >= 0.75 ? 'warn' : 'ok';
+  return { age, ratio, state, label: durationFR(age) };
+}
+
+export function initials(name) {
+  const parts = String(name ?? '')
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/** Masquage des données personnelles pour le rôle lecture seule. */
+export function maskName(name) {
+  const value = String(name ?? '').trim();
+  if (!value) return 'Compte';
+  const parts = value.split(/\s+/);
+  return parts.length > 1 ? `${parts[0]} ${parts.slice(1).map((p) => `${p[0]}.`).join(' ')}` : value;
+}
+
+export function maskPhone(phone) {
+  const value = String(phone ?? '').replace(/\s+/g, '');
+  if (!value) return '—';
+  return value.length <= 4 ? '••••' : `${'•'.repeat(Math.max(4, value.length - 2))}${value.slice(-2)}`;
+}
+
+export function maskCoord(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return '—';
+  return numeric.toFixed(2);
+}
+
+export function formatPhone(phone) {
+  const value = String(phone ?? '').trim();
+  const match = value.replace(/\s+/g, '').match(/^\+?243(\d{9})$/);
+  if (!match) return value || '—';
+  const digits = match[1];
+  return `+243 ${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}`;
+}
+
+export function percent(value, digits = 0) {
+  return `${(Number(value ?? 0) * 100).toFixed(digits)} %`;
+}
+
 export function csvContent(rows, columns) {
-  const escape = value => '"' + String(value ?? '').replace(/^[\s]*[=+@\-]/, "'$&").replace(/^[\t\r]/, "'$&").replaceAll('"','""') + '"';
-  return '\ufeff' + [columns.map(c => escape(c.label)).join(';'), ...rows.map(row => columns.map(c => escape(row[c.key])).join(';'))].join('\r\n');
+  const escape = (value) =>
+    '"' +
+    String(value ?? '')
+      .replace(/^[\s]*[=+@\-]/, "'$&")
+      .replace(/^[\t\r]/, "'$&")
+      .replaceAll('"', '""') +
+    '"';
+  return (
+    '\ufeff' +
+    [
+      columns.map((c) => escape(c.label)).join(';'),
+      ...rows.map((row) => columns.map((c) => escape(row[c.key])).join(';')),
+    ].join('\r\n')
+  );
 }

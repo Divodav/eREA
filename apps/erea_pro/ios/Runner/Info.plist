@@ -8,6 +8,14 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>eREA Pro</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Votre position permet de recevoir des demandes proches et de rejoindre les clients.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>La caméra permet de photographier vos documents d'identité et votre salon.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Vos photos permettent d'ajouter une image à votre profil, à votre salon ou à un signalement.</string>
+	<key>GoogleMapsAPIKey</key>
+	<string>$(EREA_GOOGLE_MAPS_IOS_KEY)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -77,6 +85,11 @@
 			<key>CFBundleTypeRole</key><string>Editor</string>
 			<key>CFBundleURLSchemes</key><array><string>erea-pro</string></array>
 		</dict>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
 	</array>
 	<key>GIDClientID</key><string>502233065175-s4qd8c4rs54gkvejo9fkgijg9m6gule9.apps.googleusercontent.com</string>
 	<key>GIDServerClientID</key><string>502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com</string>

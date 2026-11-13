@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 const {createClient}=createRequire(import.meta.url)('../apps/erea_admin/node_modules/@supabase/supabase-js');
 const cfg=JSON.parse(fs.readFileSync('.local/dev-public.json','utf8'));
 const accounts=JSON.parse(fs.readFileSync('.local/qa-accounts.json','utf8'));
-if(cfg.SUPABASE_URL!=='https://utwfnobtrmwrdhfglpis.supabase.co')throw Error('DEV only.');
+if(cfg.SUPABASE_URL!=='https://uxqrnhyvynjsrggkaldl.supabase.co')throw Error('DEV only.');
 const make=()=>createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 
 const pro=make();

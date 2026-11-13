@@ -24,9 +24,9 @@ flowchart TB
 
     subgraph SupabaseCloud["Plateforme Backend (Supabase Managed Cloud)"]
         Auth["Supabase Auth (GoTrue)<br/>AAL2 MFA / TOTP / OAuth"]
-        PostgreSQL[("PostgreSQL 15+ & PostGIS<br/>Row Level Security (RLS)<br/>23 Tables / Triggers / RPCs")]
+        PostgreSQL[("PostgreSQL 15+ & PostGIS<br/>Row Level Security (RLS)<br/>24 Tables / Triggers / RPCs")]
         Storage["Supabase Storage<br/>Buckets privés (pro-documents, disputes)"]
-        Realtime["Supabase Realtime (WebSocket)<br/>Mises à jour statuts & GPS"]
+        Realtime["Supabase Realtime (WebSocket)<br/>Mises à jour statuts & GPS<br/>Table order_messages (chat temps réel)"]
     end
 
     subgraph EdgeFunctions["Serveurs d'Exécution (Supabase Edge Functions - Deno)"]
@@ -79,6 +79,7 @@ flowchart TB
   - `google_maps_flutter` : Affichage de la carte dynamique, des marqueurs d'artisans et du tracé d'itinéraire.
   - `firebase_messaging` : Réception des notifications push de réveil d'application en veille.
   - `url_launcher` : Ouverture fluide de WhatsApp (`whatsapp://send?phone=...`) et des appels téléphoniques.
+- **Mécanisme de Fallback Cartographique** : Le flag de compilation `GOOGLE_MAPS_ENABLED` (`bool.fromEnvironment`) permet de basculer entre Google Maps SDK et un fond de carte Kinshasa stylisé (`CustomPainter`) sans clé API. Activé en phase de développement ou hors connexion.
 
 ### 2.2. Console d'Administration Web (`apps/erea_admin`)
 - **Framework** : **React 18** avec bundler **Vite** (Single Page Application).
@@ -109,6 +110,9 @@ Les 8 fonctions serverless s'exécutent dans un runtime Deno sécurisé au plus 
 | **`admin-invite`** | `supabase/functions/admin-invite/index.ts` | Action Super Admin (POST) | Génère le jeton d'invitation et transmet l'email avec le lien `https://admin.erea-app.com`. |
 | **`admin-document-url`**| `supabase/functions/admin-document-url/index.ts`| Action Admin AAL2 (POST) | Génère une URL signée temporaire de **120 secondes** pour afficher les pièces d'identité KYC et pièces de litige. |
 | **`delete-account`** | `supabase/functions/delete-account/index.ts` | Action Utilisateur (POST) | Anonymise et supprime irréversiblement les données personnelles conformément à la loi. |
+
+> [!NOTE]
+> **RPCs PostgreSQL complémentaires** (appelées directement depuis Flutter via `supabase.rpc()`, sans passer par une Edge Function) : `get_active_pros` (artisans actifs pour l'accueil client), `quote_candidates`, `store_quote`, `confirm_order`, `respond_offer`, `progress_order`, `cancel_order`, `post_wallet`.
 
 ---
 

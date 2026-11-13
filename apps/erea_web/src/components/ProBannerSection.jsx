@@ -1,128 +1,179 @@
 import React from 'react';
-import { Sparkles, DollarSign, Clock, ShieldCheck, ArrowRight, Smartphone } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, ShieldCheck, Smartphone, TrendingUp } from 'lucide-react';
+import { Eyebrow, Reveal } from './ui';
+
+const BENEFITS = [
+  {
+    icon: TrendingUp,
+    title: '80 % de gains nets',
+    description:
+      'Commission fixe de 20 %, sans abonnement ni frais d’activation. Vous encaissez le soin en espèces, la commission est débitée du wallet Pro.',
+  },
+  {
+    icon: Clock,
+    title: 'Des horaires que vous décidez',
+    description:
+      'Le mode Live s’active et se coupe en un geste. Aucune pénalité pour une journée sans disponibilité.',
+  },
+  {
+    icon: Smartphone,
+    title: 'Recharge Mobile Money',
+    description:
+      'M-Pesa, Orange Money, Airtel Money ou Afrimoney : le wallet est crédité dès confirmation du paiement.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Clients identifiés',
+    description:
+      'Chaque commande est tracée, chaque annulation abusive est documentée. Les rendez-vous fantômes disparaissent.',
+  },
+];
+
+const BARS = [
+  { day: 'Lun', value: 42 },
+  { day: 'Mar', value: 58 },
+  { day: 'Mer', value: 34 },
+  { day: 'Jeu', value: 76 },
+  { day: 'Ven', value: 92 },
+  { day: 'Sam', value: 64 },
+  { day: 'Dim', value: 48 },
+];
 
 export default function ProBannerSection() {
-  const benefits = [
-    {
-      icon: DollarSign,
-      title: '80% de gains nets pour vous',
-      description: 'Commission fixe et transparente de seulement 20%. Vous conservez l’essentiel du fruit de votre travail.'
-    },
-    {
-      icon: Clock,
-      title: 'Liberté totale d’horaires',
-      description: 'Activez le bouton "Live" lorsque vous êtes prêt à recevoir des courses, coupez-le quand vous vous reposez.'
-    },
-    {
-      icon: Smartphone,
-      title: 'Encaissement Cash immédiat',
-      description: 'Vous encaissez 100 % du montant en espèces directement auprès du client dès la fin du soin. Votre wallet prépayé se recharge facilement via Mobile Money.'
-    },
-    {
-      icon: ShieldCheck,
-      title: 'Sécurité et clients vérifiés',
-      description: 'Chaque commande est enregistrée et tracée. Les faux rendez-vous et les impayés sont éliminés.'
-    }
-  ];
+  const max = Math.max(...BARS.map((bar) => bar.value));
 
   return (
-    <section id="devenir-pro" className="py-20 bg-zinc-950 text-white relative overflow-hidden">
-      {/* Background decorations */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-yellow-400/10 rounded-full blur-3xl pointer-events-none" />
+    <section id="devenir-pro" className="relative overflow-hidden bg-erea-onyx py-20 text-white lg:py-28">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,#fff_1px,transparent_1px)] [background-size:12.5%_100%]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full border border-erea-yellow/20 bg-erea-yellow/5 blur-2xl"
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <div className="rounded-[2.5rem] bg-gradient-to-br from-zinc-900 via-zinc-900/90 to-zinc-950 border border-zinc-800 p-8 sm:p-12 lg:p-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-erea-yellow/20 text-erea-yellow text-xs font-bold tracking-wide">
-                <Sparkles className="w-4 h-4 text-erea-yellow" />
-                <span>Espace Artisans & Prestataires</span>
-              </div>
+      <div className="shell relative grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-7">
+          <Reveal>
+            <Eyebrow dark>Espace artisans & salons</Eyebrow>
+            <h2 className="display-lg mt-5 !text-white">
+              Votre talent mérite
+              <br />
+              <span className="text-erea-yellow">un meilleur tarif.</span>
+            </h2>
+            <p className="mt-5 max-w-xl text-[0.9375rem] leading-relaxed text-white/65">
+              Rejoignez le réseau eREA Pro et recevez des demandes qualifiées
+              autour de vous. Vous fixez vos tarifs, vous choisissez vos
+              disponibilités, nous gérons la mise en relation et la traçabilité.
+            </p>
+          </Reveal>
 
-              <h2 className="font-display font-black text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight leading-tight">
-                Coiffeur, Barbier, Esthéticienne ?{' '}
-                <span className="text-erea-yellow">Boostez vos revenus</span> à Kinshasa.
-              </h2>
-
-              <p className="text-zinc-400 text-base leading-relaxed">
-                Rejoignez le réseau eREA Pro et accédez chaque jour à des dizaines de clients solvables prêts à réserver vos prestations, à domicile ou dans votre salon.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                {benefits.map((b) => {
-                  const Icon = b.icon;
-                  return (
-                    <div key={b.title} className="flex gap-3 text-left">
-                      <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-erea-yellow flex-shrink-0">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-sm text-white">{b.title}</h4>
-                        <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{b.description}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-6 flex flex-col sm:flex-row items-center gap-4">
-                <a
-                  href="https://wa.me/243810000000?text=Bonjour%20eREA%2C%20je%20suis%20artisan%20et%20je%20souhaite%20m%27inscrire%20sur%20eREA%20Pro"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-erea-yellow hover:bg-erea-yellowHover text-erea-black font-display font-extrabold text-sm shadow-lg transition-all"
-                >
-                  <span>Postuler pour eREA Pro</span>
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-                <a
-                  href="#faq"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition-all"
-                >
-                  <span>Critères de sélection</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Right Card / Pro App Snapshot */}
-            <div className="lg:col-span-5 flex justify-center">
-              <div className="w-full max-w-sm p-6 rounded-3xl bg-zinc-950 border border-zinc-800 shadow-2xl space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
-                  <div className="flex items-center gap-2.5">
-                    <img src="/favicon.png" alt="eREA Pro" className="w-8 h-8 rounded-lg object-cover shadow-sm" />
-                    <span className="font-display font-extrabold text-sm text-white">Cockpit Prestataire</span>
+          <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-erea-lineDark bg-erea-lineDark sm:grid-cols-2">
+            {BENEFITS.map((benefit, index) => {
+              const Icon = benefit.icon;
+              return (
+                <Reveal key={benefit.title} delay={index * 60} className="h-full">
+                  <div className="h-full bg-erea-onyx p-5">
+                    <Icon className="h-4 w-4 text-erea-yellow" aria-hidden="true" />
+                    <h3 className="mt-3 font-display text-sm font-bold text-white">
+                      {benefit.title}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-white/55">
+                      {benefit.description}
+                    </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold">
-                    Mode Live Actif
-                  </span>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-1">
-                  <span className="text-xs text-zinc-400 font-medium">Gains encaissés en espèces aujourd’hui</span>
-                  <p className="font-display font-black text-3xl text-white">68 000 FC</p>
-                  <p className="text-xs text-emerald-400 font-semibold">4 prestations accomplies · Wallet CDF & USD</p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex items-center justify-between text-xs">
-                    <span className="text-zinc-400">Commission eREA</span>
-                    <span className="font-bold text-white">20% (déduite du wallet)</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex items-center justify-between text-xs">
-                    <span className="text-zinc-400">Recharge Wallet Pro</span>
-                    <span className="font-bold text-emerald-400">M-Pesa · Orange · Airtel · Afrimoney</span>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-erea-yellow/10 border border-erea-yellow/30 text-xs text-erea-yellow font-semibold text-center">
-                  Vérification KYC en moins de 24 heures à Kinshasa
-                </div>
-              </div>
-            </div>
-
+                </Reveal>
+              );
+            })}
           </div>
+
+          <Reveal delay={120}>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <a
+                href="/contact"
+                className="btn btn-primary"
+              >
+                Découvrir eREA Pro
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a href="#faq" className="btn btn-ghost-dark">
+                Critères de sélection
+              </a>
+            </div>
+            <p className="mt-4 flex items-center gap-2 text-[11px] text-white/45">
+              <CheckCircle2 className="h-3.5 w-3.5 text-erea-yellow" aria-hidden="true" />
+              Le parcours de candidature ouvrira avec l’application eREA Pro.
+            </p>
+          </Reveal>
+        </div>
+
+        <div className="lg:col-span-5">
+          <Reveal delay={100}>
+            <article className="rounded-[1.5rem] border border-erea-lineDark bg-erea-coal p-6">
+              <header className="flex items-start justify-between gap-4 border-b border-erea-lineDark pb-5">
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/45">
+                    Wallet Pro · CDF
+                  </p>
+                  <p className="mt-1 font-display text-sm font-bold text-white">
+                    Gains de la semaine
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+                  <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-emerald-400" />
+                  Live actif
+                </span>
+              </header>
+
+              <div className="flex items-end justify-between gap-4 pt-5">
+                <div>
+                  <p className="tnum font-display text-[2.25rem] font-extrabold leading-none text-white">
+                    268 000
+                  </p>
+                  <p className="mt-1 text-[11px] text-white/45">
+                    soit 94 $ · 7 prestations terminées
+                  </p>
+                </div>
+                <p className="text-right text-[11px] font-semibold text-emerald-300">
+                  +18 %
+                  <span className="block text-[10px] font-normal text-white/40">
+                    vs semaine passée
+                  </span>
+                </p>
+              </div>
+
+              <div className="mt-7 flex h-28 items-end gap-2" role="img" aria-label="Gains des sept derniers jours">
+                {BARS.map((bar) => (
+                  <div key={bar.day} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                    <div
+                      className="w-full rounded-sm bg-erea-yellow/25 transition-colors hover:bg-erea-yellow"
+                      style={{ height: `${Math.max(8, (bar.value / max) * 100)}%` }}
+                    />
+                    <span className="text-[9px] uppercase tracking-wide text-white/35">
+                      {bar.day.slice(0, 1)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <dl className="mt-6 space-y-3 border-t border-erea-lineDark pt-5 text-xs">
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-white/50">Commission eREA prélevée</dt>
+                  <dd className="font-semibold text-white">20 %</dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-white/50">Dernière recharge</dt>
+                  <dd className="font-semibold text-white">M-Pesa · 15 000 CDF</dd>
+                </div>
+              </dl>
+
+              <p className="mt-5 rounded-xl border border-erea-yellow/25 bg-erea-yellow/10 px-4 py-3 text-[11px] font-medium leading-relaxed text-erea-yellow">
+                Vérification KYC prévue dans le parcours eREA Pro
+                par l’équipe de Kinshasa.
+              </p>
+            </article>
+          </Reveal>
         </div>
       </div>
     </section>

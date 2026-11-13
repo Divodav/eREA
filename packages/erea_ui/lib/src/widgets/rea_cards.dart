@@ -117,7 +117,7 @@ class ReaServiceCard extends StatelessWidget {
                 ? ReaColors.yellow.withValues(alpha: 0.12)
                 : ReaColors.yellow.withValues(alpha: 0.15))
             : (isDark ? ReaColors.darkCard : ReaColors.white),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isSelected ? ReaColors.yellow : (isDark ? ReaColors.darkBorder : ReaColors.greyBorder),
           width: isSelected ? 2 : 1,
@@ -126,14 +126,14 @@ class ReaServiceCard extends StatelessWidget {
             ? [
                 BoxShadow(
                   color: ReaColors.yellow.withValues(alpha: 0.25),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 )
               ]
             : [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                  blurRadius: 6,
+                  blurRadius: 4,
                   offset: const Offset(0, 2),
                 )
               ],
@@ -142,15 +142,15 @@ class ReaServiceCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: isSelected
                         ? ReaColors.yellow
@@ -159,30 +159,32 @@ class ReaServiceCard extends StatelessWidget {
                   ),
                   child: Icon(
                     icon,
-                    size: 26,
+                    size: 19,
                     color: isSelected ? ReaColors.black : (isDark ? ReaColors.white : ReaColors.black),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
                   title,
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: ReaTextStyles.h4.copyWith(
-                    fontSize: 14,
+                    fontSize: 12.5,
+                    height: 1.15,
                     fontWeight: FontWeight.w700,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle!,
                     textAlign: TextAlign.center,
                     style: ReaTextStyles.caption.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
                       color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],

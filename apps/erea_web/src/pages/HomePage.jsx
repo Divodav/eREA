@@ -6,6 +6,7 @@ import KinshasaCoverageSection from '../components/KinshasaCoverageSection';
 import ProBannerSection from '../components/ProBannerSection';
 import DownloadSection from '../components/DownloadSection';
 import FaqSection from '../components/FaqSection';
+import ClosingCtaSection from '../components/ClosingCtaSection';
 
 export default function HomePage() {
   return (
@@ -17,6 +18,7 @@ export default function HomePage() {
       <ProBannerSection />
       <DownloadSection />
       <FaqSection />
+      <ClosingCtaSection />
     </main>
   );
 }

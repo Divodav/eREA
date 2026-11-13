@@ -1,125 +1,143 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Smartphone, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Menu, Smartphone, X } from 'lucide-react';
+
+const LINKS = [
+  { label: 'Prestations', to: '/#services' },
+  { label: 'Fonctionnement', to: '/#comment-ca-marche' },
+  { label: 'Couverture', to: '/#couverture' },
+  { label: 'Devenir pro', to: '/#devenir-pro' },
+  { label: 'FAQ', to: '/#faq' },
+];
 
 export default function Navbar() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
 
-  const isHome = location.pathname === '/';
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-  const navLinks = [
-    { label: 'Accueil', path: '/' },
-    { label: 'Services', path: isHome ? '#services' : '/#services' },
-    { label: 'Comment ça marche', path: isHome ? '#comment-ca-marche' : '/#comment-ca-marche' },
-    { label: 'Kinshasa 24 Communes', path: isHome ? '#couverture' : '/#couverture' },
-    { label: 'Devenir Pro', path: isHome ? '#devenir-pro' : '/#devenir-pro' },
-    { label: 'FAQ', path: isHome ? '#faq' : '/#faq' },
-  ];
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-zinc-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          {/* Logo Officiel */}
-          <Link to="/" className="flex items-center group py-1">
+    <header
+      className={`sticky top-0 z-50 border-b transition-colors duration-300 ${
+        scrolled || open
+          ? 'border-erea-line bg-white'
+          : 'border-transparent bg-erea-paper/90 backdrop-blur-md'
+      }`}
+    >
+      <div className="shell">
+        <div className="flex h-[74px] items-center justify-between gap-6">
+          <Link to="/" aria-label="eREA — Accueil" className="flex items-center">
             <img
               src="/logo.png"
               alt="eREA — Votre style, en un clic."
-              className="h-11 w-auto object-contain group-hover:scale-105 transition-transform duration-200"
+              className="h-12 w-auto object-contain"
             />
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              link.path.startsWith('#') || link.path.startsWith('/#') ? (
-                <a
-                  key={link.label}
-                  href={link.path}
-                  className="text-sm font-semibold text-zinc-600 hover:text-black transition-colors"
-                >
-                  {link.label}
-                </a>
-              ) : (
-                <Link
-                  key={link.label}
-                  to={link.path}
-                  className={`text-sm font-semibold transition-colors ${
-                    location.pathname === link.path
-                      ? 'text-black font-bold'
-                      : 'text-zinc-600 hover:text-black'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              )
+          <nav aria-label="Navigation principale" className="hidden items-center gap-8 lg:flex">
+            {LINKS.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="group relative py-2 text-[0.8125rem] font-medium text-erea-body transition-colors hover:text-erea-ink"
+              >
+                {link.label}
+                <span className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-erea-ink transition-transform duration-300 ease-cubic group-hover:scale-x-100" />
+              </Link>
             ))}
           </nav>
 
-          {/* Desktop CTA */}
-          <div className="hidden lg:flex items-center gap-4">
-            <a
-              href="#telecharger"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-900 text-sm font-semibold transition-all"
+          <div className="hidden items-center gap-3 lg:flex">
+            <Link
+              to="/#telecharger"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[0.8125rem] font-medium text-erea-muted transition-colors hover:text-erea-ink"
             >
-              <Smartphone className="w-4 h-4 text-zinc-600" />
-              <span>App Mobile</span>
-            </a>
-            <a
-              href="#services"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-erea-yellow hover:bg-erea-yellowHover text-erea-black text-sm font-extrabold shadow-sm hover:shadow transition-all"
-            >
-              <span>Réserver un soin</span>
-              <ArrowRight className="w-4 h-4" />
-            </a>
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
+              Application
+            </Link>
+            <Link to="/#services" className="btn btn-primary btn-sm">
+              Voir les services
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
 
-          {/* Mobile menu button */}
-          <div className="flex md:hidden">
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="p-2 rounded-lg text-zinc-700 hover:text-black hover:bg-zinc-100 focus:outline-none"
-              aria-label="Toggle menu"
-            >
-              {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls="menu-mobile"
+            aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-erea-line text-erea-ink lg:hidden"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
 
-      {/* Mobile menu modal */}
-      {isOpen && (
-        <div className="md:hidden border-t border-zinc-200 bg-white px-4 pt-3 pb-6 space-y-3 shadow-xl">
-          {navLinks.map((link) => (
-            <a
-              key={link.label}
-              href={link.path}
-              onClick={() => setIsOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-black"
-            >
-              {link.label}
-            </a>
-          ))}
-          <div className="pt-4 border-t border-zinc-100 space-y-2">
-            <a
-              href="#services"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-erea-yellow text-erea-black font-extrabold text-sm"
-            >
-              <span>Réserver un soin</span>
-              <ArrowRight className="w-4 h-4" />
-            </a>
-            <a
-              href="#devenir-pro"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-zinc-900 text-white font-bold text-sm"
-            >
-              <span>Rejoindre en tant que Pro</span>
-            </a>
+      {open ? (
+        <div id="menu-mobile" className="lg:hidden">
+          <div className="shell pb-8 pt-2">
+            <nav aria-label="Navigation mobile" className="divide-y divide-erea-line border-y border-erea-line">
+              {LINKS.map((link, index) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="flex items-baseline justify-between gap-4 py-4"
+                >
+                  <span className="font-display text-xl font-bold text-erea-ink">{link.label}</span>
+                  <span className="text-[11px] font-semibold tabular-nums text-erea-muted">
+                    0{index + 1}
+                  </span>
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-6 grid gap-3">
+              <Link to="/#services" className="btn btn-primary w-full">
+                Voir les services
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link to="/#devenir-pro" className="btn btn-outline w-full">
+                Devenir artisan eREA Pro
+              </Link>
+              <div className="flex items-center justify-between gap-4 pt-3 text-xs text-erea-muted">
+                <Link to="/contact" className="hover:text-erea-ink">
+                  Contact
+                </Link>
+                <Link to="/contact" className="hover:text-erea-ink">
+                  Contact
+                </Link>
+                <Link to="/cgu" className="hover:text-erea-ink">
+                  CGU
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
-      )}
+      ) : null}
     </header>
   );
 }

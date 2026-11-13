@@ -11,18 +11,13 @@ class TransactionsPage extends StatefulWidget {
 }
 
 class _TransactionsPageState extends State<TransactionsPage> {
-  int page = 0, lastCount = 0;
   String type = 'all', status = 'all';
   void selectType(String next) => setState(() {
     type = next;
-    page = 0;
-    lastCount = 0;
   });
 
   void selectStatus(String next) => setState(() {
     status = next;
-    page = 0;
-    lastCount = 0;
   });
 
   void showTransaction(BuildContext context, Json row) =>
@@ -126,19 +121,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ),
         Expanded(
           child: RemoteList(
-            key: ValueKey('$type:$status:$page'),
-            load: () async {
-              final requestedPage = page;
-              final rows = await app(context).repository.transactions(
-                offset: requestedPage * 50,
-                type: type == 'all' ? null : type,
-                status: status == 'all' ? null : status,
-              );
-              if (mounted && requestedPage == page) {
-                setState(() => lastCount = rows.length);
-              }
-              return rows;
-            },
+            key: ValueKey('$type:$status'),
+            load: () => app(context).repository.transactions(
+              type: type == 'all' ? null : type,
+              status: status == 'all' ? null : status,
+            ),
             item: (context, r) => Panel(
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -151,33 +138,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 onTap: () => showTransaction(context, r),
               ),
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton(
-                onPressed: page == 0
-                    ? null
-                    : () => setState(() {
-                        page--;
-                        lastCount = 0;
-                      }),
-                child: Text(tr('Précédent')),
-              ),
-              Text('${tr('Page')} ${page + 1}'),
-              TextButton(
-                onPressed: lastCount < 50
-                    ? null
-                    : () => setState(() {
-                        page++;
-                        lastCount = 0;
-                      }),
-                child: Text(tr('Suivant')),
-              ),
-            ],
           ),
         ),
       ],

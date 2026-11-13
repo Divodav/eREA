@@ -2,7 +2,7 @@
 
 > **Projet** : eREA Marketplace — Beauté & Soins à la demande  
 > **SGBD** : PostgreSQL 15+ avec extension PostGIS  
-> **Structure** : 23 tables réparties dans les schémas `public` et `app_private`  
+> **Structure** : 24 tables réparties dans les schémas `public` et `app_private`  
 > **Dernière mise à jour** : Octobre 2026
 
 ---
@@ -27,6 +27,7 @@ erDiagram
     ORDERS ||--o{ ORDER_EVENTS : "traçabilité états"
     ORDERS ||--o| REVIEWS : "reçoit évaluation"
     ORDERS ||--o{ DISPUTES : "peut faire l'objet de"
+    ORDERS ||--o{ ORDER_MESSAGES : "messagerie temps réel"
     DISPUTES ||--o{ DISPUTE_MESSAGES : "échanges contradictoires"
 
     PROFILES ||--o{ NOTIFICATIONS : "reçoit"
@@ -131,6 +132,16 @@ Gestion stricte des coordonnées pour préserver la vie privée.
 - `landmark` (TEXT) : Repère visuel local à Kinshasa (obligatoire).
 - `pro_lat` / `pro_lng` (FLOAT8) : Position GPS de l'artisan mise à jour en direct.
 
+#### Table `public.order_messages` *(ajoutée — migration 20261029120000)*
+Messagerie temps réel entre le client et l'artisan sur une commande active.
+- `id` (UUID, PK) : Identifiant unique du message.
+- `order_id` (UUID) : Référence `public.orders(id) ON DELETE CASCADE`.
+- `sender_id` (UUID) : Référence `auth.users(id)` — auteur du message (client ou pro).
+- `body` (TEXT) : Contenu textuel du message (max 2 000 caractères).
+- `created_at` (TIMESTAMPTZ) : Horodatage d'envoi (défaut `now()`).
+- *RLS* : Le client et le pro de la commande peuvent lire et insérer. Aucun tiers ne peut accéder aux messages.
+- *Realtime* : Table activée dans Supabase Realtime pour synchronisation instantanée des bulles de chat.
+
 ---
 
 ### 3.3. Portefeuille & Grand Livre Financier
@@ -166,3 +177,4 @@ Grand livre comptable immuable (Append-only).
 | **`progress_order`** | `public` (SECURITY DEFINER) | Fait transiter la course : `arrive` ➔ `start` ➔ `complete` (avec débit commission 20 %). |
 | **`cancel_order`** | `public` (SECURITY DEFINER) | Gère l'annulation avec vérification du délai de grâce de 3 min et pénalité de $4\,000\text{ CDF}$. |
 | **`post_wallet`** | `app_private` (SECURITY DEFINER) | Exécute les écritures de débit/crédit atomiques avec verrou `SELECT ... FOR UPDATE`. |
+| **`get_active_pros`** | `public` (SECURITY DEFINER) | Retourne les artisans actifs (`is_live=true`, `heartbeat_at` récent) avec leur position et le service proposé, via jointure `pro_profiles ⋈ pro_services`. Utilisée par l'écran d'accueil client (section "Artisans actifs autour de vous"). |

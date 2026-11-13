@@ -97,9 +97,13 @@ flowchart LR
 - [x] **Finalisation des Écrans Partiels eREA Client** :
   - `C-03` / `C-04` : Saisie d'adresse, géolocalisation et saisie obligatoire du repère visuel kinois.
   - `C-05` : Affichage du devis décomposé avec arrondi pratique en espèces CDF et compte à rebours 120s.
-  - `C-06` : Écran radar de recherche avec animation dynamique et compte à rebours 180s.
+  - `C-06` : Écran plein-écran `SearchProMapPage` — 3 états (searching / notFound / found), carte + bottom sheets riches style Yango, stepper 3 étapes.
   - `C-09` / `C-10` : Fiche artisan, carte d'approche et bouton WhatsApp direct.
   - `C-12` / `C-13` : Récapitulatif de règlement en espèces et formulaire d'avis étoiles.
+  - `RequestPage` : Redesign plein-écran carte + bottom sheet (choix modalité domicile/salon, badges réassurance, bouton "Voir l'estimation →").
+  - `ServiceDetailPage` : Nouvelle page service (photo plein écran, rating, features, CTA "Réserver ce service").
+  - `MessagesPage` + `OrderChatPage` : Messagerie temps réel client ↔ pro via `order_messages` (Supabase Realtime, bulles de chat, 4ème onglet de navigation).
+  - Navigation Client : **4 onglets** — Accueil / Réservations / Messages / Profil.
 - [x] **Finalisation des Écrans Partiels eREA Pro** :
   - `P-01` → `P-05` : Parcours complet de téléversement KYC (recto, verso, selfie) avec état d'attente 24-48h.
   - `P-06` : Bascule Live avec contrôle bloquant du solde minimum ($\ge 15\,000\text{ CDF}$) et redirection recharge.
@@ -107,6 +111,10 @@ flowchart LR
   - `P-10` → `P-13` : Progression séquentielle de la course (*Arrivé*, *Démarrer*, *Terminer* avec déduction de commission 20 %).
   - `P-15` → `P-18` : Écran Wallet Pro avec historique de transactions et interface de recharge.
 - [x] **Gestion des États Résilients & Tests** : Analyse statique 100 % vierge (`flutter analyze` : 0 issue sur les 6 modules), tests unitaires et accessibilité 100 % passants.
+
+- [x] **Backend Phase 2 complémentaire** :
+  - Table `order_messages` + RLS + Realtime (migration `20261029120000`).
+  - RPC `get_active_pros` — artisans actifs pour l'accueil client (migration `20261029130000`).
 
 > **✅ Gate 2 (Validée)** : Applications mobiles Client et Pro navigables, compilables et testables de bout en bout.
 

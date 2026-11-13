@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const {createClient}=createRequire(import.meta.url)('../apps/erea_admin/node_modules/@supabase/supabase-js');
 const config=JSON.parse(fs.readFileSync('.local/dev-server.json','utf8'));
-if(config.url!=='https://utwfnobtrmwrdhfglpis.supabase.co') throw Error('DEV only.');
+if(config.url!=='https://uxqrnhyvynjsrggkaldl.supabase.co') throw Error('DEV only.');
 const backup=fs.readFileSync('.rebuild-backup/LATEST','utf8').trim();
 const db=createClient(config.url,config.service,{auth:{persistSession:false}});
 const {data:buckets,error}=await db.storage.listBuckets(); if(error) throw error;

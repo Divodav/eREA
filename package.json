@@ -8,11 +8,12 @@
     "apps/erea_web"
   ],
   "scripts": {
+    "check:encoding": "node scripts/check-text-encoding.mjs",
     "start:admin": "npm --workspace=apps/erea_admin run dev",
     "start:web": "npm --workspace=apps/erea_web run dev",
     "build:admin": "npm --workspace=apps/erea_admin run build",
     "build:web": "npm --workspace=apps/erea_web run build",
     "test:admin": "npm --workspace=apps/erea_admin run test",
-    "test": "npm run test:admin"
+    "test": "npm run check:encoding && npm run test:admin"
   }
 }

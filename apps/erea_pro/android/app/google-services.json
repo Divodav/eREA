@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "689569640318",
+    "project_id": "erea-production",
+    "storage_bucket": "erea-production.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:689569640318:android:9beea8c2bff8e727d80d2f",
+        "android_client_info": {
+          "package_name": "com.erea.client"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARLMNLMQ0DU4csZRJ1EZxv0QVyi71Zu-8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:689569640318:android:8587a8c0f2e10e74d80d2f",
+        "android_client_info": {
+          "package_name": "com.erea.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARLMNLMQ0DU4csZRJ1EZxv0QVyi71Zu-8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

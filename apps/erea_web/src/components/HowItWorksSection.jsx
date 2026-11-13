@@ -1,81 +1,110 @@
 import React from 'react';
-import { Search, Navigation, CreditCard, CheckCircle } from 'lucide-react';
+import { Banknote, Navigation, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLink, Eyebrow, Reveal } from './ui';
+
+const STEPS = [
+  {
+    number: '01',
+    icon: Search,
+    title: 'Choisissez la prestation et le créneau',
+    description:
+      'Parcourez le catalogue, comparez les durées et les tarifs, puis indiquez votre commune, votre adresse et l’horaire souhaité.',
+    detail: 'Moins de 30 secondes',
+  },
+  {
+    number: '02',
+    icon: Navigation,
+    title: 'Un artisan proche accepte la demande',
+    description:
+      'Le moteur sollicite les professionnels disponibles autour de vous. Vous suivez son trajet en direct ; son numéro apparaît après acceptation.',
+    detail: 'Recherche bornée à 8 km',
+  },
+  {
+    number: '03',
+    icon: Banknote,
+    title: 'Le prix est garanti, le règlement est direct',
+    description:
+      'Le total (prestation + déplacement + éventuelle majoration de nuit) est figé avant validation. Vous réglez en cash ou Mobile Money à la fin du soin.',
+    detail: 'Aucun frais caché',
+  },
+];
 
 export default function HowItWorksSection() {
-  const steps = [
-    {
-      number: '01',
-      icon: Search,
-      title: 'Sélectionnez votre prestation',
-      description: 'Parcourez le catalogue de soins, choisissez la coiffure, coupe ou manucure de votre choix et précisez le créneau souhaité.'
-    },
-    {
-      number: '02',
-      icon: Navigation,
-      title: 'Suivi de l’artisan en direct',
-      description: 'Notre algorithme attribue le meilleur professionnel disponible à proximité. Suivez son arrivée en direct sur la carte interactive de Kinshasa.'
-    },
-    {
-      number: '03',
-      icon: CreditCard,
-      title: 'Tarif garanti & Règlement Cash',
-      description: 'Le prix exact (soin + déplacement kilométrique) est fixé avant la commande en CDF ou USD. Vous réglez directement l’artisan en espèces à la fin de la prestation, sans frais cachés.'
-    }
-  ];
-
   return (
-    <section id="comment-ca-marche" className="py-20 bg-zinc-950 text-white relative overflow-hidden">
-      {/* Background accents */}
-      <div className="absolute top-1/2 left-0 -translate-y-1/2 w-96 h-96 bg-yellow-500/10 rounded-full blur-3xl pointer-events-none" />
+    <section
+      id="comment-ca-marche"
+      className="border-b border-erea-line bg-erea-paper py-20 lg:py-28"
+    >
+      <div className="shell grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-4">
+          <Reveal>
+            <Eyebrow>Fonctionnement</Eyebrow>
+            <h2 className="display-lg mt-5">
+              Trois étapes,
+              <br />
+              aucun appel à passer.
+            </h2>
+            <p className="lead mt-5 max-w-sm">
+              De la sélection du soin au règlement, chaque étape est vérifiable
+              dans l’application. Vous gardez la main jusqu’à la confirmation.
+            </p>
+            <div className="mt-8">
+              <ArrowLink href="#couverture">Voir les communes couvertes</ArrowLink>
+            </div>
+          </Reveal>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-          <span className="px-3.5 py-1 rounded-full bg-zinc-800 text-erea-yellow text-xs font-bold uppercase tracking-wider">
-            Simplicité & Rapidité
-          </span>
-          <h2 className="font-display font-black text-3xl sm:text-4xl lg:text-5xl tracking-tight">
-            Comment fonctionne eREA ?
-          </h2>
-          <p className="text-zinc-400 text-base">
-            Profiter d'un soin de beauté haut de gamme à Kinshasa n'a jamais été aussi simple, rapide et sécurisé.
-          </p>
+          <Reveal delay={120}>
+            <div className="mt-12 rounded-2xl border border-erea-line bg-white p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-erea-muted">
+                Confidentialité
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-erea-body">
+                Votre position exacte et votre numéro restent masqués tant qu’un
+                artisan n’a pas accepté la mission. Le suivi s’arrête à la fin de
+                la prestation.
+              </p>
+              <Link
+                to="/confidentialite"
+                className="mt-4 inline-flex text-xs font-semibold text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-4"
+              >
+                Lire la politique de confidentialité
+              </Link>
+            </div>
+          </Reveal>
         </div>
 
-        {/* Steps Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-          {steps.map((step, idx) => {
-            const Icon = step.icon;
-            return (
-              <div
-                key={step.number}
-                className="relative rounded-3xl bg-zinc-900/80 border border-zinc-800 p-8 space-y-6 flex flex-col justify-between hover:border-yellow-500/40 transition-colors"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="font-display font-black text-4xl text-zinc-700/80">
+        <div className="lg:col-span-8">
+          <ol className="border-t border-erea-line">
+            {STEPS.map((step, index) => {
+              const Icon = step.icon;
+              return (
+                <Reveal key={step.number} delay={index * 80} as="li">
+                  <div className="group grid grid-cols-[auto,1fr] gap-5 border-b border-erea-line py-8 sm:grid-cols-[auto,1fr,auto] sm:items-start sm:gap-8">
+                    <span className="font-display text-sm font-extrabold tabular-nums text-erea-muted">
                       {step.number}
                     </span>
-                    <div className="w-12 h-12 rounded-2xl bg-erea-yellow/20 flex items-center justify-center text-erea-yellow">
-                      <Icon className="w-6 h-6" />
+                    <div>
+                      <h3 className="font-display text-xl font-bold leading-snug text-erea-ink">
+                        {step.title}
+                      </h3>
+                      <p className="mt-3 max-w-xl text-[0.9375rem] leading-relaxed text-erea-muted">
+                        {step.description}
+                      </p>
+                      <p className="mt-4 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-erea-ink">
+                        <span className="h-1 w-1 bg-erea-yellow" />
+                        {step.detail}
+                      </p>
                     </div>
+                    <span className="hidden h-12 w-12 place-items-center rounded-full border border-erea-line text-erea-ink transition-colors duration-300 group-hover:border-erea-yellow group-hover:bg-erea-yellow sm:grid">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
                   </div>
-                  <h3 className="font-display font-bold text-xl text-white mb-3">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm text-zinc-400 leading-relaxed">
-                    {step.description}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-4 border-t border-zinc-800/80 text-xs font-semibold text-emerald-400">
-                  <CheckCircle className="w-4 h-4" />
-                  <span>Garantie Qualité eREA Kinshasa</span>
-                </div>
-              </div>
-            );
-          })}
+                </Reveal>
+              );
+            })}
+          </ol>
         </div>
-
       </div>
     </section>
   );

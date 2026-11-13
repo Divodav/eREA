@@ -1,161 +1,216 @@
 import React from 'react';
-import { ArrowRight, Star, ShieldCheck, MapPin, Sparkles, CheckCircle2, Smartphone } from 'lucide-react';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Banknote,
+  Clock3,
+  MapPin,
+  ShieldCheck,
+  Star,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Eyebrow, Reveal } from './ui';
+
+const STEPS = [
+  { label: 'Acceptée', time: '14:02', state: 'done' },
+  { label: 'En route', time: '12 min', state: 'active' },
+  { label: 'Prestation', time: '14:30', state: 'next' },
+];
 
 export default function HeroSection() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-zinc-50 via-white to-zinc-50/50 pt-12 pb-20 lg:pt-20 lg:pb-28">
-      {/* Background radial glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-b from-yellow-200/20 to-transparent blur-3xl pointer-events-none" />
+    <section className="relative overflow-hidden border-b border-erea-line bg-erea-paper">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_78%_18%,rgba(255,204,0,0.16),transparent_70%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px bg-erea-line/70 lg:block"
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-          
-          {/* Left Column: Headlines & CTA */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            {/* Live Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-erea-yellow/20 border border-erea-yellow/40 text-erea-black text-xs font-bold tracking-wide">
-              <Sparkles className="w-4 h-4 text-erea-yellow" />
-              <span>Votre style, en un clic · N°1 de la beauté à Kinshasa</span>
-            </div>
+      <div className="shell relative grid grid-cols-1 gap-14 pb-14 pt-12 lg:grid-cols-12 lg:gap-10 lg:pb-20 lg:pt-20">
+        <div className="lg:col-span-7">
+          <Reveal>
+            <Eyebrow>Kinshasa · 24 communes</Eyebrow>
+          </Reveal>
 
-            {/* Main title */}
-            <h1 className="font-display font-black text-4xl sm:text-5xl lg:text-6xl text-zinc-950 tracking-tight leading-[1.08]">
-              L'excellence de la beauté,{' '}
-              <span className="relative inline-block">
-                <span className="relative z-10 text-zinc-950">à votre porte</span>
-                <span className="absolute bottom-1.5 left-0 w-full h-3 bg-erea-yellow -z-0 rounded-sm" />
-              </span>{' '}
-              à Kinshasa.
+          <Reveal delay={60}>
+            <h1 className="display-xl mt-6">
+              Votre style,
+              <br />
+              à Kinshasa,
+              <br />
+              <span className="marker">en un clic.</span>
             </h1>
+          </Reveal>
 
-            {/* Description */}
-            <p className="text-lg text-zinc-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
-              Coiffure afro, coupes barbier modernes, manucure gel, tresses artistiques et soins visage. Choisissez votre artisan certifié ou salon partenaire dans l'une des 24 communes.
+          <Reveal delay={120}>
+            <p className="lead mt-7 max-w-xl">
+              Coiffure afro, barbier, manucure, maquillage et soins du visage.
+              Réservez un artisan certifié à domicile ou en salon, dans votre
+              commune. Le tarif est fixé avant la validation.
             </p>
+          </Reveal>
 
-            {/* CTA Group */}
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-              <a
-                href="#services"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-erea-yellow hover:bg-erea-yellowHover text-erea-black font-display font-extrabold text-base shadow-lg shadow-yellow-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-              >
-                <span>Choisir une prestation</span>
-                <ArrowRight className="w-5 h-5" />
-              </a>
-
-              <a
-                href="#devenir-pro"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl bg-zinc-950 hover:bg-zinc-900 text-white font-display font-bold text-base shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all"
-              >
-                <span>Devenir Artisan eREA Pro</span>
-              </a>
+          <Reveal delay={180}>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link to="/#services" className="btn btn-primary">
+                Choisir une prestation
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link to="/#devenir-pro" className="btn btn-outline">
+                Devenir artisan eREA Pro
+              </Link>
             </div>
+            <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-erea-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <Banknote className="h-3.5 w-3.5 text-erea-ink" aria-hidden="true" />
+                Paiement cash ou Mobile Money
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-erea-ink" aria-hidden="true" />
+                Sans frais de réservation
+              </span>
+            </p>
+          </Reveal>
 
-            {/* Trust points */}
-            <div className="pt-6 grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-zinc-200/80">
-              <div className="flex items-center gap-2 text-left">
-                <ShieldCheck className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-                <span className="text-xs font-semibold text-zinc-700">Pros vérifiés KYC</span>
-              </div>
-              <div className="flex items-center gap-2 text-left">
-                <MapPin className="w-5 h-5 text-erea-yellow flex-shrink-0" />
-                <span className="text-xs font-semibold text-zinc-700">24 Communes Kin</span>
-              </div>
-              <div className="flex items-center gap-2 text-left col-span-2 sm:col-span-1">
-                <Star className="w-5 h-5 text-amber-500 fill-amber-500 flex-shrink-0" />
-                <span className="text-xs font-semibold text-zinc-700">4.9/5 (1 200+ avis)</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Smartphone interactive mock */}
-          <div className="lg:col-span-5 flex justify-center">
-            <div className="relative w-full max-w-sm">
-              
-              {/* Outer phone frame */}
-              <div className="relative mx-auto rounded-[2.5rem] bg-zinc-950 p-3.5 shadow-2xl ring-1 ring-zinc-800">
-                {/* Phone screen */}
-                <div className="rounded-[2rem] bg-white overflow-hidden border border-zinc-200 p-4 space-y-4">
-                  
-                  {/* Top bar inside mock */}
-                  <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
-                    <div className="flex items-center gap-2">
-                      <img src="/favicon.png" alt="eREA" className="w-7 h-7 rounded-lg object-cover shadow-sm" />
-                      <span className="font-display font-extrabold text-xs">eREA Client Kinshasa</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
-                      ● En direct
-                    </span>
-                  </div>
-
-                  {/* Active booking notification card */}
-                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-zinc-900">Artisan en route</span>
-                      <span className="font-black text-amber-700">ETA 12 min</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-zinc-200 border-2 border-erea-yellow flex items-center justify-center font-bold text-xs">
-                        JM
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold truncate">Junior Malonga (Barbier)</p>
-                        <p className="text-[11px] text-zinc-500 truncate">Arrive à Gombe, Av. du Port</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Quick services list in mock */}
-                  <div className="space-y-2">
-                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Soins recommandés</p>
-                    
-                    <div className="p-2.5 rounded-xl border border-zinc-200 hover:border-zinc-300 flex items-center justify-between text-xs">
-                      <div>
-                        <p className="font-bold text-zinc-900">Coupe Dégradé & Barbe</p>
-                        <p className="text-[11px] text-zinc-500">35 min · À domicile</p>
-                      </div>
-                      <span className="font-extrabold text-zinc-900">15 000 FC</span>
-                    </div>
-
-                    <div className="p-2.5 rounded-xl border border-zinc-200 hover:border-zinc-300 flex items-center justify-between text-xs">
-                      <div>
-                        <p className="font-bold text-zinc-900">Tresses Knotless Afro</p>
-                        <p className="text-[11px] text-zinc-500">90 min · À domicile / Salon</p>
-                      </div>
-                      <span className="font-extrabold text-zinc-900">35 000 FC</span>
-                    </div>
-
-                    <div className="p-2.5 rounded-xl border border-zinc-200 hover:border-zinc-300 flex items-center justify-between text-xs">
-                      <div>
-                        <p className="font-bold text-zinc-900">Manucure & Gel UV</p>
-                        <p className="text-[11px] text-zinc-500">50 min · Express</p>
-                      </div>
-                      <span className="font-extrabold text-zinc-900">22 000 FC</span>
-                    </div>
-                  </div>
-
-                  {/* Payment reminder banner */}
-                  <div className="px-3 py-2 rounded-xl bg-zinc-900 text-white flex items-center justify-between text-[11px]">
-                    <span className="font-medium text-zinc-300">Tarif garanti d’avance :</span>
-                    <span className="font-bold text-erea-yellow">Règlement Cash (CDF / USD)</span>
-                  </div>
+          <Reveal delay={240}>
+            <dl className="mt-10 grid grid-cols-2 gap-y-6 border-t border-erea-line pt-7 sm:grid-cols-4">
+              {[
+                ['4,9/5', '1 200+ avis'],
+                ['24', 'communes couvertes'],
+                ['12 min', 'ETA médiane'],
+                ['KYC', 'artisans vérifiés'],
+              ].map(([value, label]) => (
+                <div key={label} className="pr-4">
+                  <dt className="font-display text-lg font-extrabold tracking-tight text-erea-ink">
+                    {value}
+                  </dt>
+                  <dd className="mt-1 text-[11px] uppercase tracking-[0.12em] text-erea-muted">
+                    {label}
+                  </dd>
                 </div>
-              </div>
+              ))}
+            </dl>
+          </Reveal>
+        </div>
 
-              {/* Floating badge */}
-              <div className="absolute -bottom-4 -left-6 bg-white p-3 rounded-2xl shadow-xl border border-zinc-200 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 font-bold">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
+        <div className="lg:col-span-5">
+          <Reveal delay={160} className="relative mx-auto w-full max-w-[420px] lg:mt-6">
+            <div
+              aria-hidden="true"
+              className="absolute -right-6 -top-8 h-40 w-40 rounded-full border border-erea-yellow/60 bg-erea-yellow/10"
+            />
+
+            <article className="relative rounded-[1.5rem] border border-erea-line bg-white p-5 shadow-ticket">
+              <header className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-bold text-zinc-900">24 Communes actives</p>
-                  <p className="text-[11px] text-zinc-500">Couverture GPS Kinshasa</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-erea-muted">
+                    Réservation ER-2481
+                  </p>
+                  <p className="mt-1 font-display text-base font-bold text-erea-ink">
+                    Coupe dégradé & barbe
+                  </p>
                 </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                  <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-emerald-500" />
+                  En route
+                </span>
+              </header>
+
+              <div className="mt-5 flex items-center gap-3 rounded-2xl bg-erea-paper p-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-erea-yellow font-display text-sm font-extrabold text-erea-ink">
+                  JM
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-erea-ink">
+                    Junior Malonga
+                  </p>
+                  <p className="truncate text-xs text-erea-muted">
+                    Barbier · Gombe · depuis 2023
+                  </p>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-erea-ink">
+                  <Star className="h-3.5 w-3.5 fill-erea-yellow text-erea-yellow" aria-hidden="true" />
+                  4,9
+                </span>
               </div>
 
-            </div>
-          </div>
+              <ol className="mt-5 grid grid-cols-3 gap-2">
+                {STEPS.map((step, index) => (
+                  <li key={step.label} className="relative">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          step.state === 'next' ? 'bg-erea-line' : 'bg-erea-ink'
+                        }`}
+                      />
+                      <span
+                        className={`h-px flex-1 ${
+                          index === STEPS.length - 1
+                            ? 'bg-transparent'
+                            : step.state === 'next'
+                              ? 'bg-erea-line'
+                              : 'bg-erea-ink/20'
+                        }`}
+                      />
+                    </div>
+                    <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-erea-muted">
+                      {step.label}
+                    </p>
+                    <p className="text-xs font-bold text-erea-ink">{step.time}</p>
+                  </li>
+                ))}
+              </ol>
 
+              <dl className="mt-5 space-y-2.5 border-t border-erea-line pt-4 text-sm">
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-erea-muted">Prestation</dt>
+                  <dd className="tnum font-semibold text-erea-ink">25 000 FC</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-erea-muted">Déplacement · 3,2 km</dt>
+                  <dd className="tnum font-semibold text-erea-ink">6 400 FC</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 border-t border-erea-line pt-3">
+                  <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-erea-ink">
+                    Total garanti
+                  </dt>
+                  <dd className="tnum font-display text-xl font-extrabold text-erea-ink">
+                    31 400 FC
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-erea-paper px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-erea-ink">
+                    <MapPin className="h-3.5 w-3.5 text-erea-yellow" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-semibold text-erea-ink">
+                      48 pros actifs · Gombe
+                    </p>
+                    <p className="truncate text-[10px] text-erea-muted">
+                      Position partagée après acceptation
+                    </p>
+                  </div>
+                </div>
+                <BadgeCheck className="h-4 w-4 shrink-0 text-erea-ink" aria-hidden="true" />
+              </div>
+
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-erea-muted">
+                <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
+                Réglé en cash à l'artisan à la fin du soin.
+              </p>
+            </article>
+
+            <p className="mt-5 flex items-center justify-center gap-2 text-[11px] text-erea-muted">
+              <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+              Une demande, plusieurs artisans sollicités en moins d'une minute.
+            </p>
+          </Reveal>
         </div>
       </div>
     </section>

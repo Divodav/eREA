@@ -1,6 +1,9 @@
-export * from './DashboardPage.jsx';
-export * from './DataPage.jsx';
-export * from './DetailPage.jsx';
-export * from './FinancePage.jsx';
-export * from './LivePage.jsx';
-export * from './SettingsPage.jsx';
+export { Dashboard } from './DashboardPage.jsx';
+export { Queues } from './QueuesPage.jsx';
+export { Live } from './LivePage.jsx';
+export { DataPage } from './DataPage.jsx';
+export { DetailPage } from './DetailPage.jsx';
+export { Finance } from './FinancePage.jsx';
+export { Settings } from './SettingsPage.jsx';
+export { Audit } from './AuditPage.jsx';
+export { Search } from './SearchPage.jsx';

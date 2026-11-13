@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,17 +16,25 @@ import 'common_pages.dart';
 import 'client_pages.dart';
 import 'pro_pages.dart';
 import 'order_page.dart';
+import 'push_notifications.dart';
 export 'domain.dart' show Product;
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
-Future<void> startErea(Product product) async {
+Future<void> startErea(
+  Product product, {
+  required FirebaseOptions firebaseOptions,
+  required Future<void> Function(RemoteMessage) backgroundMessageHandler,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  const pushEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
+  if (pushEnabled) {
+    await Firebase.initializeApp(options: firebaseOptions);
+    FirebaseMessaging.onBackgroundMessage(backgroundMessageHandler);
+  }
   const url = String.fromEnvironment('SUPABASE_URL');
-  const key = String.fromEnvironment(
-    'SUPABASE_PUBLISHABLE_KEY',
-  );
+  const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   if (url != 'https://jlhxekawyooctjoigbbe.supabase.co' ||
       !key.startsWith('sb_publishable_')) {
@@ -35,7 +45,25 @@ Future<void> startErea(Product product) async {
   }
 
   await Supabase.initialize(url: url, publishableKey: key, debug: false);
+  final initialPush = pushEnabled
+      ? await EreaPushNotifications.instance.initialize(
+          onNotificationOpened: _openNotificationsFromPush,
+        )
+      : null;
   runApp(EreaApp(product: product));
+  if (initialPush != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openNotificationsFromPush(initialPush);
+    });
+  }
+}
+
+void _openNotificationsFromPush(Map<String, Object?> data) {
+  final navigator = _navigatorKey.currentState;
+  if (navigator == null) return;
+  navigator.push(
+    MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
+  );
 }
 
 class EreaApp extends StatelessWidget {
@@ -78,7 +106,9 @@ class AppGate extends StatelessWidget {
     builder: (context, state) {
       if (!state.ready) {
         return ReaAnimatedSplash(
-          title: app(context).product == Product.pro ? 'eREA Pro' : 'eREA Client',
+          title: app(context).product == Product.pro
+              ? 'eREA Pro'
+              : 'eREA Client',
         );
       }
       if (!state.onboardingSeen) return const OnboardingPage();
@@ -95,7 +125,7 @@ class AppGate extends StatelessWidget {
                 ActionButton('Réessayer', onPressed: app(context).refresh),
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: () => app(context).repository.db.auth.signOut(),
+                  onPressed: signOutErea,
                   child: Text(tr('Se déconnecter')),
                 ),
               ],
@@ -119,7 +149,7 @@ class AppGate extends StatelessWidget {
                   onPressed: () => open(context, const HelpPage()),
                 ),
                 TextButton(
-                  onPressed: () => app(context).repository.db.auth.signOut(),
+                  onPressed: signOutErea,
                   child: Text(tr('Se déconnecter')),
                 ),
               ],
@@ -146,8 +176,8 @@ class AppGate extends StatelessWidget {
         final roleLabel = role == 'pro'
             ? 'Prestataire eREA Pro'
             : role == 'admin'
-                ? 'Administrateur eREA'
-                : 'Client eREA';
+            ? 'Administrateur eREA'
+            : 'Client eREA';
         final targetApp = expected == 'pro' ? 'eREA Pro' : 'eREA Client';
         return Screen(
           'Compte différent',
@@ -156,7 +186,7 @@ class AppGate extends StatelessWidget {
             'Cette adresse email est associée à un compte $roleLabel. Ouvrez l’application correspondante ou déconnectez-vous pour utiliser un compte $targetApp.',
             action: ActionButton(
               'Se déconnecter et changer de compte',
-              onPressed: () => app(context).repository.db.auth.signOut(),
+              onPressed: signOutErea,
             ),
           ),
         );
@@ -205,10 +235,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final pro = app(context).product == Product.pro;
       final pages = pro
           ? const [ProHome(), WalletPage(), HistoryPage(), ProfilePage()]
-          : const [ClientHome(), HistoryPage(), ProfilePage()];
+          : const [ClientHome(), HistoryPage(), MessagesPage(), ProfilePage()];
       final labels = pro
           ? ['Accueil', 'Wallet', 'Historique', 'Profil']
-          : ['Accueil', 'Activité', 'Profil'];
+          : ['Accueil', 'Reservations', 'Messages', 'Profil'];
       final icons = pro
           ? [
               Icons.home_outlined,
@@ -219,6 +249,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           : [
               Icons.home_outlined,
               Icons.history_outlined,
+              Icons.chat_bubble_outline_rounded,
               Icons.person_outline,
             ];
       final selectedIcons = pro
@@ -231,6 +262,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           : [
               Icons.home_rounded,
               Icons.history_rounded,
+              Icons.chat_bubble_rounded,
               Icons.person_rounded,
             ];
       return Stack(
@@ -240,14 +272,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               title: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ReaLogo(
-                    height: 32,
-                    isDark: pro,
-                    heroTag: 'app_logo',
-                  ),
+                  ReaLogo(height: 32, isDark: pro, heroTag: 'app_logo'),
                   const SizedBox(width: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: pro
                           ? ReaColors.yellow.withValues(alpha: 0.18)
@@ -277,12 +308,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 IconButton(
                   tooltip: tr('Notifications'),
                   icon: Badge(
-                    isLabelVisible: state.notifications.any((n) => n['is_read'] != true),
+                    isLabelVisible: state.notifications.any(
+                      (n) => n['is_read'] != true,
+                    ),
                     backgroundColor: ReaColors.yellow,
                     textColor: ReaColors.black,
                     label: Text(
                       '${state.notifications.where((n) => n['is_read'] != true).length}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
+                      ),
                     ),
                     child: const Icon(Icons.notifications_none_outlined),
                   ),
@@ -295,7 +331,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 children: [
                   const ErrorStrip(),
                   Expanded(
-                    child: IndexedStack(index: index, children: pages),
+                    child: IndexedStack(
+                      index: index,
+                      sizing: StackFit.expand,
+                      children: pages,
+                    ),
                   ),
                 ],
               ),

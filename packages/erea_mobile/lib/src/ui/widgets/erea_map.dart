@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -23,7 +25,10 @@ class EreaMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const enabled = bool.fromEnvironment('GOOGLE_MAPS_ENABLED');
+    const mapsConfigured = bool.fromEnvironment('GOOGLE_MAPS_ENABLED');
+    const iosMapsConfigured = bool.fromEnvironment('GOOGLE_MAPS_IOS_ENABLED');
+    final enabled = mapsConfigured &&
+        (defaultTargetPlatform != TargetPlatform.iOS || iosMapsConfigured);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (!enabled) {

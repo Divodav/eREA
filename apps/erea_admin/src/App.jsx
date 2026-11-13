@@ -1,24 +1,172 @@
-import React,{useState} from 'react';
-import {NavLink,Routes,Route,useNavigate} from 'react-router-dom';
-import {LayoutDashboard,MapPin,Users,Scissors,ShieldCheck,ClipboardList,MessageSquare,Wallet,Star,Settings,Shield,History,LogOut,Menu,Search} from 'lucide-react';
-import {AuthProvider,useAuth,Login,Mfa,Recovery,Logo} from './auth.jsx';
-import {db,canRead} from './backend.js';
-import {Dashboard,DataPage,DetailPage,Finance,Live,Settings as SettingsPage} from './pages.jsx';
-import {Loading,ErrorBanner} from './components.jsx';
-import {catalog} from './catalog.js';
-export default function App(){return <AuthProvider><Gate/></AuthProvider>;}
-function Gate(){
- const {session,role,membership,ready,error,recovering}=useAuth();
- if(!ready)return <Loading/>;if(recovering)return <Recovery/>;if(!session)return <Login/>;
- if(membership===null)return <Loading/>;
- if(membership===false||!membership.is_active)return <main className="auth"><section className="auth-card"><Logo/><h1>Accès refusé</h1><p>Votre compte ne dispose pas d’un accès administrateur actif.</p><ErrorBanner message={error}/><button onClick={()=>db.auth.signOut()}>Se déconnecter</button></section></main>;
- if(!role)return <Mfa/>;
- return <Shell/>;
-}
-const navigation=[['/','Dashboard',LayoutDashboard],['/live','Carte live',MapPin],['/clients','Clients',Users],['/pros','Professionnels',Scissors],['/kyc','Validations',ShieldCheck],['/orders','Commandes',ClipboardList],['/disputes','Litiges',MessageSquare],['/finance','Finance',Wallet],['/reviews','Avis',Star],['/settings','Paramètres',Settings],['/admins','Administrateurs',Shield],['/audit','Audit',History]];
-function Shell(){const {role,session}=useAuth();const [menu,setMenu]=useState(false),[search,setSearch]=useState('');const navigate=useNavigate();
- function find(e){e.preventDefault();if(/^[0-9a-f-]{36}$/i.test(search))navigate('/orders/'+search);else navigate('/clients?search='+encodeURIComponent(search));}
- return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><Logo/><p className="eyebrow">PILOTAGE DE L’ACTIVITÉ</p><nav>{navigation.filter(([url])=>canRead(role,url.slice(1))).map(([url,label,Icon])=><NavLink end={url==='/'} key={url} to={url} onClick={()=>setMenu(false)}><Icon size={18} className="nav-icon"/><span>{label}</span></NavLink>)}</nav><div className="sidebar-bottom"><span className="dev-dot"/><div className="sidebar-bottom-text"><span className="sidebar-brand">eREA Back-Office</span><small>Kinshasa · En ligne</small></div></div></aside><div className="main-shell"><header className="topbar"><button className="quiet mobile-menu" aria-label="Ouvrir le menu" onClick={()=>setMenu(v=>!v)}><Menu size={20}/></button><form onSubmit={find} className="global-search"><Search size={16} className="search-icon"/><input aria-label="Recherche globale" placeholder="Rechercher un client, pro ou commande…" value={search} onChange={e=>setSearch(e.target.value)}/></form><div className="operator"><div className="operator-meta"><span className="operator-email">{session.user.email}</span><small className="operator-role">{role==='super_admin'?'Super admin':role==='read_only'?'Lecture seule':role==='finance'?'Finance':'Support'}</small></div><button className="quiet logout-btn" title="Se déconnecter" aria-label="Se déconnecter" onClick={()=>db.auth.signOut()}><LogOut size={18}/></button></div></header><main className="content"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/live" element={<Live/>}/><Route path="/finance" element={<Access section="finance"><Finance/></Access>}/><Route path="/settings" element={<SettingsPage/>}/>{Object.keys(catalog).map(kind=><React.Fragment key={kind}><Route path={'/'+kind} element={<Access section={kind}><DataPage key={kind} kind={kind}/></Access>}/>{catalog[kind].detail===kind&&<Route path={'/'+kind+'/:id'} element={<Access section={kind}><DetailPage key={kind} kind={kind}/></Access>}/>}</React.Fragment>)}<Route path="*" element={<section className="panel"><h1>Page introuvable</h1><NavLink to="/">Retour au dashboard</NavLink></section>}/></Routes></main></div></div>;
+import React from 'react';
+import { NavLink, Route, Routes } from 'react-router-dom';
+import { ShieldAlert } from 'lucide-react';
+import { AuthProvider, Logo, Login, Mfa, Recovery, useAuth } from './auth.jsx';
+import { db } from './backend.js';
+import { canRead } from './capabilities.js';
+import { AppShell } from './components/AppShell.jsx';
+import { Button, Empty, ErrorBanner, Loading } from './components/ui.jsx';
+import {
+  Audit,
+  Dashboard,
+  DataPage,
+  DetailPage,
+  Finance,
+  Live,
+  Queues,
+  Search,
+  Settings,
+} from './pages/index.js';
+import { catalog } from './catalog.js';
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Gate />
+    </AuthProvider>
+  );
 }
 
-function Access({section,children}){const {role}=useAuth();return canRead(role,section)?children:<section className="panel"><h1>Accès refusé</h1><p>Votre rôle ne permet pas de consulter cette rubrique.</p><NavLink to="/">Retour au dashboard</NavLink></section>;}
+function Gate() {
+  const { session, role, membership, ready, error, recovering } = useAuth();
+
+  if (!ready)
+    return (
+      <main className="auth">
+        <Loading label="Initialisation de la session sécurisée…" />
+      </main>
+    );
+  if (recovering) return <Recovery />;
+  if (!session) return <Login />;
+  if (role) return <Shell role={role} session={session} />;
+  if (membership === null)
+    return (
+      <main className="auth">
+        <Loading label="Vérification de vos droits…" />
+      </main>
+    );
+
+  if (membership === false || !membership.is_active) {
+    return (
+      <main className="auth">
+        <section className="auth-card">
+          <Logo />
+          <h1>Accès refusé</h1>
+          <p className="auth-sub">
+            Votre compte ne dispose pas d’une adhésion administrateur active. Contactez un
+            super administrateur pour obtenir un rôle nominatif.
+          </p>
+          <ErrorBanner message={error} />
+          <Button variant="secondary" block onClick={() => db.auth.signOut()}>
+            Se déconnecter
+          </Button>
+          <div className="auth-note" style={{ marginTop: 14 }}>
+            <ShieldAlert size={13} aria-hidden="true" />
+            <span>
+              Les comptes partagés sont interdits. Chaque opérateur doit disposer de son
+              propre accès et de son propre second facteur.
+            </span>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  return <Mfa />;
+}
+
+function Access({ section, children }) {
+  const { role } = useAuth();
+  if (!canRead(role, section)) {
+    return (
+      <>
+        <h1 className="page-title" style={{ marginBottom: 12 }}>
+          Accès refusé
+        </h1>
+        <Empty
+          title="Rubrique non autorisée"
+          message="Votre rôle ne permet pas de consulter cette rubrique. La restriction est également appliquée côté serveur par les politiques RLS."
+          action={
+            <NavLink to="/" className="btn btn-secondary">
+              Retour au tableau de bord
+            </NavLink>
+          }
+        />
+      </>
+    );
+  }
+  return children;
+}
+
+function Shell({ role, session }) {
+  const detailRoutes = [...new Set(Object.values(catalog).map((config) => config.detail).filter(Boolean))];
+
+  return (
+    <AppShell role={role} session={session}>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/queues" element={<Queues />} />
+        <Route path="/live" element={<Live />} />
+        <Route path="/search" element={<Search />} />
+        <Route
+          path="/finance"
+          element={
+            <Access section="finance">
+              <Finance />
+            </Access>
+          }
+        />
+        <Route path="/settings" element={<Settings />} />
+        <Route
+          path="/audit"
+          element={
+            <Access section="audit">
+              <Audit />
+            </Access>
+          }
+        />
+
+        {Object.keys(catalog)
+          .filter((kind) => kind !== 'audit')
+          .map((kind) => (
+          <Route
+            key={kind}
+            path={`/${kind}`}
+            element={
+              <Access section={kind}>
+                <DataPage key={kind} kind={kind} />
+              </Access>
+            }
+          />
+        ))}
+
+        {detailRoutes.map((kind) => (
+          <Route
+            key={`detail-${kind}`}
+            path={`/${kind}/:id`}
+            element={
+              <Access section={kind}>
+                <DetailPage kind={kind} />
+              </Access>
+            }
+          />
+        ))}
+
+        <Route
+          path="*"
+          element={
+            <Empty
+              title="Page introuvable"
+              message="Cette adresse ne correspond à aucune rubrique de la console."
+              action={
+                <NavLink to="/" className="btn btn-secondary">
+                  Retour au tableau de bord
+                </NavLink>
+              }
+            />
+          }
+        />
+      </Routes>
+    </AppShell>
+  );
+}

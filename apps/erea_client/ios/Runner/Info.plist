@@ -8,6 +8,14 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>eREA Client</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Votre position permet de trouver des artisans et des salons proches et de calculer le trajet de votre prestation.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>La caméra permet d'ajouter une photo à votre profil ou à un signalement.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Vos photos permettent d'ajouter une image à votre profil ou à un signalement.</string>
+	<key>GoogleMapsAPIKey</key>
+	<string>$(EREA_GOOGLE_MAPS_IOS_KEY)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -77,6 +85,11 @@
 			<key>CFBundleTypeRole</key><string>Editor</string>
 			<key>CFBundleURLSchemes</key><array><string>erea-client</string></array>
 		</dict>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
 	</array>
 	<key>GIDClientID</key><string>502233065175-k6e02nq350j4rnrg144r8qr3il2q7p3o.apps.googleusercontent.com</string>
 	<key>GIDServerClientID</key><string>502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com</string>

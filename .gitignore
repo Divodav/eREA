@@ -28,15 +28,22 @@ Documentation API - FlexPlay - SCOPA/
 .env.*
 !.env.example
 Connexions.md
+motdepasse.md
+docs/api_flexpaie/
 
 # eREA Admin web dependencies and preview bundles
 apps/erea_admin/node_modules/
 apps/erea_admin/dist/
+apps/erea_web/node_modules/
+apps/erea_web/dist/
 
 # Local recovery snapshots, signing material and delivery bundles
 .rebuild-backup/
 .local/
 deliverables/
+dist_apk/
+apps/erea_client/Photos/
+docs/livrables_historiques/
 output/playwright/
 .playwright-cli/
 

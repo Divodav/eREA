@@ -5,7 +5,7 @@ const {createClient}=createRequire(import.meta.url)('../apps/erea_admin/node_mod
 const cfg=JSON.parse(fs.readFileSync('.local/dev-public.json','utf8'));
 const srv=JSON.parse(fs.readFileSync('.local/dev-server.json','utf8'));
 const acc=JSON.parse(fs.readFileSync('.local/dev-admin.json','utf8'));
-if(cfg.SUPABASE_URL!=='https://utwfnobtrmwrdhfglpis.supabase.co')throw Error('DEV only.');
+if(cfg.SUPABASE_URL!=='https://uxqrnhyvynjsrggkaldl.supabase.co')throw Error('DEV only.');
 const db=createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 let response=await db.auth.signInWithPassword({email:acc.email,password:acc.password});if(response.error)throw response.error;
 const factors=await db.auth.mfa.listFactors();if(factors.error)throw factors.error;

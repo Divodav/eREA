@@ -47,20 +47,34 @@ class _KycPageState extends State<KycPage> {
           ),
         ),
         const SizedBox(height: 20),
-        DropdownButtonFormField<String>(
-          initialValue: type,
-          decoration: InputDecoration(labelText: tr('Type de pièce')),
-          items:
-              [
-                    ('voter_card', 'Carte d’électeur'),
-                    ('passport', 'Passeport'),
-                    ('national_id', 'Carte nationale'),
-                  ]
-                  .map(
-                    (v) => DropdownMenuItem(value: v.$1, child: Text(tr(v.$2))),
-                  )
-                  .toList(),
-          onChanged: (v) => setState(() => type = v!),
+        SelectField<String>(
+          label: 'Type de pièce',
+          value: type,
+          icon: Icons.badge_outlined,
+          sheetTitle: 'Type de pièce d’identité',
+          sheetSubtitle:
+              'Sélectionnez le document officiel que vous souhaitez soumettre',
+          options: const [
+            SelectOption(
+              value: 'voter_card',
+              label: 'Carte d’électeur',
+              subtitle: 'Carte d’électeur officielle de la RDC',
+              icon: Icons.how_to_vote_outlined,
+            ),
+            SelectOption(
+              value: 'passport',
+              label: 'Passeport',
+              subtitle: 'Passeport biométrique en cours de validité',
+              icon: Icons.menu_book_outlined,
+            ),
+            SelectOption(
+              value: 'national_id',
+              label: 'Carte nationale',
+              subtitle: 'Carte d’identité nationale officielle',
+              icon: Icons.credit_card_outlined,
+            ),
+          ],
+          onChanged: (v) => setState(() => type = v),
         ),
         const SizedBox(height: 20),
         ...[('front', 'Recto'), ('back', 'Verso'), ('selfie', 'Selfie')].map(

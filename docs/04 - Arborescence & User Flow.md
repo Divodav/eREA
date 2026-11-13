@@ -22,17 +22,23 @@
    ├── S-04 Register  ├── P-03 KYC Verso    ├── A-04 Map Live  ├── Devenir Pro
    ├── S-08 Perms     ├── P-04 KYC Selfie   ├── A-05 Pros      ├── Contact/Support
    │                  ├── P-05 Attente      ├── A-09 KYC Audit ├── CGU & Mentions
-   ├── [ONGLETS]      │                     ├── A-11 Commandes └── Confidentialité
+   ├── [4 ONGLETS]    │                     ├── A-11 Commandes └── Confidentialité
    │  ├── Accueil     ├── [ONGLETS]         ├── A-12 Litiges
    │  │   ├── C-01    │  ├── Accueil (P-06) ├── A-14 Finance
-   │  │   ├── C-03    │  │   ├── P-08 Alert ├── A-18 Avis
-   │  │   ├── C-05    │  │   ├── P-10 Nav   ├── A-19 Settings
-   │  │   └── C-10    │  │   └── P-13 Done  ├── A-20 Admins
-   │  ├── Activité    │  ├── Wallet (P-15)  └── A-21 Audit
-   │  │   └── C-16    │  │   └── P-16 Rechar
-   │  └── Profil      │  ├── Historique (P-19)
-   │      └── C-18    │  └── Profil (P-21)
-   │                  │      └── P-23 Salon
+   │  │   │   ├── ServiceDetailPage         ├── A-18 Avis
+   │  │   │   │   └── RequestPage           ├── A-19 Settings
+   │  │   │   │       └── SearchProMapPage  ├── A-20 Admins
+   │  │   │   │           └── QuotePage     └── A-21 Audit
+   │  │   │   └── SearchSalonMapPage
+   │  │   ├── C-03    │  │   ├── P-08 Alert
+   │  │   └── C-10    │  │   ├── P-10 Nav
+   │  ├── Réservations│  │   └── P-13 Done
+   │  │   └── HistoryPage  ├── Wallet (P-15)
+   │  ├── Messages    │  │   └── P-16 Rechar
+   │  │   ├── MessagesPage ├── Historique (P-19)
+   │  │   └── OrderChatPage└── Profil (P-21)
+   │  └── Profil      │      └── P-23 Salon
+   │      └── C-18    │
    └── S-13 Litiges   └── S-13 Litiges
 ```
 
