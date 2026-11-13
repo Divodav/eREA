@@ -26,9 +26,6 @@ function ScrollManager() {
 export default function App() {
   return (
     <div className="flex min-h-screen flex-col bg-erea-paper text-erea-body">
-      <div className="bg-erea-ink px-4 py-2 text-center text-xs font-semibold text-white">
-        Prévisualisation — les applications et les coordonnées publiques sont en préparation.
-      </div>
       <a
         href="#contenu"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-erea-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"

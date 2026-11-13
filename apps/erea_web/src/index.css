@@ -176,7 +176,7 @@
 
   .marker {
     @apply relative inline;
-    background-image: linear-gradient(to top, rgba(255, 204, 0, 0.92) 0.3em, transparent 0.3em);
+    background-image: linear-gradient(to top, rgba(255, 204, 0, 0.92) 0.18em, transparent 0.18em);
     background-repeat: no-repeat;
     background-position: 0 100%;
     box-decoration-break: clone;

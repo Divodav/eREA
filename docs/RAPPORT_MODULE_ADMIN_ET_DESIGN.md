@@ -28,26 +28,42 @@ Les pages publiques (`apps/erea_web`) ont été entièrement redessinées : land
 
 ### 2.2. Landing page
 
+La page a été volontairement ramenée à **quatre sections** pour rester lisible et rapide.
+
 | Section | Traitement |
 |---|---|
-| Navigation | Sticky, fond solide après défilement, liens soulignés au survol, menu mobile plein écran avec verrouillage du défilement. |
-| Hero | Composition éditoriale gauche (titre sur 3 lignes, surlignage encadré, preuves chiffrées) + carte « réservation en cours » à droite (artisan, étapes, total garanti). Suppression du faux téléphone qui se coupait. |
-| Prestations | Filtres par catégorie en onglets soulignés, devise CDF/USD, cartes à filet, prix tabulaires et bouton d’action carré. |
-| Fonctionnement | Trois étapes en liste éditoriale numérotée + encart confidentialité, au lieu de trois cartes identiques. |
-| Couverture | Matrice 4 colonnes des communes, encart sombre pleine largeur, méthode de paiement acceptée, avertissement de floutage GPS. |
-| eREA Pro | Bandeau onyx, bénéfices en grille fine, mini-tableau de gains hebdomadaires avec barres, note KYC. |
-| Téléchargement | Deux cartes distinctes (client clair, pro sombre), métadonnées et parcours de secours WhatsApp. |
-| FAQ | Sommaire éditorial + accordéon accessible (0fr → 1fr) avec une seule réponse ouverte. |
-| CTA final | Bandeau ambre pleine largeur avant le pied de page. |
-| Footer | 5 colonnes, coordonnées, statut réseau, signature « Votre style, en un clic. ». |
+| Navigation | Logo, trois liens (Prestations, Fonctionnement, Devenir artisan) et un CTA « Découvrir ». Menu mobile plein écran, fond solide au défilement. |
+| Hero | Titre « Votre beauté, sans détour. », une phrase de positioning, deux actions, trois preuves courtes (artisans vérifiés, prix confirmé, paiement à la fin) et une seule photo de prestation. |
+| Prestations | Les **trois seuls services de l’application** (coiffure homme, manucure, maquillage), avec leur tarif de départ réel et une description d’une ligne. |
+| Fonctionnement | Trois étapes en liste éditoriale : choix, prix ferme, paiement en espèces à la fin. |
+| Devenir artisan | Bandeau onyx : commission de 20 %, wallet Mobile Money, dossier KYC en trois pièces, ouverture des candidatures au lancement. |
+| Footer | Deux colonnes, coordonnées de la société et mention « site vitrine en préparation ». Aucun faux lien de contact, d’application ou de document légal. |
 
-### 2.3. Pages légales et contact
+Les sections couverture, téléchargement, FAQ, CTA intermédiaire et le faux téléphone ont été supprimés, ainsi que leurs données associées. Les images de prestation proviennent directement de l’application mobile.
+
+### 2.3. Exactitude des informations
+
+La landing ne reprend que des faits présents dans l’application et le modèle de données :
+
+- trois services : `coiffure_homme`, `nails`, `makeup` ;
+- tarifs de départ affichés par l’application : 10 000, 15 000 et 30 000 FC ;
+- prix et déplacement confirmés avant la commande, majoration de nuit possible ;
+- paiement du client **en espèces** à la fin ; le Mobile Money sert à recharger le wallet du professionnel ;
+- commission eREA de 20 % prélevée sur le wallet du professionnel ;
+- vérification KYC en trois pièces ;
+- 24 communes et intervention à domicile ou en salon.
+
+Ont été retirés car non vérifiés ou absents de l’application : note 4,9/5 et volume d’avis inventés, nombre de pros actifs par commune, ETA médiane, gains hebdomadaires du professionnel, tarifs de prestation figés, téléchargement APK/iOS, numéro WhatsApp de secours, pages légales non validées. Le site est explicitement présenté comme une vitrine en préparation, sans promesse de réservation ou de contact tant que ces canaux ne sont pas vérifiés.
+
+### 2.4. Pages légales et contact
 
 - Nouveau composant `LegalLayout` : en-tête onyx, métadonnées (date, version, temps de lecture), bouton d’impression, **sommaire collant avec section active**, barre de progression de lecture, contenu en 70 caractères par ligne, ancres et navigation entre documents.
 - CGU : 8 articles conservés à l’identique + encart « L’essentiel en trois points ».
 - Confidentialité : 6 sections + encart de floutage GPS et droits des personnes.
 - Mentions légales : identité de la société en tableau clé/valeur, hébergement, propriété intellectuelle.
 - Contact : en-tête éditorial, formulaire validé (consentement, longueur du message), coordonnées, WhatsApp prioritaire, référence de suivi après envoi.
+
+Ces pages restent dans le dépôt mais **ne sont pas exposées dans la navigation** tant que les informations légales et les coordonnées publiques ne sont pas validées : les routes publiques affichent un écran de préparation, et la landing ne contient aucun lien vers elles. Les liens WhatsApp et téléphone de l’ancienne version ont été retirés de la landing pour la même raison.
 
 ---
 
@@ -205,6 +221,8 @@ La correction `20261112210000_fix_admin_settings_update.sql` a été appliquée 
 
 ## 7. Fichiers principaux
 
-**Ajoutés** — `capabilities.js`, `queues.js`, `components/AppShell.jsx`, `components/ui.jsx`, `components/Charts.jsx`, `pages/QueuesPage.jsx`, `pages/AuditPage.jsx`, `pages/SearchPage.jsx`, `test/capabilities.test.js`, `apps/erea_web/src/components/{ui,LegalLayout,ClosingCtaSection}.jsx`.
+**Ajoutés** — `capabilities.js`, `queues.js`, `components/AppShell.jsx`, `components/ui.jsx`, `components/Charts.jsx`, `pages/QueuesPage.jsx`, `pages/AuditPage.jsx`, `pages/SearchPage.jsx`, `test/capabilities.test.js`, `apps/erea_web/src/components/{ui,LegalLayout}.jsx`, `apps/erea_web/public/services/*.jpg`, `supabase/migrations/20261112210000_fix_admin_settings_update.sql`.
 
-**Réécrits** — `auth.jsx`, `App.jsx`, `index.css`, `format.js`, `backend.js`, `catalog.js`, toutes les pages admin, `Navbar`, `HeroSection`, `ServicesSection`, `HowItWorksSection`, `KinshasaCoverageSection`, `ProBannerSection`, `DownloadSection`, `FaqSection`, `Footer`, `CguPage`, `PrivacyPage`, `LegalPage`, `ContactPage`, `App.jsx` et `index.html` web.
+**Réécrits** — `auth.jsx`, `App.jsx`, `index.css`, `format.js`, `backend.js`, `catalog.js`, toutes les pages admin, `Navbar`, `HeroSection`, `ServicesSection`, `HowItWorksSection`, `ProBannerSection`, `Footer`, `data/servicesData.js`, `CguPage`, `PrivacyPage`, `LegalPage`, `ContactPage`, `App.jsx` et `index.html` web.
+
+**Retirés de la landing** — `KinshasaCoverageSection.jsx`, `DownloadSection.jsx`, `FaqSection.jsx`, `ClosingCtaSection.jsx`, `data/communesData.js`, `data/faqData.js`.
