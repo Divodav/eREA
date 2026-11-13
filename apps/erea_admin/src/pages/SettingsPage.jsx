@@ -1,129 +1,477 @@
-import React, { useState } from 'react';
-import { db, can } from '../backend.js';
-import { useAuth } from '../auth.jsx';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  useRemote,
-  Panel,
-  Loading,
+  AlertTriangle,
+  Clock3,
+  History,
+  RotateCcw,
+  Save,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  Wallet,
+} from 'lucide-react';
+import { db } from '../backend.js';
+import { canEditSettings, canRead } from '../capabilities.js';
+import { useAuth } from '../auth.jsx';
+import { actionLabels } from '../backend.js';
+import { date } from '../format.js';
+import { useRemote } from '../components/useRemote.js';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
   ErrorBanner,
+  Loading,
+  Modal,
   PageHead,
-  ActionDialog,
-  action,
-} from '../components.jsx';
+  useToast,
+} from '../components/ui.jsx';
+import { action } from '../components/ActionDialog.jsx';
 
-async function query(table, filters = {}, limit = 100) {
-  let q = db.from(table).select('*');
-  for (const [key, value] of Object.entries(filters)) q = q.eq(key, value);
-  const { data, error } = await q.limit(limit);
-  if (error) throw error;
-  return data;
+const GROUPS = [
+  {
+    id: 'pricing',
+    title: 'Tarification',
+    icon: Wallet,
+    description: 'Ces valeurs s’appliquent aux nouvelles commandes. Les commandes déjà créées conservent leur instantané.',
+    fields: [
+      {
+        key: 'commission_rate',
+        label: 'Commission eREA',
+        unit: '0 à 1',
+        type: 'number',
+        step: 0.01,
+        min: 0,
+        max: 1,
+        hint: '0,20 correspond à 20 % prélevés sur la prestation validée.',
+      },
+      { key: 'minimum_usd', label: 'Seuil wallet USD', unit: 'USD', type: 'number', step: 0.01, min: 0 },
+      { key: 'minimum_cdf', label: 'Seuil wallet CDF', unit: 'CDF', type: 'number', step: 1, min: 0 },
+      { key: 'km_usd', label: 'Tarif kilométrique USD', unit: 'USD/km', type: 'number', step: 0.01, min: 0 },
+      { key: 'km_cdf', label: 'Tarif kilométrique CDF', unit: 'CDF/km', type: 'number', step: 1, min: 0 },
+      { key: 'penalty_usd', label: 'Pénalité USD', unit: 'USD', type: 'number', step: 0.01, min: 0 },
+      { key: 'penalty_cdf', label: 'Pénalité CDF', unit: 'CDF', type: 'number', step: 1, min: 0 },
+    ],
+  },
+  {
+    id: 'night',
+    title: 'Majoration de nuit',
+    icon: Clock3,
+    description: 'Utilisée pour sécuriser les déplacements entre 22 h et 06 h, heure de Kinshasa.',
+    fields: [
+      { key: 'night_multiplier', label: 'Multiplicateur', unit: '×', type: 'number', step: 0.01, min: 1, max: 5 },
+      { key: 'night_start', label: 'Début de nuit', unit: 'heure', type: 'number', step: 1, min: 0, max: 23 },
+      { key: 'night_end', label: 'Fin de nuit', unit: 'heure', type: 'number', step: 1, min: 0, max: 23 },
+    ],
+  },
+  {
+    id: 'dispatch',
+    title: 'Recherche et présence',
+    icon: SettingsIcon,
+    description: 'Bornes du moteur de dispatch. Une valeur trop basse dégrade le taux d’acceptation.',
+    fields: [
+      { key: 'radius_km', label: 'Rayon de recherche', unit: 'km', type: 'number', step: 0.1, min: 1, max: 50 },
+      { key: 'offer_seconds', label: 'Durée d’une offre', unit: 'secondes', type: 'number', step: 1, min: 15, max: 120 },
+      { key: 'search_seconds', label: 'Durée de recherche', unit: 'secondes', type: 'number', step: 1, min: 30, max: 600 },
+      { key: 'grace_seconds', label: 'Délai de grâce annulation', unit: 'secondes', type: 'number', step: 1, min: 0, max: 600 },
+      { key: 'presence_seconds', label: 'Expiration de présence', unit: 'secondes', type: 'number', step: 1, min: 30, max: 300 },
+    ],
+  },
+  {
+    id: 'support',
+    title: 'Support et maintenance',
+    icon: ShieldCheck,
+    description: 'Affiché aux utilisateurs dans l’application. Le message de maintenance doit rester court et daté.',
+    fields: [
+      { key: 'support_phone', label: 'Téléphone support', unit: '+243…', type: 'text', hint: 'Format attendu : +243 suivi de 9 chiffres.' },
+      {
+        key: 'maintenance_message',
+        label: 'Message de maintenance',
+        type: 'textarea',
+        hint: 'Laisser vide pour désactiver le bandeau de maintenance.',
+      },
+    ],
+  },
+];
+
+const ALL_FIELDS = GROUPS.flatMap((group) => group.fields);
+const SETTINGS_SELECT = ['id', ...ALL_FIELDS.map((field) => field.key)].join(',');
+
+function normalize(key, value) {
+  const field = ALL_FIELDS.find((item) => item.key === key);
+  if (!field) return value;
+  if (field.type === 'number') {
+    if (value === '' || value === null) return NaN;
+    return Number(value);
+  }
+  return value === '' ? null : value;
 }
 
-const settingsFields = [
-  ['commission_rate', 'Commission (0,20 = 20 %)'],
-  ['minimum_usd', 'Minimum wallet USD'],
-  ['minimum_cdf', 'Minimum wallet CDF'],
-  ['km_usd', 'Tarif/km USD'],
-  ['km_cdf', 'Tarif/km CDF'],
-  ['penalty_usd', 'Pénalité USD'],
-  ['penalty_cdf', 'Pénalité CDF'],
-  ['night_multiplier', 'Multiplicateur de nuit'],
-  ['night_start', 'Début de nuit (heure)'],
-  ['night_end', 'Fin de nuit (heure)'],
-  ['radius_km', 'Rayon de recherche (km)'],
-  ['offer_seconds', 'Durée d’une demande (secondes)'],
-  ['search_seconds', 'Durée de recherche (secondes)'],
-  ['grace_seconds', 'Grâce d’annulation Pro (secondes)'],
-  ['presence_seconds', 'Expiration présence (secondes)'],
-];
+function validate(values) {
+  const errors = {};
+  ALL_FIELDS.forEach((field) => {
+    const value = values[field.key];
+    if (field.type === 'number') {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) {
+        errors[field.key] = 'Valeur numérique requise.';
+        return;
+      }
+      if (field.min !== undefined && numeric < field.min) errors[field.key] = `Minimum ${field.min}.`;
+      if (field.max !== undefined && numeric > field.max) errors[field.key] = `Maximum ${field.max}.`;
+    }
+    if (field.key === 'support_phone' && value && !/^\+243[0-9]{9}$/.test(value)) {
+      errors[field.key] = 'Format +243XXXXXXXXX attendu.';
+    }
+    if (field.key === 'maintenance_message' && value && value.length > 300) {
+      errors[field.key] = '300 caractères maximum.';
+    }
+  });
+  if (values.night_start === values.night_end) {
+    errors.night_start = 'Le début et la fin de nuit doivent différer.';
+  }
+  return errors;
+}
 
 export function Settings() {
   const { role } = useAuth();
+  const { push } = useToast();
+  const editable = canEditSettings(role);
   const [draft, setDraft] = useState(null);
-  const [dialog, setDialog] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  const remote = useRemote(async () => (await query('app_settings'))[0], []);
-  const values = draft ?? remote.data;
+  const remote = useRemote(
+    async () => {
+      const { data, error: settingsError } = await db
+        .from('app_settings')
+        .select(SETTINGS_SELECT)
+        .maybeSingle();
+      if (settingsError) throw settingsError;
+      return data;
+    },
+    [],
+    { pollMs: 0 }
+  );
+
+  const server = remote.data;
+  const values = draft ?? server;
+
+  useEffect(() => {
+    if (server && !draft) setDraft(null);
+  }, [server, draft]);
+
+  const errors = useMemo(() => (values ? validate(values) : {}), [values]);
+
+  const changes = useMemo(() => {
+    if (!server || !draft) return [];
+    return ALL_FIELDS.filter((field) => String(server[field.key] ?? '') !== String(draft[field.key] ?? '')).map(
+      (field) => ({
+        key: field.key,
+        label: field.label,
+        before: server[field.key],
+        after: draft[field.key],
+      })
+    );
+  }, [server, draft]);
+
+  const history = useRemote(
+    async () => {
+      if (!canRead(role, 'audit')) return [];
+      const { data, error: historyError } = await db
+        .from('admin_audit_log')
+        .select('id,created_at,actor_id,action,justification,details')
+        .eq('action', 'settings')
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (historyError) throw historyError;
+      return data ?? [];
+    },
+    [role],
+    { pollMs: 0 }
+  );
+
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      const payload = {};
+      changes.forEach((change) => {
+        payload[change.key] = normalize(change.key, change.after);
+      });
+      await action('settings', null, payload, reason.trim());
+      setDraft(null);
+      setConfirming(false);
+      setReason('');
+      await remote.reload();
+      await history.reload();
+      push({ title: 'Paramètres publiés', message: `${changes.length} valeur(s) mise(s) à jour.` });
+    } catch (exception) {
+      setError(exception.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
       <PageHead
         title="Paramètres système"
-        subtitle="Les changements concernent les nouvelles commandes"
+        subtitle="Configuration de la marketplace : tarifs, majoration de nuit, dispatch et support. Chaque publication est auditée."
+        meta={<Badge tone={editable ? 'gold' : 'neutral'}>{editable ? 'Modifiable' : 'Lecture seule'}</Badge>}
+        actions={
+          <>
+            <Button
+              icon={RotateCcw}
+              variant="ghost"
+              disabled={!draft || !changes.length}
+              onClick={() => setDraft(null)}
+            >
+              Rétablir les valeurs publiées
+            </Button>
+            <Button
+              icon={Save}
+              variant="primary"
+              disabled={!editable || !changes.length || Object.keys(errors).length > 0}
+              onClick={() => setConfirming(true)}
+            >
+              Publier les changements
+              {changes.length ? ` (${changes.length})` : ''}
+            </Button>
+          </>
+        }
       />
+
       <ErrorBanner message={remote.error} onRetry={remote.reload} />
+      <ErrorBanner message={history.error} onRetry={history.reload} />
 
       {!values ? (
         <Loading />
       ) : (
-        <Panel>
-          <div className="settings-grid">
-            {settingsFields.map(([key, label]) => (
-              <label key={key}>
-                {label}
-                <input
-                  type="number"
-                  step="0.01"
-                  value={values[key]}
-                  disabled={!can(role, 'super_admin')}
-                  onChange={(e) =>
-                    setDraft({ ...values, [key]: Number(e.target.value) })
+        <div className="grid grid-side">
+          <div className="stack">
+            {GROUPS.map((group) => {
+              const Icon = group.icon;
+              return (
+                <Card
+                  key={group.id}
+                  title={group.title}
+                  icon={Icon}
+                  subtitle={group.description}
+                  actions={
+                    editable ? null : (
+                      <Badge tone="neutral" dot={false}>
+                        Lecture seule
+                      </Badge>
+                    )
                   }
-                />
-              </label>
-            ))}
-            <label>
-              Téléphone du support
-              <input
-                value={values.support_phone ?? ''}
-                placeholder="+243…"
-                disabled={!can(role, 'super_admin')}
-                onChange={(e) =>
-                  setDraft({ ...values, support_phone: e.target.value || null })
-                }
-              />
-            </label>
-            <label>
-              Message de maintenance
-              <textarea
-                value={values.maintenance_message ?? ''}
-                disabled={!can(role, 'super_admin')}
-                onChange={(e) =>
-                  setDraft({
-                    ...values,
-                    maintenance_message: e.target.value || null,
-                  })
-                }
-              />
-            </label>
+                >
+                  <div className="settings-grid">
+                    {group.fields.map((field) => {
+                      const changed =
+                        draft && String(server?.[field.key] ?? '') !== String(draft[field.key] ?? '');
+                      const fieldError = errors[field.key];
+                      return (
+                        <div className="field" key={field.key}>
+                          <label className="field-label" htmlFor={`setting-${field.key}`}>
+                            {field.label}
+                            {field.unit ? <span className="muted"> ({field.unit})</span> : null}
+                            {changed ? (
+                              <span className="badge gold" style={{ marginLeft: 6 }}>
+                                modifié
+                              </span>
+                            ) : null}
+                          </label>
+                          {field.type === 'textarea' ? (
+                            <textarea
+                              id={`setting-${field.key}`}
+                              className="textarea"
+                              disabled={!editable}
+                              value={values[field.key] ?? ''}
+                              onChange={(event) =>
+                                setDraft({ ...values, [field.key]: event.target.value || null })
+                              }
+                            />
+                          ) : (
+                            <input
+                              id={`setting-${field.key}`}
+                              className="input"
+                              type={field.type}
+                              step={field.step}
+                              min={field.min}
+                              max={field.max}
+                              disabled={!editable}
+                              value={values[field.key] ?? ''}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...values,
+                                  [field.key]:
+                                    field.type === 'number'
+                                      ? event.target.value === ''
+                                        ? ''
+                                        : Number(event.target.value)
+                                      : event.target.value,
+                                })
+                              }
+                            />
+                          )}
+                          {fieldError ? (
+                            <span className="field-error">{fieldError}</span>
+                          ) : field.hint ? (
+                            <span className="field-hint">{field.hint}</span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              );
+            })}
           </div>
 
-          {can(role, 'super_admin') && (
-            <button onClick={() => setDialog(true)} disabled={!draft}>
-              Enregistrer les paramètres
-            </button>
-          )}
-        </Panel>
+          <div className="stack">
+            <Card title="Aperçu du changement" icon={AlertTriangle}>
+              {!changes.length ? (
+                <p className="muted" style={{ fontSize: 12 }}>
+                  Aucune modification en attente. Les valeurs affichées sont celles
+                  actuellement publiées.
+                </p>
+              ) : (
+                <>
+                  <div className="diff">
+                    {changes.map((change) => (
+                      <div className="diff-row changed" key={change.key}>
+                        <span>{change.label}</span>
+                        <span className="diff-before tnum">{String(change.before ?? '—')}</span>
+                        <span className="diff-after tnum">{String(change.after ?? '—')}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="callout warn" style={{ marginTop: 10 }}>
+                    <AlertTriangle size={14} aria-hidden="true" />
+                    <span>
+                      Les commandes déjà créées conservent leurs tarifs. Les nouvelles
+                      commandes utiliseront ces valeurs dès la publication.
+                    </span>
+                  </div>
+                </>
+              )}
+            </Card>
+
+            <Card
+              title="Historique des publications"
+              icon={History}
+              subtitle="Journal immuable, accessible aux rôles Super admin et Lecture seule."
+            >
+              {!canRead(role, 'audit') ? (
+                <p className="muted" style={{ fontSize: 12 }}>
+                  Votre rôle ne permet pas de consulter l’historique d’audit.
+                </p>
+              ) : history.loading && !history.data ? (
+                <Loading label="Chargement de l’historique…" />
+              ) : !history.data?.length ? (
+                <Empty title="Aucune publication" message="Aucune modification de paramètres n’a encore été enregistrée." />
+              ) : (
+                <div className="stack" style={{ gap: 10 }}>
+                  {history.data.map((entry) => {
+                    const details = entry.details ?? {};
+                    const changedKeys = Object.keys(details.after ?? {});
+                    return (
+                      <div key={entry.id} className="note">
+                        <div className="note-head">
+                          <span>
+                            {actionLabels[entry.action] ?? entry.action} · {date(entry.created_at)}
+                          </span>
+                          <span className="mono">{String(entry.actor_id ?? '').slice(0, 8)}…</span>
+                        </div>
+                        <p style={{ fontSize: 12 }}>
+                          {entry.justification || 'Sans justification.'}
+                        </p>
+                        {changedKeys.length ? (
+                          <p className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>
+                            Valeurs publiées :{' '}
+                            {changedKeys
+                              .slice(0, 6)
+                              .map((key) => `${key}=${String(details.after[key])}`)
+                              .join(' · ')}
+                            {changedKeys.length > 6 ? '…' : ''}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+
+            <Card title="Procédure" icon={ShieldCheck}>
+              <ol className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6, fontSize: 11.5, color: 'var(--text-2)' }}>
+                <li>Vérifier l’aperçu avant/après et les bornes métier.</li>
+                <li>Publier avec une justification compréhensible par un auditeur.</li>
+                <li>Contrôler le résultat sur une commande de recette.</li>
+                <li>Restaurer les valeurs précédentes en cas d’écart inattendu.</li>
+              </ol>
+              <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+                Une restauration crée une nouvelle entrée d’audit ; l’historique n’est jamais
+                réécrit.
+              </p>
+            </Card>
+          </div>
+        </div>
       )}
 
-      {dialog && (
-        <ActionDialog
-          title="Confirmer les paramètres"
-          onClose={() => setDialog(false)}
-          warning="Le tarif des commandes déjà créées reste identique."
-          onSubmit={(_, reason) => {
-            const payload = Object.fromEntries([
-              ...settingsFields.map((f) => [f[0], values[f[0]]]),
-              ['support_phone', values.support_phone],
-              ['maintenance_message', values.maintenance_message],
-            ]);
-            return action('settings', null, payload, reason).then(() => {
-              setDraft(null);
-              return remote.reload();
-            });
-          }}
-        />
-      )}
+      {confirming ? (
+        <Modal
+          title="Publier les paramètres"
+          subtitle={`${changes.length} valeur(s) vont être appliquées aux nouvelles commandes.`}
+          onClose={() => !busy && setConfirming(false)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
+                Annuler
+              </Button>
+              <Button
+                variant="primary"
+                onClick={save}
+                loading={busy}
+                disabled={reason.trim().length < 3 || Object.keys(errors).length > 0}
+              >
+                Confirmer la publication
+              </Button>
+            </>
+          }
+        >
+          <ErrorBanner message={error} />
+          <div className="diff">
+            {changes.map((change) => (
+              <div className="diff-row" key={change.key}>
+                <span>{change.label}</span>
+                <span className="diff-before tnum">{String(change.before ?? '—')}</span>
+                <span className="diff-after tnum">{String(change.after ?? '—')}</span>
+              </div>
+            ))}
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor="settings-reason">
+              Justification de la publication
+            </label>
+            <textarea
+              id="settings-reason"
+              className="textarea"
+              value={reason}
+              minLength={3}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Ex. : revalorisation du tarif kilométrique validée par la direction le 12/11."
+            />
+            <span className="field-hint">
+              Cette justification apparaît dans le journal d’audit avec votre identité.
+            </span>
+          </div>
+        </Modal>
+      ) : null}
     </>
   );
 }

@@ -6,7 +6,7 @@ test('support and finance access remain separated; read only cannot act',()=>{
   assert.equal(canRead('support','finance'),false);
   assert.equal(canRead('finance','disputes'),false);
   assert.equal(canRead('support','orders'),true);
-  assert.equal(canRead('read_only','finance'),true);
+  assert.equal(canRead('read_only','finance'),false);
   assert.equal(can('read_only','finance'),false);
   assert.equal(can('support','finance'),false);
   assert.equal(canRead(null,'orders'),false);
