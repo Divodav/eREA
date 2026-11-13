@@ -15,13 +15,13 @@ class ProHome extends StatelessWidget {
   Widget build(BuildContext context) => BlocBuilder<AppController, AppState>(
     builder: (context, state) {
       final p = state.professional;
-      final currency = p?['active_currency'] ?? 'USD';
+      final currency = p?['active_currency'] ?? 'CDF';
       final wallet = state.wallets
           .where((w) => w['currency'] == currency)
           .firstOrNull;
       final live = p?['is_live'] == true;
       final approved = p?['verification_status'] == 'approved';
-      final minRequired = state.settings?[currency == 'USD' ? 'minimum_usd' : 'minimum_cdf'] ?? 0;
+      final minRequired = state.settings?['minimum_cdf'] ?? 0;
       final balance = wallet?['balance'] ?? 0;
       final completedToday = state.orders.where((o) =>
           o['status'] == 'completed' &&

@@ -7,11 +7,12 @@ import 'package:erea_mobile/src/controller.dart';
 import 'package:erea_mobile/src/domain.dart';
 import 'package:erea_mobile/src/repository.dart';
 import 'package:erea_mobile/src/ui.dart';
+import 'package:erea_mobile/src/features/common/social_auth.dart';
 
 class _MockSupabase extends Fake implements SupabaseClient {}
 
 void main() {
-  testWidgets('AuthPage places Google and Apple buttons above the email form with GoogleLogo', (tester) async {
+  testWidgets('AuthPage affiche les boutons sociaux activés au-dessus du formulaire', (tester) async {
     final db = _MockSupabase();
     final controller = AppController(Product.client, EreaRepository(db));
 
@@ -25,15 +26,23 @@ void main() {
     await tester.pumpWidget(buildAuth());
     await tester.pump();
 
+    if (!SocialAuth.googleAvailable) {
+      expect(find.text('Google'), findsNothing);
+      expect(find.text('Email'), findsOneWidget);
+      await tester.runAsync(controller.close);
+      return;
+    }
+
     // Verify Google button exists with GoogleLogo
-    expect(find.text('Continuer avec Google'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
     expect(find.byType(GoogleLogo), findsOneWidget);
+    expect(find.text('Apple'), SocialAuth.appleAvailable ? findsOneWidget : findsNothing);
 
     // Verify Divider text "ou" exists
     expect(find.text('ou'), findsOneWidget);
 
     // Verify social button is placed physically above the form inputs
-    final googlePos = tester.getTopLeft(find.text('Continuer avec Google')).dy;
+    final googlePos = tester.getTopLeft(find.text('Google')).dy;
     final dividerPos = tester.getTopLeft(find.text('ou')).dy;
     final emailFieldPos = tester.getTopLeft(find.text('Email')).dy;
 
@@ -45,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nom complet'), findsOneWidget);
-    final registerGooglePos = tester.getTopLeft(find.text('Continuer avec Google')).dy;
+    final registerGooglePos = tester.getTopLeft(find.text('Google')).dy;
     final namePos = tester.getTopLeft(find.text('Nom complet')).dy;
     expect(registerGooglePos < namePos, isTrue, reason: 'Google button must remain above registration fields');
 

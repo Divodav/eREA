@@ -168,6 +168,27 @@
 
 ---
 
+### Epic 6b : Messagerie Temps Réel sur Commande
+
+#### US-12 : Messagerie In-App Client ↔ Pro (Must — implémenté V1)
+- **En tant que** : Client ou Professionnel avec une commande en cours,
+- **Je veux** : Envoyer et recevoir des messages texte directement dans l'application,
+- **Afin de** : Coordonner l'approche et partager des informations sans quitter eREA.
+- **Critères d'acceptation (Gherkin)** :
+  ```gherkin
+  Given une commande active (order_status in ['accepted', 'in_progress'])
+  When le client ou le pro envoie un message depuis l'onglet "Messages" ou OrderChatPage
+  Then le message est inséré dans public.order_messages avec sender_id, order_id, body et created_at
+  And le destinataire reçoit le message en temps réel via Supabase Realtime
+  And seuls le client et le pro de la commande peuvent lire/écrire (RLS stricte)
+  ```
+- **Implémentation** :
+  - Table : `public.order_messages` (migration `20261029120000`)
+  - Pages Flutter : `MessagesPage` (liste des commandes avec dernier message) + `OrderChatPage` (bulles de chat)
+  - Navigation : **4ème onglet** "Messages" de la barre de navigation Client
+
+---
+
 ### Epic 7 : Gestion des Litiges & Annulations
 
 #### US-10 : Annulation avec Délai de Grâce et Pénalité Pro (Must)

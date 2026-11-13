@@ -44,10 +44,8 @@ class WalletPage extends StatelessWidget {
             final currency = '${w['currency']}';
             final isActive = currency == activeCurrency;
             final minRequired =
-                state.settings?[currency == 'USD'
-                    ? 'minimum_usd'
-                    : 'minimum_cdf'] ??
-                (currency == 'USD' ? 5 : 10000);
+                state.settings?['minimum_cdf'] ??
+                10000;
             final balanceNum = (w['balance'] is num)
                 ? (w['balance'] as num).toDouble()
                 : (double.tryParse('${w['balance']}') ?? 0.0);
@@ -80,7 +78,7 @@ class WalletPage extends StatelessWidget {
                           child: Text(
                             currency == 'CDF'
                                 ? 'FRANC CONGOLAIS · CDF'
-                                : 'DOLLAR AMÉRICAIN · USD',
+                                : 'DEVISE · $currency',
                             style: const TextStyle(
                               fontFamily: 'Montserrat',
                               fontSize: 10.5,

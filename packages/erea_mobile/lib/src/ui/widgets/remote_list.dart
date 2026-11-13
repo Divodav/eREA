@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:erea_ui/erea_ui.dart';
 
 import '../../controller.dart';
 import '../../domain.dart';
@@ -57,22 +58,45 @@ class _RemoteListState extends State<RemoteList> {
       }
       final rows = snapshot.data ?? widget.fallback;
       if (rows.isEmpty) {
-        return Info(
-          'Aucun résultat',
-          widget.empty,
-          action: ActionButton(
-            'Actualiser',
-            onPressed: reload,
-            secondary: true,
+        return RefreshIndicator(
+          color: ReaColors.black,
+          backgroundColor: ReaColors.yellow,
+          onRefresh: () async {
+            reload();
+            await future;
+          },
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight,
+                ),
+                child: Center(
+                  child: Info(
+                    'Aucun résultat',
+                    widget.empty,
+                    action: ActionButton(
+                      'Actualiser',
+                      onPressed: reload,
+                      secondary: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         );
       }
       return RefreshIndicator(
+        color: ReaColors.black,
+        backgroundColor: ReaColors.yellow,
         onRefresh: () async {
           reload();
           await future;
         },
         child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           itemCount: rows.length,
           separatorBuilder: (_, _) => const SizedBox(height: 12),

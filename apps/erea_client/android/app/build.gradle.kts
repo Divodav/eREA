@@ -3,6 +3,9 @@ import java.util.Base64
 
 plugins {
     id("com.android.application")
+    // START: FlutterFire Configuration
+    id("com.google.gms.google-services")
+    // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -16,6 +19,7 @@ val releaseStoreFilePath = releaseKeyProperties.getProperty("storeFile")
 val releaseStorePassword = releaseKeyProperties.getProperty("storePassword")
 val releaseKeyAlias = releaseKeyProperties.getProperty("keyAlias")
 val releaseKeyPassword = releaseKeyProperties.getProperty("keyPassword")
+val releaseMapsKey = releaseKeyProperties.getProperty("googleMapsApiKey")
 val releaseStoreFile = releaseStoreFilePath?.let { rootProject.file(it) }
 val releaseSigningReady = !releaseStoreFilePath.isNullOrBlank() &&
     !releaseStorePassword.isNullOrBlank() &&
@@ -36,7 +40,7 @@ fun releasePublicConfigReady(): Boolean {
     val url = defines["SUPABASE_URL"].orEmpty()
     val key = defines["SUPABASE_PUBLISHABLE_KEY"].orEmpty()
     val mapsEnabled = defines["GOOGLE_MAPS_ENABLED"].toBoolean()
-    val mapsKeyReady = !mapsEnabled || !System.getenv("EREA_GOOGLE_MAPS_ANDROID_KEY").isNullOrBlank()
+    val mapsKeyReady = !mapsEnabled || !releaseMapsKey.isNullOrBlank()
     return defines["APP_ENV"] == "production" &&
         url == "https://jlhxekawyooctjoigbbe.supabase.co" &&
         key.startsWith("sb_publishable_") &&
@@ -49,6 +53,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -81,6 +86,7 @@ android {
 
     buildTypes {
         release {
+            manifestPlaceholders["googleMapsKey"] = releaseMapsKey ?: ""
             if (releaseSigningReady) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -112,4 +118,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

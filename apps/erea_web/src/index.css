@@ -2,16 +2,295 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------
+   eREA — design foundations
+   Couche 1 : tokens primitifs · Couche 2 : tokens sémantiques
+   ------------------------------------------------------------------ */
+:root {
+  --erea-yellow: #ffcc00;
+  --erea-yellow-deep: #e8b400;
+  --erea-ink: #0b0b0c;
+  --erea-onyx: #101013;
+  --erea-paper: #fbfbf8;
+  --erea-line: #e6e3dc;
+
+  --bg-canvas: var(--erea-paper);
+  --bg-surface: #ffffff;
+  --text-strong: var(--erea-ink);
+  --text-body: #35353b;
+  --text-muted: #6d6d74;
+  --border-hairline: var(--erea-line);
+
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgba(11, 11, 12, 0.04);
+}
+
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    font-family: 'Inter', system-ui, sans-serif;
-    color: #18181B;
-    background-color: #FFFFFF;
+    font-family: 'Inter', system-ui, Segoe UI, sans-serif;
+    color: var(--text-body);
+    background-color: var(--bg-canvas);
+    font-feature-settings: 'cv03', 'cv04', 'ss01';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Montserrat', system-ui, sans-serif;
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Montserrat', Inter, system-ui, sans-serif;
+    color: var(--text-strong);
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--erea-yellow);
+    color: var(--erea-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--erea-ink);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* Les ancres ne passent pas sous la barre de navigation collante. */
+  [id] {
+    scroll-margin-top: 6.5rem;
+  }
+
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-shell px-5 sm:px-8 lg:px-10;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-caps text-erea-muted;
+  }
+
+  .eyebrow::before {
+    content: '';
+    @apply block h-[7px] w-[7px] shrink-0 bg-erea-yellow;
+  }
+
+  .eyebrow--dark {
+    @apply text-erea-mutedDark;
+  }
+
+  .display-xl {
+    @apply font-display text-[clamp(2.55rem,6.2vw,4.6rem)] font-extrabold leading-[0.98] tracking-tightest text-erea-ink;
+  }
+
+  .display-lg {
+    @apply font-display text-[clamp(2rem,4.2vw,3.25rem)] font-extrabold leading-[1.02] tracking-tightest text-erea-ink;
+  }
+
+  .display-md {
+    @apply font-display text-[clamp(1.5rem,2.6vw,2rem)] font-bold leading-[1.12] tracking-tight text-erea-ink;
+  }
+
+  .lead {
+    @apply text-[1.0625rem] leading-[1.65] text-erea-muted sm:text-lg;
+  }
+
+  /* Boutons ------------------------------------------------------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-[0.9375rem] font-semibold transition duration-200 ease-cubic focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-erea-yellow text-erea-ink shadow-soft hover:bg-erea-yellowDeep hover:shadow-lift active:translate-y-px;
+  }
+
+  .btn-dark {
+    @apply bg-erea-ink text-white hover:bg-erea-coal active:translate-y-px;
+  }
+
+  .btn-outline {
+    @apply border border-erea-line bg-transparent text-erea-ink hover:border-erea-ink/40 hover:bg-white;
+  }
+
+  .btn-ghost-dark {
+    @apply border border-erea-lineDark bg-transparent text-white hover:border-white/40 hover:bg-white/5;
+  }
+
+  .btn-sm {
+    @apply gap-1.5 rounded-lg px-4 py-2.5 text-[0.8125rem];
+  }
+
+  .link-arrow {
+    @apply inline-flex items-center gap-2 text-[0.9375rem] font-semibold text-erea-ink transition-colors hover:text-erea-ink/70;
+  }
+
+  .link-arrow svg {
+    @apply transition-transform duration-200 ease-cubic;
+  }
+
+  .link-arrow:hover svg {
+    transform: translateX(2px);
+  }
+
+  /* Surfaces ------------------------------------------------------ */
+  .card {
+    @apply rounded-[1.25rem] border border-erea-line bg-white;
+  }
+
+  .card-dark {
+    @apply rounded-[1.25rem] border border-erea-lineDark bg-erea-coal;
+  }
+
+  .hairline-grid {
+    background-image: linear-gradient(to right, var(--erea-line) 1px, transparent 1px);
+    background-size: 25% 100%;
+  }
+
+  .marker {
+    @apply relative inline;
+    background-image: linear-gradient(to top, rgba(255, 204, 0, 0.92) 0.18em, transparent 0.18em);
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding: 0 0.04em;
+  }
+
+  .marker-dark {
+    background-image: linear-gradient(to top, rgba(255, 204, 0, 0.28) 0.34em, transparent 0.34em);
+  }
+
+  /* Formulaires --------------------------------------------------- */
+  .field-label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-[0.09em] text-erea-muted;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-erea-line bg-white px-4 py-3 text-[0.9375rem] text-erea-ink placeholder:text-erea-muted/70 transition focus:border-erea-ink/50 focus:outline-none focus:ring-4 focus:ring-erea-yellow/25;
+  }
+
+  .field-select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230B0B0C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+    background-size: 16px 16px;
+    padding-right: 2.6rem;
+    cursor: pointer;
+  }
+
+  /* Document légal ------------------------------------------------ */
+  .legal-prose {
+    @apply max-w-[70ch] text-[0.9375rem] leading-[1.8] text-erea-body;
+  }
+
+  .legal-prose p + p {
+    @apply mt-4;
+  }
+
+  .legal-prose strong {
+    @apply font-semibold text-erea-ink;
+  }
+
+  .legal-prose ul {
+    @apply mt-4 space-y-2.5 pl-0;
+  }
+
+  .legal-prose li {
+    @apply relative pl-6;
+  }
+
+  .legal-prose li::before {
+    content: '';
+    @apply absolute left-0 top-[0.7em] h-[5px] w-[5px] bg-erea-yellow;
+  }
+
+  .legal-prose a {
+    @apply font-medium text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-4 hover:decoration-erea-ink;
+  }
+
+  .legal-prose code {
+    @apply rounded bg-erea-sand px-1.5 py-0.5 font-mono text-[0.8125rem] text-erea-ink;
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .js-reveal .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+  }
+
+  .js-reveal .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .js-reveal .reveal {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .legal-prose {
+    font-size: 11pt;
   }
 }

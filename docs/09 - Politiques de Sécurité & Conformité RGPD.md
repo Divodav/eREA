@@ -37,6 +37,11 @@ CREATE POLICY profiles_user_policy ON public.profiles
 -- Protection absolue du schéma technique app_private
 REVOKE ALL ON SCHEMA app_private FROM public, anon, authenticated;
 GRANT USAGE ON SCHEMA app_private TO service_role;
+
+-- Messagerie in-app : seuls le client et le pro de la commande peuvent lire/écrire
+-- (politique effective sur public.order_messages — migration 20261029120000)
+-- SELECT : auth.uid() = sender_id OR auth.uid() IN (orders.client_id, orders.pro_id)
+-- INSERT : auth.uid() = sender_id AND order appartient à l'utilisateur
 ```
 
 ### 2.2. Cloisonnement des Secrets

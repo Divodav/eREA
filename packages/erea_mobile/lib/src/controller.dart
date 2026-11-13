@@ -33,6 +33,8 @@ class AppController extends Cubit<AppState> {
         final saved = Json.from(jsonDecode(cached) as Map);
         if (DateTime.parse(saved['saved_at'])
             .isAfter(DateTime.now().subtract(const Duration(days: 1)))) {
+          // Chargement silencieux du cache : affichage immédiat sans message d'erreur.
+          // La reconnexion au service se fait en arrière-plan.
           emit(
             state.copy(
               ready: true,
@@ -44,7 +46,6 @@ class AppController extends Cubit<AppState> {
               orders: (saved['orders'] as List)
                   .map((v) => Json.from(v as Map))
                   .toList(),
-              error: 'Dernières données enregistrées. Connexion au service en cours…',
             ),
           );
         }

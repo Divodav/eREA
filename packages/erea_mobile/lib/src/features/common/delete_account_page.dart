@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../push_notifications.dart';
 import '../../ui.dart';
 
 class DeleteAccountPage extends StatefulWidget {
@@ -10,11 +11,11 @@ class DeleteAccountPage extends StatefulWidget {
 }
 
 class _DeleteAccountPageState extends State<DeleteAccountPage> {
-  final password = TextEditingController();
+  final confirmation = TextEditingController();
 
   @override
   void dispose() {
-    password.dispose();
+    confirmation.dispose();
     super.dispose();
   }
 
@@ -52,11 +53,14 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
           ),
         ),
         const SizedBox(height: 24),
+        const Text(
+          'Si vous avez utilisé Connexion avec Apple, retirez aussi l’autorisation eREA dans les réglages de votre compte Apple après la suppression.',
+        ),
+        const SizedBox(height: 24),
         Field(
-          'Confirmez votre mot de passe',
-          password,
-          icon: Icons.lock_outline,
-          secret: true,
+          'Tapez SUPPRIMER pour confirmer',
+          confirmation,
+          icon: Icons.warning_amber_outlined,
         ),
       ],
     ),
@@ -64,14 +68,22 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
       'Confirmer la suppression',
       secondary: true,
       onPressed: () => app(context).perform(() async {
+        if (confirmation.text.trim().toUpperCase() != 'SUPPRIMER') {
+          throw StateError('Tapez SUPPRIMER pour confirmer votre choix.');
+        }
         final controller = app(context);
-        await controller.repository.db.auth.signInWithPassword(
-          email: controller.repository.db.auth.currentUser!.email!,
-          password: password.text,
-        );
-        await controller.repository.edge('delete-account', {});
-        await controller.repository.db.auth.signOut();
-        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+        final result = await controller.repository.edge('delete-account', {});
+        final messenger = ScaffoldMessenger.of(context);
+        final navigator = Navigator.of(context);
+        await signOutErea();
+        if (mounted) {
+          navigator.popUntil((route) => route.isFirst);
+          if (result is Map && result['pending'] == true) {
+            messenger.showSnackBar(const SnackBar(
+              content: Text('Votre demande est enregistrée. Le support terminera la suppression de votre compte.'),
+            ));
+          }
+        }
       }),
     ),
   );

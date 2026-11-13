@@ -151,11 +151,15 @@ end $$;
 create function public.mark_notifications_read(p_id uuid default null) returns void language sql security definer set search_path=public,pg_temp as $$
  update notifications set read_at=now() where user_id=auth.uid() and (p_id is null or id=p_id)
 $$;
-create function public.save_device_token(p_token text) returns void language plpgsql security definer set search_path=public,pg_temp as $$
+create function public.save_device_token(p_token text,p_platform text) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
- if length(p_token) not between 20 and 4096 then raise exception 'Jeton invalide.'; end if;
- insert into device_tokens(token,user_id) values(p_token,app_private.active_user()) on conflict(token) do update set user_id=excluded.user_id,updated_at=now();
+ if p_token is null or length(p_token) not between 20 and 4096 then raise exception 'Jeton invalide.'; end if;
+ if p_platform is null or p_platform not in ('android','ios') then raise exception 'Plateforme invalide.'; end if;
+ insert into device_tokens(token,user_id,platform) values(p_token,app_private.active_user(),p_platform) on conflict(token) do update set user_id=excluded.user_id,platform=excluded.platform,updated_at=now();
 end $$;
+create function public.delete_device_token(p_token text) returns void language sql security definer set search_path=public,app_private,pg_temp as $$
+ delete from public.device_tokens where token=p_token and user_id=app_private.active_user()
+$$;
 create function public.request_account_deletion() returns void language plpgsql security definer set search_path=public,pg_temp as $$
 declare u uuid:=app_private.active_user();
 begin

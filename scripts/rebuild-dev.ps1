@@ -3,9 +3,9 @@ $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path $PSScriptRoot -Parent
 Set-Location $taskRoot
 $taskRef = (Get-Content -LiteralPath 'supabase/.temp/project-ref' -Raw).Trim()
-if ($taskRef -ne 'utwfnobtrmwrdhfglpis') { throw 'Rebuild restricted to REA DEV.' }
+if ($taskRef -ne 'uxqrnhyvynjsrggkaldl') { throw 'Rebuild restricted to eREA DEV.' }
 $taskProjects = (& supabase projects list --dns-resolver https --output json | Out-String) | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or -not ($taskProjects | Where-Object { $_.id -eq $taskRef -and $_.name -eq 'REA DEV' -and $_.linked })) { throw 'DEV identity verification failed.' }
+if ($LASTEXITCODE -ne 0 -or -not ($taskProjects | Where-Object { $_.id -eq $taskRef -and $_.name -eq 'eREA - Dev' -and $_.linked })) { throw 'DEV identity verification failed.' }
 $taskBackup = (Get-Content -LiteralPath '.rebuild-backup/LATEST' -Raw).Trim()
 if (-not (Test-Path -LiteralPath (Join-Path $taskBackup 'database.json'))) { throw 'Database backup is required.' }
 New-Item -ItemType Directory -Path '.local' -Force | Out-Null

@@ -194,6 +194,7 @@ create table public.device_tokens (
  token text primary key, user_id uuid not null references public.profiles(id), platform text not null default 'android',
  updated_at timestamptz not null default now()
 );
+create index device_tokens_user_idx on public.device_tokens(user_id);
 create table public.admin_audit_log (
  id bigint generated always as identity primary key, actor_id uuid references public.profiles(id),
  action text not null, target_id uuid, justification text, details jsonb not null default '{}',

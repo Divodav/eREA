@@ -10,7 +10,7 @@ class ServicesPage extends StatefulWidget {
 }
 
 class _ServicesPageState extends State<ServicesPage> {
-  String currency = 'USD';
+  String currency = 'CDF';
   final selected = <String>{};
   final values = {
     for (final s in ['coiffure_homme', 'nails', 'makeup'])
@@ -57,15 +57,24 @@ class _ServicesPageState extends State<ServicesPage> {
         : ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: currency,
-                decoration: InputDecoration(labelText: tr('Devise')),
-                items: ['USD', 'CDF']
-                    .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                    .toList(),
+              SelectField<String>(
+                label: 'Devise de facturation',
+                value: currency,
+                icon: Icons.currency_exchange_rounded,
+                sheetTitle: 'Devise',
+                sheetSubtitle:
+                    'La devise officielle de facturation des prestations eREA',
+                options: const [
+                  SelectOption(
+                    value: 'CDF',
+                    label: 'Franc congolais (CDF FC)',
+                    subtitle: 'Tarification et encaissements en francs congolais',
+                    icon: Icons.payments_outlined,
+                  ),
+                ],
                 onChanged: (v) {
                   setState(() {
-                    currency = v!;
+                    currency = v;
                     selected.clear();
                     for (final c in values.values) c.clear();
                     loading = true;
@@ -101,7 +110,7 @@ class _ServicesPageState extends State<ServicesPage> {
               ),
               Text(
                 tr(
-                  'Vous pouvez proposer un tarif dans chaque devise. Les montants ne sont pas convertis automatiquement.',
+                  'Vos tarifs sont affichés en Franc Congolais (CDF). Le règlement se fait en espèces directement avec le client.',
                 ),
               ),
             ],

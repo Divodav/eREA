@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path $PSScriptRoot -Parent
 Set-Location $taskRoot
 $taskRef = (Get-Content -LiteralPath 'supabase/.temp/project-ref' -Raw).Trim()
-if ($taskRef -ne 'utwfnobtrmwrdhfglpis') { throw 'This backup is restricted to REA DEV.' }
+if ($taskRef -ne 'uxqrnhyvynjsrggkaldl') { throw 'This backup is restricted to eREA DEV.' }
 $taskBackup = (Get-Content -LiteralPath '.rebuild-backup/LATEST' -Raw).Trim()
 $taskSql = @'
 create temporary table erea_backup_rows (schema_name text, table_name text, records jsonb);
@@ -17,7 +17,7 @@ begin
  end loop;
 end $backup$;
 select jsonb_build_object(
- 'project_ref','utwfnobtrmwrdhfglpis','captured_at',now(),
+ 'project_ref','uxqrnhyvynjsrggkaldl','captured_at',now(),
  'tables',(select jsonb_agg(to_jsonb(t)) from erea_backup_rows t),
  'functions',(select jsonb_agg(jsonb_build_object('schema',n.nspname,'definition',pg_get_functiondef(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','app_private') and p.prokind='f' and not exists(select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')),
  'columns',(select jsonb_agg(to_jsonb(c)) from information_schema.columns c where table_schema in ('public','app_private')),

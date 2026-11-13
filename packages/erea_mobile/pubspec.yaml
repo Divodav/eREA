@@ -24,6 +24,9 @@ dependencies:
   image_picker: ^1.1.2
   shared_preferences: ^2.3.2
   uuid: ^4.5.1
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
+  flutter_local_notifications: ^22.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -32,3 +35,4 @@ dev_dependencies:
 flutter:
   assets:
     - assets/images/
+    - assets/images/services/

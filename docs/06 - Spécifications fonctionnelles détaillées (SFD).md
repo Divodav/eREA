@@ -21,6 +21,9 @@ Avec :
   $$S_{nuit} = (D \times T_{km}) \times (M_{nuit} - 1)$$
   avec $M_{nuit} = 1{,}25$ (+25 % sur la composante transport).
 
+> [!NOTE]
+> **Nomenclature canonique des champs financiers** — Dans la base de données (`order_quotes`, `orders`) et dans l'Edge Function `quote-order`, le champ des frais kilométriques s'appelle **`travel_price`** (pas `travel_fee`). Toute référence à `travel_fee` dans le code Flutter doit être considérée comme un alias de compatibilité.
+
 ### 1.2. Règles de Verrouillage du Devis (`order_quotes`)
 - **Durée de validité** : Le devis généré expire après **120 secondes (2 minutes)**.
 - **Inviolabilité** : Le montant $P_{total}$ validé par le client lie contractuellement l'artisan qui accepte la mission. Aucun supplément ne peut être exigé sur place.

@@ -155,6 +155,16 @@ class ReaTheme {
       labelLarge: ReaTextStyles.labelLarge,
       labelSmall: ReaTextStyles.caption,
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: ReaColors.white,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: ReaColors.greyBorder, width: 1),
+      ),
+      textStyle: ReaTextStyles.bodyMedium.copyWith(color: ReaColors.black),
+    ),
   );
 
   static ThemeData get dark => ThemeData(
@@ -287,6 +297,16 @@ class ReaTheme {
       bodySmall: ReaTextStyles.bodySmall.copyWith(color: const Color(0xFF9CA3AF)),
       labelLarge: ReaTextStyles.labelLarge.copyWith(color: ReaColors.white),
       labelSmall: ReaTextStyles.caption.copyWith(color: const Color(0xFF71717A)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: ReaColors.darkCard,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: 0.35),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: ReaColors.darkBorder, width: 1),
+      ),
+      textStyle: ReaTextStyles.bodyMedium.copyWith(color: ReaColors.white),
     ),
   );
 }

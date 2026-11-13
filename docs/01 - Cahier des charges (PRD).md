@@ -4,7 +4,7 @@
 > **Plateforme officielle** : `https://erea-app.com`  
 > **Console Admin** : `https://admin.erea-app.com`  
 > **Zone de lancement pilote** : Ville-Province de Kinshasa (24 communes, RDC)  
-> **Version** : 2.0 (Production Ready)  
+> **Version** : 1.0 (préparation de publication)  
 > **Dernière mise à jour** : Octobre 2026
 
 ---

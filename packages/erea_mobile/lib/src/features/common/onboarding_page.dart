@@ -90,10 +90,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
             _SlideData(
               title: 'Prix fixe garanti & Paiement en espèces',
               subtitle:
-                  'Le montant calculé au devis est ferme : aucune surprise. Réglez simplement en Francs Congolais (CDF) ou en Dollars (USD).',
+                  'Le montant calculé au devis est ferme : aucune surprise. Réglez simplement en Francs Congolais (CDF) directement à votre artisan.',
               icon: Icons.payments_rounded,
               badge: 'Zéro surprise',
-              tags: ['Paiement cash à la fin', 'Double monnaie CDF / USD', 'Support 7j/7'],
+              tags: ['Paiement cash à la fin', 'CDF — Franc Congolais', 'Support 7j/7'],
             ),
           ];
 

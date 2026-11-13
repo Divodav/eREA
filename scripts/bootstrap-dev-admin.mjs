@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
 const {createClient}=createRequire(import.meta.url)('../apps/erea_admin/node_modules/@supabase/supabase-js');
 const config=JSON.parse(fs.readFileSync('.local/dev-server.json','utf8'));
-if(config.url!=='https://utwfnobtrmwrdhfglpis.supabase.co')throw Error('DEV only.');
+if(config.url!=='https://uxqrnhyvynjsrggkaldl.supabase.co')throw Error('DEV only.');
 const db=createClient(config.url,config.service,{auth:{persistSession:false}});
 const file='.local/dev-admin.json';
 let account=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{email:'admin.dev@erea.local',password:crypto.randomBytes(24).toString('base64url')};

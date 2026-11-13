@@ -469,69 +469,84 @@ class _AuthPageState extends State<AuthPage> {
                     },
                   ),
 
-                  ActionButton(
-                    'Continuer avec Google',
-                    secondary: true,
-                    leading: const GoogleLogo(size: 20),
-                    onPressed: () => app(context).perform(
-                      () => SocialAuth.signInWithGoogle(
-                        app(context).repository.db,
-                        app(context).product,
-                      ),
+                  if (SocialAuth.googleAvailable ||
+                      SocialAuth.appleAvailable) ...[
+                    Row(
+                      children: [
+                        if (SocialAuth.googleAvailable)
+                          Expanded(
+                            child: ActionButton(
+                              'Google',
+                              secondary: true,
+                              leading: const GoogleLogo(size: 20),
+                              onPressed: () => app(context).perform(
+                                () => SocialAuth.signInWithGoogle(
+                                  app(context).repository.db,
+                                  app(context).product,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (SocialAuth.googleAvailable &&
+                            SocialAuth.appleAvailable)
+                          const SizedBox(width: 10),
+                        if (SocialAuth.appleAvailable)
+                          Expanded(
+                            child: ActionButton(
+                              'Apple',
+                              secondary: true,
+                              leading: FaIcon(
+                                FontAwesomeIcons.apple,
+                                size: 20,
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black,
+                              ),
+                              onPressed: () => app(context).perform(
+                                () => SocialAuth.signInWithApple(
+                                  app(context).repository.db,
+                                  app(context).product,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                  if (SocialAuth.appleAvailable) ...[
-                    const SizedBox(height: 10),
-                    ActionButton(
-                      'Continuer avec Apple',
-                      secondary: true,
-                      leading: FaIcon(
-                        FontAwesomeIcons.apple,
-                        size: 20,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : Colors.black,
-                      ),
-                      onPressed: () => app(context).perform(
-                        () => SocialAuth.signInWithApple(
-                          app(context).repository.db,
-                          app(context).product,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Divider(
-                          color: isDark
-                              ? ReaColors.darkBorder
-                              : ReaColors.greyBorder,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          tr('ou'),
-                          style: TextStyle(
-                            fontSize: 12,
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Divider(
                             color: isDark
-                                ? const Color(0xFF71717A)
-                                : ReaColors.textSubtle,
+                                ? ReaColors.darkBorder
+                                : ReaColors.greyBorder,
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Divider(
-                          color: isDark
-                              ? ReaColors.darkBorder
-                              : ReaColors.greyBorder,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            tr('ou'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF71717A)
+                                  : ReaColors.textSubtle,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
+                        Expanded(
+                          child: Divider(
+                            color: isDark
+                                ? ReaColors.darkBorder
+                                : ReaColors.greyBorder,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                  ],
 
                   Form(
                     key: key,

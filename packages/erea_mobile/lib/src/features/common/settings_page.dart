@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../domain.dart';
+import '../../push_notifications.dart';
 import '../../ui.dart';
 import 'delete_account_page.dart';
 import 'legal_page.dart';
@@ -39,7 +40,7 @@ class SettingsPage extends StatelessWidget {
         ),
         _settingTile(
           title: 'Version de l’application',
-          subtitle: 'eREA 2.0.0 · Production',
+          subtitle: 'eREA 1.0.0 · Production',
           icon: Icons.info_outline,
           onTap: () {},
         ),
@@ -68,7 +69,7 @@ class SettingsPage extends StatelessWidget {
                           'p_live': false,
                         });
                       }
-                      await controller.repository.db.auth.signOut();
+                      await signOutErea();
                     });
                     if (context.mounted) {
                       Navigator.of(context).popUntil((route) => route.isFirst);

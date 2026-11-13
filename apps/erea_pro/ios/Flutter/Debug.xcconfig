@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+#include? "../../../../.local/erea-google-maps-ios.xcconfig"
+APS_ENVIRONMENT = development

@@ -1,9 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain.dart';
@@ -11,77 +7,42 @@ import '../../domain.dart';
 class SocialAuth {
   SocialAuth._();
 
-  static Future<void>? _googleInitialization;
-  static String? _googleConfiguration;
-
-  static const _googleWebClientId = String.fromEnvironment(
-    'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com',
+  static const _googleOAuthEnabled = bool.fromEnvironment(
+    'GOOGLE_OAUTH_ENABLED',
+    defaultValue: false,
   );
-  static const _googleIosClientId = String.fromEnvironment(
-    'GOOGLE_IOS_CLIENT_ID',
-    defaultValue: '502233065175-k6e02nq350j4rnrg144r8qr3il2q7p3o.apps.googleusercontent.com',
+  static const _appleOAuthEnabled = bool.fromEnvironment(
+    'APPLE_OAUTH_ENABLED',
+    defaultValue: false,
   );
-  static const _googleIosProClientId = String.fromEnvironment(
-    'GOOGLE_IOS_PRO_CLIENT_ID',
-    defaultValue: '502233065175-s4qd8c4rs54gkvejo9fkgijg9m6gule9.apps.googleusercontent.com',
-  );
-
   static const _appleOAuthOnAndroid = bool.fromEnvironment(
     'APPLE_OAUTH_ANDROID_ENABLED',
-    defaultValue: true,
+    defaultValue: false,
   );
 
+  static bool get googleAvailable => _googleOAuthEnabled;
+
   static bool get appleAvailable =>
-      Platform.isIOS || (Platform.isAndroid && _appleOAuthOnAndroid);
+      _appleOAuthEnabled &&
+      (Platform.isIOS || (Platform.isAndroid && _appleOAuthOnAndroid));
 
   static Future<void> signInWithGoogle(
     SupabaseClient supabase,
     Product product,
   ) async {
-    final iosClientId = product == Product.pro
-        ? _googleIosProClientId
-        : _googleIosClientId;
-    if (_googleWebClientId.isEmpty || (Platform.isIOS && iosClientId.isEmpty)) {
+    if (!Platform.isAndroid && !Platform.isIOS) {
       throw const AuthException(
-        'La configuration Google de cette application est incomplète.',
+        'La connexion Google est disponible sur mobile.',
       );
     }
 
-    final nativeClientId = Platform.isIOS ? iosClientId : null;
-    final configuration = '${nativeClientId ?? ''}|$_googleWebClientId';
-    if (_googleConfiguration != null && _googleConfiguration != configuration) {
-      throw StateError(
-        'Google Sign-In a déjà été initialisé avec une autre application.',
-      );
-    }
-    _googleConfiguration = configuration;
-    _googleInitialization ??= GoogleSignIn.instance.initialize(
-      clientId: nativeClientId,
-      serverClientId: _googleWebClientId,
+    final launched = await supabase.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: 'erea-${product.name}://auth-callback',
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
-    await _googleInitialization;
-
-    try {
-      final account = await GoogleSignIn.instance.authenticate();
-      final idToken = account.authentication.idToken;
-      if (idToken == null) {
-        throw const AuthException('Google n’a pas renvoyé de jeton ID.');
-      }
-      final authorizationClient = account.authorizationClient;
-      final authorization =
-          await authorizationClient.authorizationForScopes(const ['email']) ??
-          await authorizationClient.authorizeScopes(const ['email']);
-      final accessToken = authorization.accessToken;
-
-      await supabase.auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: idToken,
-        accessToken: accessToken,
-      );
-    } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) return;
-      rethrow;
+    if (!launched) {
+      throw const AuthException('Impossible d’ouvrir la connexion Google.');
     }
   }
 
@@ -89,68 +50,18 @@ class SocialAuth {
     SupabaseClient supabase,
     Product product,
   ) async {
-    if (Platform.isAndroid) {
-      if (!_appleOAuthOnAndroid) {
-        throw const AuthException(
-          'La connexion Apple sur Android sera activée après configuration de la clé Apple côté serveur.',
-        );
-      }
-      final launched = await supabase.auth.signInWithOAuth(
-        OAuthProvider.apple,
-        redirectTo: 'erea-${product.name}://auth-callback',
-      );
-      if (!launched) {
-        throw const AuthException('Impossible d’ouvrir la connexion Apple.');
-      }
-      return;
-    }
-
-    if (!Platform.isIOS) {
+    if (!Platform.isAndroid && !Platform.isIOS) {
       throw const AuthException(
-        'La connexion Apple est disponible sur iPhone et iPad.',
+        'La connexion Apple est disponible sur mobile.',
       );
     }
-    if (!await SignInWithApple.isAvailable()) {
-      throw const AuthException(
-        'Sign in with Apple n’est pas disponible sur cet appareil.',
-      );
-    }
-
-    final rawNonce = supabase.auth.generateRawNonce();
-    final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
-    final AuthorizationCredentialAppleID credential;
-    try {
-      credential = await SignInWithApple.getAppleIDCredential(
-        scopes: const [
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
-        nonce: hashedNonce,
-      );
-    } on SignInWithAppleAuthorizationException catch (error) {
-      if (error.code == AuthorizationErrorCode.canceled) return;
-      rethrow;
-    }
-    final idToken = credential.identityToken;
-    if (idToken == null) {
-      throw const AuthException('Apple n’a pas renvoyé de jeton ID.');
-    }
-
-    await supabase.auth.signInWithIdToken(
-      provider: OAuthProvider.apple,
-      idToken: idToken,
-      nonce: rawNonce,
+    final launched = await supabase.auth.signInWithOAuth(
+      OAuthProvider.apple,
+      redirectTo: 'erea-${product.name}://auth-callback',
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
-
-    final fullName = [credential.givenName, credential.familyName]
-        .whereType<String>()
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .join(' ');
-    if (fullName.isNotEmpty) {
-      await supabase.auth.updateUser(
-        UserAttributes(data: {'full_name': fullName}),
-      );
+    if (!launched) {
+      throw const AuthException('Impossible d’ouvrir la connexion Apple.');
     }
   }
 }

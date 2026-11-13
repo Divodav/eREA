@@ -1,0 +1,43 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "buildConfigurations": {
+          ".": {
+            "projectId": "erea-production",
+            "appId": "1:689569640318:android:9beea8c2bff8e727d80d2f",
+            "fileOutput": "android/app/google-services.json"
+          }
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "erea-production",
+          "configurations": {
+            "android": "1:689569640318:android:9beea8c2bff8e727d80d2f",
+            "ios": "1:689569640318:ios:047f029617438e96d80d2f"
+          }
+        }
+      },
+      "ios": {
+        "buildConfigurations": {
+          "Debug": {
+            "projectId": "erea-production",
+            "appId": "1:689569640318:ios:047f029617438e96d80d2f",
+            "fileOutput": "ios/Runner/GoogleService-Info.plist"
+          },
+          "Profile": {
+            "projectId": "erea-production",
+            "appId": "1:689569640318:ios:047f029617438e96d80d2f",
+            "fileOutput": "ios/Runner/GoogleService-Info.plist"
+          },
+          "Release": {
+            "projectId": "erea-production",
+            "appId": "1:689569640318:ios:047f029617438e96d80d2f",
+            "fileOutput": "ios/Runner/GoogleService-Info.plist"
+          }
+        }
+      }
+    }
+  }
+}

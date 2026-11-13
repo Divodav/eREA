@@ -4,7 +4,7 @@ typedef Json = Map<String, dynamic>;
 
 enum Product { client, pro }
 
-String money(dynamic amount, [String currency = 'USD']) {
+String money(dynamic amount, [String currency = 'CDF']) {
   final value = amount is num
       ? amount.toDouble()
       : double.tryParse('$amount') ?? 0;

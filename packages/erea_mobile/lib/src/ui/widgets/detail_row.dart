@@ -18,6 +18,7 @@ class Detail extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
+            flex: 2,
             child: Text(
               tr(label),
               style: TextStyle(
@@ -29,6 +30,7 @@ class Detail extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           Expanded(
+            flex: 3,
             child: Text(
               value,
               textAlign: TextAlign.end,

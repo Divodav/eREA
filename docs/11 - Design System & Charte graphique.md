@@ -137,6 +137,44 @@ Indicateurs visuels associant une pastille de couleur (`dot`) et un libellé cla
 - Masque de saisie : `XX XXX XXXX` (9 chiffres après l'indicatif).
 - Validation instantanée en cas de chiffre manquant ou de format incorrect.
 
+### 5.4. Indicateur d'Étapes (`_ProSearchStepper`)
+Composant de progression à **3 étapes horizontales** utilisé dans `RequestPage` et `SearchProMapPage` pour guider le client dans son parcours de réservation.
+
+```text
+  ┌─────────────────────────────────────────────────────┐
+  │  ●━━━━━━━━━━━━━━●━━━━━━━━━━━━━━○                   │
+  │  Recherche      Estimation      Confirmation         │
+  │  Terminé        En cours        À venir              │
+  └─────────────────────────────────────────────────────┘
+```
+
+**Règles visuelles :**
+- Étape **terminée** (`done=true`) : Cercle plein jaune `#FFCC00` + icône ✓ blanche.
+- Étape **active** (`active=true`) : Cercle plein jaune `#FFCC00` + numéro en noir.
+- Étape **à venir** : Cercle gris `#E5E7EB` + numéro gris.
+- Étape **indisponible / échouée** (`failed=true`) : Cercle gris + icône `•••`.
+- Connecteur entre étapes : ligne de 2dp, jaune si l'étape de gauche est terminée, grise sinon.
+- Labels sur 2 lignes : nom de l'étape (bold) + sous-titre de statut (caption gris).
+
+**Variantes de steps selon l'écran :**
+
+| Écran | Steps |
+| :--- | :--- |
+| `RequestPage` | `Prestation → Estimation → Confirmation` |
+| `SearchProMapPage` (searching) | `Localisation → Recherche → Estimation` |
+| `SearchProMapPage` (notFound) | `Localisation → Recherche → Estimation ✗` |
+| `SearchProMapPage` (found) | `Recherche → Estimation → Confirmation` |
+
+### 5.5. Carte Service (`_ServicePhotoCard`)
+Card carrée (ratio **1:1**) avec photo en fond `BoxFit.cover`, gradient overlay bas-noir, titre Montserrat 12dp/800 blanc et sous-titre Inter 10dp/600 jaune. Les 3 cards sont affichées dans un `Row` avec `Expanded` — **pas de scroll horizontal**. Photos stockées dans `packages/erea_mobile/assets/images/services/`.
+
+### 5.6. Tuile d'Action (`_ActionTile`)
+Composant utilisé dans l'état `notFound` de `SearchProMapPage`. Structure :
+- Icône 40×40dp sur fond jaune 15% opacité, rayon 10dp.
+- Titre Montserrat 14dp/700 + sous-titre Inter 12dp gris.
+- Chevron droit `›` en fin de ligne.
+- Tap → callback fonctionnel (recherche, navigation, retour).
+
 ---
 
 ## 6. Ergonomie Mobile & « Zone du Pouce » (Thumb Zone)

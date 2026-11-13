@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
 import '../../../order_page.dart';
+import 'report_page.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -13,7 +14,6 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   String filter = 'all';
-  int page = 0, lastCount = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -40,26 +40,13 @@ class _HistoryPageState extends State<HistoryPage> {
 
         Expanded(
           child: RemoteList(
-            key: ValueKey('$filter:$page'),
-            fallback: page == 0
-                ? app(context).state.orders
-                    .where((o) => filter == 'all' || o['status'] == filter)
-                    .toList()
-                : const [],
-            load: () async {
-              final requestedPage = page, requestedFilter = filter;
-              final rows = await app(context).repository.history(
-                size: 50,
-                offset: page * 50,
-                status: filter == 'all' ? null : filter,
-              );
-              if (mounted &&
-                  requestedPage == page &&
-                  requestedFilter == filter) {
-                setState(() => lastCount = rows.length);
-              }
-              return rows;
-            },
+            key: ValueKey(filter),
+            fallback: app(context).state.orders
+                .where((o) => filter == 'all' || o['status'] == filter)
+                .toList(),
+            load: () =>
+                app(context).repository
+                    .history(size: 50, status: filter == 'all' ? null : filter),
             empty: 'Vos prestations apparaîtront ici.',
             item: (context, o) {
               final isHome = o['travel_option'] == 'pro_moves';
@@ -74,8 +61,9 @@ class _HistoryPageState extends State<HistoryPage> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color:
-                          Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.2 : 0.03,
+                      ),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),
@@ -99,8 +87,8 @@ class _HistoryPageState extends State<HistoryPage> {
                               o['service_type'] == 'coiffure_homme'
                                   ? Icons.content_cut
                                   : o['service_type'] == 'nails'
-                                      ? Icons.back_hand_outlined
-                                      : Icons.brush_outlined,
+                                  ? Icons.back_hand_outlined
+                                  : Icons.brush_outlined,
                               color: ReaColors.yellow,
                               size: 24,
                             ),
@@ -156,9 +144,12 @@ class _HistoryPageState extends State<HistoryPage> {
                                             : ReaColors.textMuted,
                                       ),
                                     ),
-                                    const Text(' · ',
-                                        style: TextStyle(
-                                            color: ReaColors.textMuted)),
+                                    const Text(
+                                      ' · ',
+                                      style: TextStyle(
+                                        color: ReaColors.textMuted,
+                                      ),
+                                    ),
                                     Text(
                                       displayDate(o['created_at']),
                                       style: TextStyle(
@@ -184,19 +175,73 @@ class _HistoryPageState extends State<HistoryPage> {
                           StatusBadge(o['status']),
                           Row(
                             children: [
-                              Text(
-                                tr('Détails'),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: ReaColors.yellow,
+                              // Bouton "Signaler" uniquement pour les commandes terminées
+                              if (o['status'] == 'completed' ||
+                                  o['status'] == 'cancelled') ...[
+                                GestureDetector(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ReportPage(
+                                        orderId: o['id'] as String,
+                                        orderLabel:
+                                            '${o['service_name'] ?? 'Service'} — ${_shortDate(o['created_at'])}',
+                                      ),
+                                    ),
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: Colors.red.withValues(
+                                          alpha: 0.25,
+                                        ),
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.flag_outlined,
+                                          size: 13,
+                                          color: Colors.red,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Signaler',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.red,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.chevron_right,
-                                size: 16,
-                                color: ReaColors.yellow,
+                                const SizedBox(width: 8),
+                              ],
+                              Row(
+                                children: [
+                                  Text(
+                                    tr('Détails'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: ReaColors.yellow,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    size: 16,
+                                    color: ReaColors.yellow,
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -209,39 +254,6 @@ class _HistoryPageState extends State<HistoryPage> {
             },
           ),
         ),
-
-        // Pagination
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton(
-                onPressed: page == 0
-                    ? null
-                    : () => setState(() {
-                          page--;
-                          lastCount = 0;
-                        }),
-                child: Text(tr('Précédent')),
-              ),
-              Text(
-                '${tr('Page')} ${page + 1}',
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              TextButton(
-                onPressed: lastCount < 50
-                    ? null
-                    : () => setState(() {
-                          page++;
-                          lastCount = 0;
-                        }),
-                child: Text(tr('Suivant')),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -252,8 +264,6 @@ class _HistoryPageState extends State<HistoryPage> {
     return GestureDetector(
       onTap: () => setState(() {
         filter = key;
-        page = 0;
-        lastCount = 0;
       }),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -282,5 +292,31 @@ class _HistoryPageState extends State<HistoryPage> {
         ),
       ),
     );
+  }
+
+  String _shortDate(dynamic raw) {
+    if (raw == null) return '';
+    try {
+      final dt = raw is DateTime
+          ? raw.toLocal()
+          : DateTime.parse(raw.toString()).toLocal();
+      const months = [
+        'jan',
+        'fév',
+        'mar',
+        'avr',
+        'mai',
+        'jun',
+        'jul',
+        'août',
+        'sep',
+        'oct',
+        'nov',
+        'déc',
+      ];
+      return '${dt.day} ${months[dt.month - 1]}.';
+    } catch (_) {
+      return '';
+    }
   }
 }

@@ -1,6 +1,6 @@
-import {money,date,can,csvContent} from './format.js';
-export {money,date,can,canRead} from './format.js';
-import {createClient} from '@supabase/supabase-js';
+import { money, date, can, canRead, csvContent } from './format.js';
+export { money, date, can, canRead } from './format.js';
+import { createClient } from '@supabase/supabase-js';
 
 const rawUrl = import.meta.env.VITE_SUPABASE_URL;
 const rawKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -40,6 +40,24 @@ export async function edge(name, body) {
   return data;
 }
 
+/**
+ * Exécute une requête paginée jusqu'à épuisement du résultat filtré.
+ * Utilisé pour les exports complets : on n'exporte jamais uniquement la page
+ * affichée à l'écran.
+ */
+export async function fetchAll(buildQuery, { pageSize = 500, max = 10000 } = {}) {
+  const rows = [];
+  let from = 0;
+  while (from < max) {
+    const { data, error } = await buildQuery(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+  return rows;
+}
+
 export const labels = {
   pending: 'En attente',
   accepted: 'Acceptée',
@@ -57,6 +75,14 @@ export const labels = {
   reported: 'Signalé',
   open: 'Ouvert',
   resolved: 'Résolu',
+  live: 'En ligne',
+  inactive: 'Hors ligne',
+  active: 'Actif',
+  suspended: 'Suspendu',
+  queued: 'En file',
+  offered: 'Proposée',
+  expired: 'Expirée',
+  declined: 'Refusée',
   client: 'Client',
   pro: 'Professionnel',
   admin: 'Administrateur',
@@ -76,15 +102,38 @@ export const labels = {
   mpesa: 'M-Pesa',
   orange: 'Orange Money',
   airtel: 'Airtel Money',
-  afrimoney: 'Afrimoney'
+  afrimoney: 'Afrimoney',
+  front: 'Recto',
+  back: 'Verso',
+  selfie: 'Selfie',
 };
 
-export function csv(rows, columns) {
+/** Libellés lisibles des actions du journal d'audit. */
+export const actionLabels = {
+  approve_kyc: 'Validation d’identité',
+  reject_kyc: 'Refus d’identité',
+  suspend: 'Suspension de compte',
+  reactivate: 'Réactivation de compte',
+  adjust_wallet: 'Ajustement de wallet',
+  assign_dispute: 'Assignation de litige',
+  resolve_dispute: 'Clôture de litige',
+  moderate_review: 'Modération d’avis',
+  settings: 'Modification des paramètres',
+  membership: 'Modification des droits',
+  invite_admin: 'Invitation administrateur',
+  admin_invite: 'Invitation administrateur',
+  view_kyc_document: 'Consultation d’un document KYC',
+  view_dispute_attachment: 'Consultation d’une pièce de litige',
+  reconcile_recharge: 'Vérification Flexpaie',
+  seed_recette: 'Jeu de données de recette',
+};
+
+export function csv(rows, columns, filename = 'erea-export.csv') {
   const content = csvContent(rows, columns);
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
   link.href = url;
-  link.download = 'erea-export.csv';
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
 }

@@ -156,11 +156,11 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "http://127.0.0.1:3000"
+site_url = "https://erea-app.com"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:4173", "http://localhost:4173", "https://erea-app.com", "https://www.erea-app.com", "https://admin.erea-app.com", "erea-client://auth-callback", "erea-pro://auth-callback", "com.erea.client://auth-callback", "com.erea.pro://auth-callback"]
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:4173", "http://localhost:4173", "http://127.0.0.1:5173", "http://localhost:5173", "https://erea-app.com", "https://www.erea-app.com", "https://admin.erea-app.com", "erea-client://auth-callback", "erea-pro://auth-callback", "rea://reset-password"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -320,10 +320,10 @@ max_frequency = "5s"
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
 # `twitter`, `x`, `slack`, `spotify`, `workos`, `zoom`.
 [auth.external.apple]
-enabled = false
-client_id = ""
-# DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
+enabled = true
+client_id = "com.erea.auth"
 secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
+# DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
 # Overrides the default auth callback URL derived from auth.external_url.
 redirect_uri = ""
 # Overrides the default auth provider URL. Used to support self-hosted gitlab, single-tenant Azure,
@@ -416,3 +416,13 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # independently verifies every callback with Flexpaie before changing a payment.
 [functions.flexpaie-webhook]
 verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false
+
+# The OAuth secret is supplied from the ignored Connexions.md when pushing config.
+[auth.external.google]
+enabled = true
+client_id = "502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com,502233065175-lqsshugdvojinsvtqgmfldlthq08rqin.apps.googleusercontent.com,502233065175-6pccalh6r3gekt6tbsamsf9tnoiciea4.apps.googleusercontent.com,502233065175-k6e02nq350j4rnrg144r8qr3il2q7p3o.apps.googleusercontent.com,502233065175-s4qd8c4rs54gkvejo9fkgijg9m6gule9.apps.googleusercontent.com"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET)"
+skip_nonce_check = false

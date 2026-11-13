@@ -10,7 +10,7 @@ import '../../../order_page.dart';
 class RechargePage extends StatefulWidget {
   final String currency;
   final double? minimum;
-  const RechargePage({super.key, this.currency = 'USD', this.minimum});
+  const RechargePage({super.key, this.currency = 'CDF', this.minimum});
   @override
   State<RechargePage> createState() => _RechargePageState();
 }
@@ -22,7 +22,7 @@ class _RechargePageState extends State<RechargePage> {
   @override
   void initState() {
     super.initState();
-    amount.text = '${widget.minimum ?? (widget.currency == 'USD' ? 5 : 15000)}';
+    amount.text = '${widget.minimum ?? 15000}';
     telephone.text = app(context).state.profile?['phone_number'] ?? '';
     requestId = const Uuid().v4();
   }
@@ -36,9 +36,7 @@ class _RechargePageState extends State<RechargePage> {
 
   @override
   Widget build(BuildContext context) {
-    final presets = widget.currency == 'USD'
-        ? ['5', '10', '20', '50']
-        : ['15000', '25000', '50000', '100000'];
+    final presets = ['15000', '25000', '50000', '100000'];
 
     final operators = [
       ('mpesa', 'M-Pesa', 'Vodacom RDC', const Color(0xFFE60000)),
@@ -124,9 +122,7 @@ class _RechargePageState extends State<RechargePage> {
                           ),
                         ),
                         child: Text(
-                          widget.currency == 'USD'
-                              ? '\$$preset'
-                              : '$preset FC',
+                          '$preset FC',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
                             fontSize: 12,

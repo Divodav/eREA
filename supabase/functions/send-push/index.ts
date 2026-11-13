@@ -1,0 +1,238 @@
+const encoder = new TextEncoder();
+const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
+const OAUTH_URL = "https://oauth2.googleapis.com/token";
+
+type ServiceAccount = {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+};
+
+type NotificationRecord = {
+  id: string;
+  user_id: string;
+  title: string;
+  body: string;
+  target?: string | null;
+  target_id?: string | null;
+};
+
+let cachedAccessToken: string | null = null;
+let accessTokenExpiresAt = 0;
+
+Deno.serve(async (request: Request) => {
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "method_not_allowed" }, 405);
+  }
+
+  const webhookSecret = Deno.env.get("EREA_PUSH_WEBHOOK_SECRET");
+  if (!webhookSecret) {
+    return jsonResponse({ error: "push_not_configured" }, 503);
+  }
+  if (!constantTimeEqual(request.headers.get("x-erea-push-secret") ?? "", webhookSecret)) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+
+  let payload: { record?: NotificationRecord };
+  try {
+    payload = await request.json();
+  } catch {
+    return jsonResponse({ error: "invalid_json" }, 400);
+  }
+
+  const notification = payload.record;
+  if (!notification || !isUuid(notification.user_id) || !isUuid(notification.id) ||
+    !notification.title || !notification.body) {
+    return jsonResponse({ error: "invalid_notification" }, 400);
+  }
+
+  const serviceAccountJsonBase64 = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON_B64");
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const projectId = Deno.env.get("FIREBASE_PROJECT_ID");
+  if (!serviceAccountJsonBase64 || !supabaseUrl || !serviceRoleKey || !projectId) {
+    return jsonResponse({ error: "push_not_configured" }, 503);
+  }
+
+  let serviceAccount: ServiceAccount;
+  try {
+    const serviceAccountJson = new TextDecoder().decode(
+      Uint8Array.from(atob(serviceAccountJsonBase64), (character) => character.charCodeAt(0)),
+    );
+    serviceAccount = JSON.parse(serviceAccountJson) as ServiceAccount;
+  } catch {
+    return jsonResponse({ error: "invalid_service_account" }, 503);
+  }
+  if (!serviceAccount.client_email || !serviceAccount.private_key || serviceAccount.project_id !== projectId) {
+    return jsonResponse({ error: "invalid_service_account" }, 503);
+  }
+
+  try {
+    const tokens = await readDeviceTokens(supabaseUrl, serviceRoleKey, notification.user_id);
+    if (tokens.length === 0) return jsonResponse({ sent: 0, failed: 0 }, 200);
+
+    const accessToken = await getAccessToken(serviceAccount);
+    const outcomes = await Promise.all(
+      tokens.map((token) => sendNotification(projectId, accessToken, token, notification, supabaseUrl, serviceRoleKey)),
+    );
+    return jsonResponse({
+      sent: outcomes.filter((success) => success).length,
+      failed: outcomes.filter((success) => !success).length,
+    }, 200);
+  } catch {
+    return jsonResponse({ error: "push_delivery_failed" }, 502);
+  }
+});
+
+async function readDeviceTokens(url: string, key: string, userId: string): Promise<string[]> {
+  const endpoint = new URL(`${url}/rest/v1/device_tokens`);
+  endpoint.searchParams.set("select", "token");
+  endpoint.searchParams.set("user_id", `eq.${userId}`);
+  const response = await fetch(endpoint, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  if (!response.ok) throw new Error("token_lookup_failed");
+  const rows = await response.json() as Array<{ token?: string }>;
+  return rows.map((row) => row.token).filter((token): token is string => typeof token === "string");
+}
+
+async function sendNotification(
+  projectId: string,
+  accessToken: string,
+  token: string,
+  record: NotificationRecord,
+  supabaseUrl: string,
+  serviceRoleKey: string,
+): Promise<boolean> {
+  const response = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title: record.title, body: record.body },
+          data: {
+            notification_id: record.id,
+            target: record.target ?? "",
+            target_id: record.target_id ?? "",
+          },
+          android: {
+            priority: "HIGH",
+            notification: { channel_id: "erea_orders" },
+          },
+          apns: { payload: { aps: { sound: "default" } } },
+        },
+      }),
+    },
+  );
+
+  if (response.ok) return true;
+  if (response.status === 404) {
+    await removeInvalidToken(supabaseUrl, serviceRoleKey, token);
+  } else if (response.status === 400) {
+    const failure = await response.json().catch(() => null) as {
+      error?: { details?: Array<{ errorCode?: string }> };
+    } | null;
+    if (failure?.error?.details?.some((detail) => detail.errorCode === "UNREGISTERED")) {
+      await removeInvalidToken(supabaseUrl, serviceRoleKey, token);
+    }
+  }
+  return false;
+}
+
+async function removeInvalidToken(url: string, key: string, token: string): Promise<void> {
+  const endpoint = new URL(`${url}/rest/v1/device_tokens`);
+  endpoint.searchParams.set("token", `eq.${token}`);
+  await fetch(endpoint, {
+    method: "DELETE",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "return=minimal",
+    },
+  });
+}
+
+async function getAccessToken(serviceAccount: ServiceAccount): Promise<string> {
+  if (cachedAccessToken && accessTokenExpiresAt > Date.now() + 60_000) {
+    return cachedAccessToken;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64Url(JSON.stringify({
+    iss: serviceAccount.client_email,
+    scope: FCM_SCOPE,
+    aud: OAUTH_URL,
+    iat: now,
+    exp: now + 3600,
+  }));
+  const unsignedJwt = `${header}.${claims}`;
+  const privateKeyPem = serviceAccount.private_key
+    .replace("-----BEGIN PRIVATE KEY-----", "")
+    .replace("-----END PRIVATE KEY-----", "")
+    .replaceAll(/\s/g, "");
+  const privateKeyBytes = Uint8Array.from(atob(privateKeyPem), (character) => character.charCodeAt(0));
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8",
+    privateKeyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, encoder.encode(unsignedJwt));
+  const assertion = `${unsignedJwt}.${base64UrlBytes(new Uint8Array(signature))}`;
+
+  const response = await fetch(OAUTH_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+  if (!response.ok) throw new Error("google_oauth_failed");
+  const result = await response.json() as { access_token?: string; expires_in?: number };
+  if (!result.access_token) throw new Error("google_oauth_failed");
+
+  cachedAccessToken = result.access_token;
+  accessTokenExpiresAt = Date.now() + (result.expires_in ?? 3600) * 1000;
+  return cachedAccessToken;
+}
+
+function base64Url(value: string): string {
+  return base64UrlBytes(encoder.encode(value));
+}
+
+function base64UrlBytes(value: Uint8Array): string {
+  let binary = "";
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function constantTimeEqual(left: string, right: string): boolean {
+  const leftBytes = encoder.encode(left);
+  const rightBytes = encoder.encode(right);
+  let difference = leftBytes.length ^ rightBytes.length;
+  const length = Math.max(leftBytes.length, rightBytes.length);
+  for (let index = 0; index < length; index++) {
+    difference |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
+  }
+  return difference === 0;
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}

@@ -7,6 +7,7 @@ import '../../../ui.dart';
 import '../../../order_page.dart';
 import 'request_page.dart';
 import 'salons_page.dart';
+import 'service_detail_page.dart';
 
 class ClientHome extends StatefulWidget {
   const ClientHome({super.key});
@@ -46,9 +47,10 @@ class _ClientHomeState extends State<ClientHome> {
           onRefresh: () => app(context).refresh(forceWait: true),
           color: ReaColors.yellow,
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             children: [
-            // Commande active en cours (Bannière interactive prioritaire)
+            // Commande active en cours (bannière interactive prioritaire)
             if (state.currentOrder != null) ...[
               GestureDetector(
                 onTap: () => open(context, OrderPage(state.currentOrder!['id'])),
@@ -155,7 +157,7 @@ class _ClientHomeState extends State<ClientHome> {
               const SizedBox(height: 18),
             ],
 
-            // En-tête Salutation & Ville
+            // En-tête salutation et ville
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -183,15 +185,19 @@ class _ClientHomeState extends State<ClientHome> {
                             color: ReaColors.yellow,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            'Kinshasa · 24 Communes desservies',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              color: isDark
-                                  ? const Color(0xFF9CA3AF)
-                                  : ReaColors.textMuted,
-                              fontWeight: FontWeight.w500,
+                          Expanded(
+                            child: Text(
+                              'Kinshasa · 24 communes desservies',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF9CA3AF)
+                                    : ReaColors.textMuted,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
@@ -242,11 +248,11 @@ class _ClientHomeState extends State<ClientHome> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
             // Filtre rapide Communes de Kinshasa
             SizedBox(
-              height: 34,
+              height: 28,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: kKinshasaCommunes.length,
@@ -258,7 +264,7 @@ class _ClientHomeState extends State<ClientHome> {
                     onTap: () => setState(() => selectedCommune = commune),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: isSelected
@@ -266,7 +272,7 @@ class _ClientHomeState extends State<ClientHome> {
                             : (isDark
                                 ? const Color(0xFF222226)
                                 : const Color(0xFFF3F4F6)),
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isSelected
                               ? ReaColors.yellow
@@ -295,14 +301,15 @@ class _ClientHomeState extends State<ClientHome> {
                 },
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
 
             // Titre section Services
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
-                  tr('Réserver une prestation'),
+                  tr('Nos services'),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
                     fontSize: 17,
@@ -311,203 +318,198 @@ class _ClientHomeState extends State<ClientHome> {
                   ),
                 ),
                 Text(
-                  tr('Prix garanti'),
+                  tr('Voir tout'),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontFamily: 'Inter',
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: ReaColors.yellow,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
-            // 3 Cartes de Service Premium
+            // Nos services — 3 cartes carrées côte à côte (pas de scroll)
             Row(
               children: [
                 Expanded(
-                  child: ReaServiceCard(
-                    title: tr('Coiffure\nhomme'),
+                  child: _ServicePhotoCard(
+                    title: 'Coiffure homme',
                     subtitle: 'Dès 10 000 FC',
-                    icon: Icons.content_cut,
-                    isSelected: false,
-                    onTap: state.currentOrder != null
-                        ? () {}
-                        : () => open(
-                              context,
-                              const RequestPage(service: 'coiffure_homme'),
-                            ),
+                    imagePath: 'packages/erea_mobile/assets/images/services/coiffure_homme.png',
+                    blocked: state.currentOrder != null,
+                    onTap: () => open(context, const ServiceDetailPage(service: 'coiffure_homme')),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: ReaServiceCard(
-                    title: tr('Nails\nmanucure'),
+                  child: _ServicePhotoCard(
+                    title: 'Manucure',
                     subtitle: 'Dès 15 000 FC',
-                    icon: Icons.back_hand_outlined,
-                    isSelected: false,
-                    onTap: state.currentOrder != null
-                        ? () {}
-                        : () => open(
-                              context,
-                              const RequestPage(service: 'nails'),
-                            ),
+                    imagePath: 'packages/erea_mobile/assets/images/services/nails.png',
+                    blocked: state.currentOrder != null,
+                    onTap: () => open(context, const ServiceDetailPage(service: 'nails')),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: ReaServiceCard(
-                    title: tr('Make-up\nbeauté'),
+                  child: _ServicePhotoCard(
+                    title: 'Maquillage',
                     subtitle: 'Dès 30 000 FC',
-                    icon: Icons.brush_outlined,
-                    isSelected: false,
-                    onTap: state.currentOrder != null
-                        ? () {}
-                        : () => open(
-                              context,
-                              const RequestPage(service: 'makeup'),
-                            ),
+                    imagePath: 'packages/erea_mobile/assets/images/services/makeup.png',
+                    blocked: state.currentOrder != null,
+                    onTap: () => open(context, const ServiceDetailPage(service: 'makeup')),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
-            // Bannière Express Domicile Kinshasa avec style haut de gamme
+            // Bannière Express Domicile Kinshasa compacte & percutante
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFF141416), Color(0xFF27272A)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isDark ? const Color(0xFF333339) : Colors.transparent,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.16),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: ReaColors.yellow.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'EXPRESS KINSHASA · 24 COMMUNES',
-                          style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: ReaColors.yellow,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                      const Row(
-                        children: [
-                          Icon(Icons.shield_outlined, size: 14, color: ReaColors.yellow),
-                          SizedBox(width: 4),
-                          Text(
-                            '100% Vérifié',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFD4D4D8),
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: ReaColors.yellow.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.electric_bolt_rounded,
+                      color: ReaColors.yellow,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 3,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ReaColors.yellow.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'EXPRESS 24 COMMUNES',
+                                style: TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: ReaColors.yellow,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr('Un artisan certifié chez vous ou au salon'),
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr(
-                      'Tarif kilométrique transparent, sans frais cachés. Réglez en espèces directement à la fin.',
-                    ),
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      color: Color(0xFFA1A1AA),
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ReaButton(
-                          label: tr('Commander à domicile'),
-                          icon: Icons.home_outlined,
-                          height: 44,
-                          onPressed: state.currentOrder != null
-                              ? null
-                              : () => open(
-                                    context,
-                                    const RequestPage(service: 'coiffure_homme'),
-                                  ),
+                            const Text(
+                              '· 100% vérifié',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFFD4D4D8),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => open(
-                          context,
-                          const SalonsPage(
-                            service: 'coiffure_homme',
-                            currency: 'CDF',
+                        const SizedBox(height: 3),
+                        Text(
+                          tr('Artisan certifié à votre porte'),
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
                           ),
                         ),
-                        icon: const Icon(Icons.storefront_outlined, size: 16),
-                        label: Text(tr('Salons')),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFF4B5563)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: state.currentOrder != null
+                        ? null
+                        : () => open(
+                              context,
+                              const RequestPage(service: 'coiffure_homme'),
+                            ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: ReaColors.yellow,
+                      foregroundColor: ReaColors.black,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.home_outlined,
+                          size: 14,
+                          color: ReaColors.black,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          tr('Commander'),
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: ReaColors.black,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-
+            const SizedBox(height: 14),
             // Carte Interactive des Professionnels autour de vous
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 Text(
                   tr('Artisans actifs autour de vous'),
@@ -548,11 +550,12 @@ class _ClientHomeState extends State<ClientHome> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            const EreaMap(label: 'La beauté près de vous à Kinshasa'),
+            const SizedBox(height: 8),
+            // Artisans actifs — liste horizontale scrollable
+            _ActiveProsRow(),
             const SizedBox(height: 22),
 
-            // 3 Étapes "Comment ça marche"
+            // 3 étapes « Comment ça marche »
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -575,33 +578,32 @@ class _ClientHomeState extends State<ClientHome> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _stepRow(
+                  _HowItWorksStep(
                     step: '1',
                     title: 'Choisissez votre service et votre lieu',
-                    subtitle: 'À domicile ou dans un salon partenaire à Kinshasa.',
+                    subtitle: 'A domicile ou dans un salon partenaire a Kinshasa.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 12),
-                  _stepRow(
+                  _HowItWorksStep(
                     step: '2',
-                    title: 'Devis instantané garanti',
-                    subtitle: 'Prix fixe calculé à la distance. Pas de surprise.',
+                    title: 'Devis instantane garanti',
+                    subtitle: 'Prix fixe calcule a la distance. Pas de surprise.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 12),
-                  _stepRow(
+                  _HowItWorksStep(
                     step: '3',
-                    title: 'Paiement en espèces après la prestation',
-                    subtitle: 'Réglez directement votre artisan une fois satisfait.',
+                    title: 'Paiement en especes apres la prestation',
+                    subtitle: 'Reglez directement votre artisan une fois satisfait.',
                     isDark: isDark,
-                    isLast: true,
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
 
-            // Bandeau de Réassurance Finale
+            // Bandeau de réassurance finale
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -621,7 +623,7 @@ class _ClientHomeState extends State<ClientHome> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      tr('Prestations vérifiées · Artisans formés aux règles d’hygiène kinoises.'),
+                      tr('Prestations verifiees - Artisans formes aux regles hygiene kinoises.'),
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
@@ -642,14 +644,316 @@ class _ClientHomeState extends State<ClientHome> {
       },
     );
   }
+}
 
-  Widget _stepRow({
-    required String step,
-    required String title,
-    required String subtitle,
-    required bool isDark,
-    bool isLast = false,
-  }) {
+
+// ─────────────────────────────────────────────────────────────
+// Carte service avec photo en arrière-plan
+// ─────────────────────────────────────────────────────────────
+class _ServicePhotoCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String imagePath;
+  final bool blocked;
+  final VoidCallback onTap;
+
+  const _ServicePhotoCard({
+    required this.title,
+    required this.subtitle,
+    required this.imagePath,
+    required this.blocked,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: blocked ? null : onTap,
+      child: AspectRatio(
+        aspectRatio: 1.0, // Carré 1:1
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                imagePath,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: const Color(0xFF27272A),
+                  child: const Icon(Icons.image_outlined,
+                      color: Colors.white54, size: 32),
+                ),
+              ),
+              // Gradient overlay bas
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xDD000000)],
+                    stops: [0.45, 1.0],
+                  ),
+                ),
+              ),
+              if (blocked)
+                Container(color: Colors.black.withValues(alpha: 0.4)),
+              // Texte bas
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: ReaColors.yellow,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Artisans actifs — liste horizontale
+// ─────────────────────────────────────────────────────────────
+class _ActiveProsRow extends StatefulWidget {
+  const _ActiveProsRow();
+
+  @override
+  State<_ActiveProsRow> createState() => _ActiveProsRowState();
+}
+
+class _ActiveProsRowState extends State<_ActiveProsRow> {
+  List<Map<String, dynamic>> _pros = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchActivePros();
+  }
+
+  Future<void> _fetchActivePros() async {
+    try {
+      final result = await app(context).repository.rpc('get_active_pros', {});
+      if (mounted && result != null) {
+        setState(() {
+          _pros = (result as List).cast<Map<String, dynamic>>();
+          _loading = false;
+        });
+      } else if (mounted) {
+        setState(() => _loading = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (_loading) {
+      return SizedBox(
+        height: 90,
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: ReaColors.yellow,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_pros.isEmpty) {
+      return Container(
+        height: 72,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF9FAFB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          tr('Aucun artisan actif pour le moment'),
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 90,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: _pros.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, idx) {
+          final pro = _pros[idx];
+          final name = pro['display_name']?.toString() ?? 'Artisan';
+          final commune = pro['commune']?.toString() ?? 'Kinshasa';
+          final rating = (pro['avg_rating'] ?? 0.0).toStringAsFixed(1);
+          final avatarUrl = pro['avatar_url']?.toString();
+
+          return Container(
+            width: 130,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E1E22) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: ReaColors.yellow.withValues(alpha: 0.15),
+                      backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                          ? NetworkImage(avatarUrl)
+                          : null,
+                      child: avatarUrl == null || avatarUrl.isEmpty
+                          ? Text(
+                              name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontWeight: FontWeight.w800,
+                                color: ReaColors.yellow,
+                                fontSize: 14,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: ReaColors.success,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? ReaColors.white : ReaColors.black,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  commune,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                  ),
+                ),
+                const Spacer(),
+                Row(
+                  children: [
+                    const Icon(Icons.star_rounded,
+                        size: 12, color: ReaColors.yellow),
+                    const SizedBox(width: 3),
+                    Text(
+                      rating,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? ReaColors.white : ReaColors.black,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      tr('En ligne'),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: ReaColors.success,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Étape « Comment ça marche »
+// ─────────────────────────────────────────────────────────────
+class _HowItWorksStep extends StatelessWidget {
+  final String step;
+  final String title;
+  final String subtitle;
+  final bool isDark;
+
+  const _HowItWorksStep({
+    required this.step,
+    required this.title,
+    required this.subtitle,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

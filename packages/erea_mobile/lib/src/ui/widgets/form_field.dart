@@ -12,6 +12,9 @@ class Field extends StatefulWidget {
   final IconData? icon;
   final String? hint;
   final String? Function(String?)? validator;
+  final TextCapitalization textCapitalization;
+  final String? helperText;
+  final bool readOnly;
 
   const Field(
     this.label,
@@ -24,6 +27,9 @@ class Field extends StatefulWidget {
     this.icon,
     this.hint,
     this.validator,
+    this.textCapitalization = TextCapitalization.none,
+    this.helperText,
+    this.readOnly = false,
   });
 
   @override
@@ -48,6 +54,8 @@ class _FieldState extends State<Field> {
       child: TextFormField(
         controller: widget.controller,
         keyboardType: widget.keyboard,
+        readOnly: widget.readOnly,
+        textCapitalization: widget.textCapitalization,
         obscureText: _obscured,
         maxLines: widget.secret ? 1 : widget.lines,
         textInputAction: widget.lines > 1
@@ -61,6 +69,12 @@ class _FieldState extends State<Field> {
         decoration: InputDecoration(
           labelText: tr(widget.label),
           hintText: widget.hint,
+          helperText: widget.helperText != null ? tr(widget.helperText!) : null,
+          helperMaxLines: 2,
+          helperStyle: TextStyle(
+            fontSize: 11.5,
+            color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+          ),
           prefixIcon: widget.icon != null
               ? Icon(
                   widget.icon,

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../controller.dart';
 import '../../domain.dart';
+import '../../push_notifications.dart';
 import '../../ui.dart';
 import '../../pro_pages.dart';
 import 'edit_profile_page.dart';
@@ -290,7 +291,7 @@ class ProfilePage extends StatelessWidget {
                     action: 'Se déconnecter',
                   );
                   if (confirmed == true && context.mounted) {
-                    await controller.repository.db.auth.signOut();
+                    await signOutErea();
                   }
                 },
               ),
@@ -301,7 +302,7 @@ class ProfilePage extends StatelessWidget {
             // Mention de version
             Center(
               child: Text(
-                'eREA Client v2.0.1 · Kinshasa',
+                'eREA Client v1.0.0 · Kinshasa',
                 style: TextStyle(
                   fontSize: 11,
                   color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
