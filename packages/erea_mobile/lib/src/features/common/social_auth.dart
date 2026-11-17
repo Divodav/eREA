@@ -26,6 +26,9 @@ class SocialAuth {
     'GOOGLE_IOS_PRO_CLIENT_ID',
     defaultValue: '502233065175-s4qd8c4rs54gkvejo9fkgijg9m6gule9.apps.googleusercontent.com',
   );
+  static final _googleClientIdPattern = RegExp(
+    r'^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$',
+  );
 
   static const _appleOAuthOnAndroid = bool.fromEnvironment(
     'APPLE_OAUTH_ANDROID_ENABLED',
@@ -42,9 +45,10 @@ class SocialAuth {
     final iosClientId = product == Product.pro
         ? _googleIosProClientId
         : _googleIosClientId;
-    if (_googleWebClientId.isEmpty || (Platform.isIOS && iosClientId.isEmpty)) {
+    if (!_googleClientIdPattern.hasMatch(_googleWebClientId) ||
+        (Platform.isIOS && !_googleClientIdPattern.hasMatch(iosClientId))) {
       throw const AuthException(
-        'La configuration Google de cette application est incomplète.',
+        'La configuration Google de cette application est invalide. Réinstallez une version configurée par eREA.',
       );
     }
 
@@ -56,11 +60,20 @@ class SocialAuth {
       );
     }
     _googleConfiguration = configuration;
-    _googleInitialization ??= GoogleSignIn.instance.initialize(
-      clientId: nativeClientId,
-      serverClientId: _googleWebClientId,
-    );
-    await _googleInitialization;
+    final initialization = _googleInitialization ??= GoogleSignIn.instance
+        .initialize(
+          clientId: nativeClientId,
+          serverClientId: _googleWebClientId,
+        );
+    try {
+      await initialization;
+    } catch (_) {
+      if (identical(_googleInitialization, initialization)) {
+        _googleInitialization = null;
+        _googleConfiguration = null;
+      }
+      rethrow;
+    }
 
     try {
       final account = await GoogleSignIn.instance.authenticate();
@@ -80,7 +93,11 @@ class SocialAuth {
         accessToken: accessToken,
       );
     } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) return;
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw StateError(
+          'Google a interrompu la connexion. Si vous venez de choisir un compte, la configuration Android de cette version doit être vérifiée.',
+        );
+      }
       rethrow;
     }
   }
@@ -128,7 +145,11 @@ class SocialAuth {
         nonce: hashedNonce,
       );
     } on SignInWithAppleAuthorizationException catch (error) {
-      if (error.code == AuthorizationErrorCode.canceled) return;
+      if (error.code == AuthorizationErrorCode.canceled) {
+        throw StateError(
+          'Apple a interrompu la connexion. Si vous venez de choisir un compte, vérifiez la configuration Sign in with Apple de cette application.',
+        );
+      }
       rethrow;
     }
     final idToken = credential.identityToken;

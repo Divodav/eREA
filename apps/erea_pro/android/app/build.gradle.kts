@@ -34,11 +34,16 @@ fun releasePublicConfigReady(): Boolean {
     }.toMap()
     val url = defines["SUPABASE_URL"].orEmpty()
     val key = defines["SUPABASE_PUBLISHABLE_KEY"].orEmpty()
+    val googleWebClientId = defines["GOOGLE_WEB_CLIENT_ID"].orEmpty()
+    val googleWebClientIdReady = Regex(
+        "^[0-9]+-[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com$"
+    ).matches(googleWebClientId)
     val mapsEnabled = defines["GOOGLE_MAPS_ENABLED"].toBoolean()
     val mapsKeyReady = !mapsEnabled || !System.getenv("EREA_GOOGLE_MAPS_ANDROID_KEY").isNullOrBlank()
     return defines["APP_ENV"] == "production" &&
         url == "https://jlhxekawyooctjoigbbe.supabase.co" &&
         key.startsWith("sb_publishable_") &&
+        googleWebClientIdReady &&
         mapsKeyReady
 }
 
