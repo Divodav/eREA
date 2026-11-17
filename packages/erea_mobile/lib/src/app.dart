@@ -22,9 +22,7 @@ Future<void> startErea(Product product) async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   const url = String.fromEnvironment('SUPABASE_URL');
-  const key = String.fromEnvironment(
-    'SUPABASE_PUBLISHABLE_KEY',
-  );
+  const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   if (url != 'https://jlhxekawyooctjoigbbe.supabase.co' ||
       !key.startsWith('sb_publishable_')) {
@@ -78,22 +76,44 @@ class AppGate extends StatelessWidget {
     builder: (context, state) {
       if (!state.ready) {
         return ReaAnimatedSplash(
-          title: app(context).product == Product.pro ? 'eREA Pro' : 'eREA Client',
+          title: app(context).product == Product.pro
+              ? 'eREA Pro'
+              : 'eREA Client',
         );
       }
-      if (!state.onboardingSeen) return const OnboardingPage();
-      if (state.profile == null &&
-          app(context).repository.db.auth.currentUser != null &&
-          state.error != null) {
+      final hasSession = app(context).repository.db.auth.currentUser != null;
+      if (hasSession && state.profile == null) {
+        final offline = state.offline;
+        final failed = state.error != null && state.error!.trim().isNotEmpty;
         return Screen(
-          'Connexion indisponible',
+          failed
+              ? offline
+                    ? 'Pas de connexion'
+                    : 'Connexion indisponible'
+              : 'Préparation de votre compte',
           child: Info(
-            'Impossible de charger votre compte',
-            state.error!,
+            failed
+                ? offline
+                      ? 'Pas de connexion'
+                      : 'Impossible de charger votre compte'
+                : 'Connexion réussie. Chargement de votre profil…',
+            failed
+                ? state.error!
+                : 'Votre session est active. Nous préparons votre espace eREA.',
+            icon: failed
+                ? offline
+                      ? Icons.cloud_off_rounded
+                      : Icons.info_outline
+                : Icons.hourglass_top_rounded,
             action: Column(
               children: [
-                ActionButton('Réessayer', onPressed: app(context).refresh),
-                const SizedBox(height: 8),
+                if (failed)
+                  ActionButton('Réessayer', onPressed: app(context).refresh)
+                else
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator(),
+                  ),
                 TextButton(
                   onPressed: () => app(context).repository.db.auth.signOut(),
                   child: Text(tr('Se déconnecter')),
@@ -102,6 +122,9 @@ class AppGate extends StatelessWidget {
             ),
           ),
         );
+      }
+      if (!hasSession && !state.onboardingSeen) {
+        return const OnboardingPage();
       }
       if (state.profile == null) return const AuthPage();
       if (state.recovering) return const PasswordPage(update: true);
@@ -146,8 +169,8 @@ class AppGate extends StatelessWidget {
         final roleLabel = role == 'pro'
             ? 'Prestataire eREA Pro'
             : role == 'admin'
-                ? 'Administrateur eREA'
-                : 'Client eREA';
+            ? 'Administrateur eREA'
+            : 'Client eREA';
         final targetApp = expected == 'pro' ? 'eREA Pro' : 'eREA Client';
         return Screen(
           'Compte différent',
@@ -165,7 +188,36 @@ class AppGate extends StatelessWidget {
           (state.profile!['full_name'] ?? '').toString().length < 2 ||
           (expected == 'pro' && state.professional == null))
         return const EditProfilePage(requiredProfile: true);
-      return const AppShell();
+      return BlocListener<AppController, AppState>(
+        listenWhen: (previous, current) =>
+            current.error != null && current.error != previous.error,
+        listener: (context, current) {
+          final message = current.error!;
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              content: Text(
+                message,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12.5,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          );
+          final controller = app(context);
+          Future<void>.delayed(const Duration(milliseconds: 250), () {
+            if (controller.state.error == message) {
+              controller.dismissError();
+            }
+          });
+        },
+        child: const AppShell(),
+      );
     },
   );
 }
@@ -216,11 +268,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               Icons.history_outlined,
               Icons.person_outline,
             ]
-          : [
-              Icons.home_outlined,
-              Icons.history_outlined,
-              Icons.person_outline,
-            ];
+          : [Icons.home_outlined, Icons.history_outlined, Icons.person_outline];
       final selectedIcons = pro
           ? [
               Icons.home_rounded,
@@ -228,11 +276,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               Icons.history_rounded,
               Icons.person_rounded,
             ]
-          : [
-              Icons.home_rounded,
-              Icons.history_rounded,
-              Icons.person_rounded,
-            ];
+          : [Icons.home_rounded, Icons.history_rounded, Icons.person_rounded];
       return Stack(
         children: [
           Scaffold(
@@ -240,14 +284,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               title: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ReaLogo(
-                    height: 32,
-                    isDark: pro,
-                    heroTag: 'app_logo',
-                  ),
+                  ReaLogo(height: 32, isDark: pro, heroTag: 'app_logo'),
                   const SizedBox(width: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: pro
                           ? ReaColors.yellow.withValues(alpha: 0.18)
@@ -274,15 +317,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 ],
               ),
               actions: [
+                const ConnectionButton(),
                 IconButton(
                   tooltip: tr('Notifications'),
                   icon: Badge(
-                    isLabelVisible: state.notifications.any((n) => n['is_read'] != true),
+                    isLabelVisible: state.notifications.any(notificationUnread),
                     backgroundColor: ReaColors.yellow,
                     textColor: ReaColors.black,
                     label: Text(
-                      '${state.notifications.where((n) => n['is_read'] != true).length}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
+                      '${state.notifications.where(notificationUnread).length}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
+                      ),
                     ),
                     child: const Icon(Icons.notifications_none_outlined),
                   ),
@@ -291,14 +338,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               ],
             ),
             body: SafeArea(
-              child: Column(
-                children: [
-                  const ErrorStrip(),
-                  Expanded(
-                    child: IndexedStack(index: index, children: pages),
-                  ),
-                ],
-              ),
+              child: IndexedStack(index: index, children: pages),
             ),
             bottomNavigationBar: Container(
               decoration: BoxDecoration(

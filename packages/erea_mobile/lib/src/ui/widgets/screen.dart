@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:erea_ui/erea_ui.dart';
 
 import '../helpers.dart';
-import 'error_strip.dart';
+import 'connection_button.dart';
 
 class Screen extends StatelessWidget {
   final String title;
@@ -46,21 +46,12 @@ class Screen extends StatelessWidget {
               )
             : null,
         actions: [
+          const ConnectionButton(),
           if (action != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: action!,
-            ),
+            Padding(padding: const EdgeInsets.only(right: 8), child: action!),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const ErrorStrip(),
-            Expanded(child: child),
-          ],
-        ),
-      ),
+      body: SafeArea(child: child),
       bottomNavigationBar: bottom == null
           ? null
           : SafeArea(
@@ -70,13 +61,17 @@ class Screen extends StatelessWidget {
                   color: isDark ? ReaColors.darkCard : ReaColors.white,
                   border: Border(
                     top: BorderSide(
-                      color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
+                      color: isDark
+                          ? ReaColors.darkBorder
+                          : ReaColors.greyBorder,
                       width: 1,
                     ),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.3 : 0.04,
+                      ),
                       blurRadius: 10,
                       offset: const Offset(0, -3),
                     ),

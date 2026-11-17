@@ -32,6 +32,9 @@ Connexions.md
 # eREA Admin web dependencies and preview bundles
 apps/erea_admin/node_modules/
 apps/erea_admin/dist/
+apps/erea_web/node_modules/
+apps/erea_web/dist/
+dist_apk/
 
 # Local recovery snapshots, signing material and delivery bundles
 .rebuild-backup/
@@ -41,3 +44,4 @@ output/playwright/
 .playwright-cli/
 
 AuthKey_*.p8
+apps/erea_client/ios/Flutter/Secrets.xcconfig

@@ -80,5 +80,12 @@
 	</array>
 	<key>GIDClientID</key><string>502233065175-k6e02nq350j4rnrg144r8qr3il2q7p3o.apps.googleusercontent.com</string>
 	<key>GIDServerClientID</key><string>502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com</string>
+	<key>GoogleMapsApiKey</key><string>$(GOOGLE_MAPS_API_KEY)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>eREA utilise votre position pour trouver les professionnels et les salons proches de vous.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>eREA utilise l’appareil photo pour votre photo de profil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>eREA accède à vos photos pour votre photo de profil.</string>
 </dict>
 </plist>

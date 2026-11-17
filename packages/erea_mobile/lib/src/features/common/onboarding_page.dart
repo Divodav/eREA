@@ -12,314 +12,383 @@ class OnboardingPage extends StatefulWidget {
 }
 
 class _OnboardingPageState extends State<OnboardingPage> {
-  final PageController _pageController = PageController();
-  int _currentSlide = 0;
+  final _controller = PageController();
+  int _slide = 0;
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  void _onPageChanged(int index) {
-    HapticFeedback.selectionClick();
-    setState(() => _currentSlide = index);
+  void _next() {
+    if (_slide < 2) {
+      _controller.nextPage(
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    app(context).seenOnboarding();
   }
 
-  void _next() {
-    if (_currentSlide < 2) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOutCubic,
-      );
-    } else {
-      HapticFeedback.mediumImpact();
-      app(context).seenOnboarding();
-    }
+  void _skip() {
+    HapticFeedback.lightImpact();
+    app(context).seenOnboarding();
   }
 
   @override
   Widget build(BuildContext context) {
     final pro = app(context).product == Product.pro;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final slides = pro
-        ? [
-            _SlideData(
-              title: 'Recevez des clients près de vous',
-              subtitle:
-                  'Coiffure homme, Nails & Make-up. Développez votre clientèle partout à Kinshasa en toute sérénité.',
-              icon: Icons.content_cut_rounded,
-              badge: 'Kinshasa · 24 Communes',
-              tags: ['Demandes directes', 'Réseau certifié', 'Visibilité pro'],
-            ),
-            _SlideData(
-              title: 'Passez en Live quand vous êtes prêt',
-              subtitle:
-                  'Activez votre disponibilité en 1 clic. Vous décidez de vos horaires, vos prestations et vos déplacements.',
-              icon: Icons.bolt_rounded,
-              badge: 'Liberté totale',
-              tags: ['Statut Live 1-clic', 'À domicile ou salon', 'GPS intégré'],
-            ),
-            _SlideData(
-              title: 'Gardez le contrôle de votre wallet',
-              subtitle:
-                  'Rechargez facilement via M-Pesa, Orange Money, Airtel Money ou Afrimoney. Suivez vos commissions en toute clarté.',
-              icon: Icons.account_balance_wallet_rounded,
-              badge: 'Paiements locaux',
-              tags: ['Mobile Money RDC', 'Commissions transparentes', 'Historique détaillé'],
-            ),
-          ]
-        : [
-            _SlideData(
-              title: 'Coiffure, Nails & Make-up à la demande',
-              subtitle:
-                  'Commandez votre prestation beauté en quelques secondes. Un artisan certifié intervient chez vous ou vous accueille en salon.',
-              icon: Icons.auto_awesome_rounded,
-              badge: 'Kinshasa Beauté Pro',
-              tags: ['À domicile ou en salon', 'Artisans vérifiés', 'Kinshasa 24 communes'],
-            ),
-            _SlideData(
-              title: 'Suivez votre artisan en temps réel',
-              subtitle:
-                  'Visualisez l’arrivée de votre coiffeur ou esthéticienne en direct. Discutez simplement par WhatsApp dès validation.',
-              icon: Icons.location_on_rounded,
-              badge: 'Suivi transparent',
-              tags: ['Coordonnées protégées', 'WhatsApp direct', 'Ponctualité garantie'],
-            ),
-            _SlideData(
-              title: 'Prix fixe garanti & Paiement en espèces',
-              subtitle:
-                  'Le montant calculé au devis est ferme : aucune surprise. Réglez simplement en Francs Congolais (CDF) ou en Dollars (USD).',
-              icon: Icons.payments_rounded,
-              badge: 'Zéro surprise',
-              tags: ['Paiement cash à la fin', 'Double monnaie CDF / USD', 'Support 7j/7'],
-            ),
-          ];
+    final slides = _slides(pro);
 
     return Scaffold(
-      backgroundColor: isDark ? ReaColors.black : ReaColors.grey,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: ReaLogo(height: 30, isDark: isDark, heroTag: 'app_logo'),
-          ),
-        ),
-        leadingWidth: 140,
-        actions: [
-          TextButton(
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              app(context).seenOnboarding();
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: isDark ? ReaColors.yellow : ReaColors.black,
-            ),
-            child: Text(
-              tr('Passer'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+      backgroundColor: isDark ? ReaColors.black : Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: _onPageChanged,
-                itemCount: slides.length,
-                itemBuilder: (context, index) {
-                  final item = slides[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Glow icon illustration
-                        Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                ReaColors.yellow.withValues(alpha: 0.28),
-                                ReaColors.yellow.withValues(alpha: 0.04),
-                              ],
-                            ),
-                            border: Border.all(
-                              color: ReaColors.yellow.withValues(alpha: 0.45),
-                              width: 2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: ReaColors.yellow.withValues(alpha: 0.2),
-                                blurRadius: 32,
-                                spreadRadius: 6,
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            item.icon,
-                            size: 64,
-                            color: ReaColors.yellow,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Subtitle badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: ReaColors.yellow.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: ReaColors.yellow.withValues(alpha: 0.35),
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            tr(item.badge),
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              color: isDark ? ReaColors.yellow : const Color(0xFF854D0E),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-
-                        // Main Title
-                        Text(
-                          tr(item.title),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                            color: isDark ? ReaColors.white : ReaColors.black,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Subtitle
-                        Text(
-                          tr(item.subtitle),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14.5,
-                            height: 1.5,
-                            color: isDark
-                                ? const Color(0xFFD4D4D8)
-                                : ReaColors.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-
-                        // Tag Pills
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: item.tags.map((tag) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF222226)
-                                    : const Color(0xFFE5E7EB),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                tr(tag),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? const Color(0xFFE4E4E7)
-                                      : const Color(0xFF4B5563),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 12, 0),
+              child: Row(
+                children: [
+                  ReaLogo(height: 30, isDark: isDark, heroTag: 'app_logo'),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _skip,
+                    child: Text(
+                      tr('Passer'),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? const Color(0xFFA1A1AA)
+                            : ReaColors.textMuted,
+                      ),
                     ),
-                  );
-                },
+                  ),
+                ],
               ),
             ),
-
-            // Pagination Dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(slides.length, (index) {
-                final active = index == _currentSlide;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: active ? 28 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? ReaColors.yellow
-                        : (isDark
-                            ? const Color(0xFF333333)
-                            : const Color(0xFFD1D5DB)),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                );
-              }),
+            Expanded(
+              child: PageView.builder(
+                controller: _controller,
+                itemCount: slides.length,
+                onPageChanged: (index) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _slide = index);
+                },
+                itemBuilder: (context, index) => _SlideView(
+                  slide: slides[index],
+                  imageAsset: pro
+                      ? null
+                      : const [
+                          'assets/images/coiffure-homme.jpg',
+                          'assets/images/manucure.jpg',
+                          'assets/images/maquillage.jpg',
+                        ][index],
+                  isDark: isDark,
+                ),
+              ),
             ),
-            const SizedBox(height: 28),
-
-            // Next / Start Button
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(slides.length, (index) {
+                  final active = index == _slide;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: active ? 24 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: active
+                          ? ReaColors.yellow
+                          : (isDark
+                                ? const Color(0xFF333338)
+                                : const Color(0xFFE5E3DC)),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
               child: ReaButton(
-                label: tr(_currentSlide == 2 ? 'Commencer' : 'Suivant'),
-                icon: _currentSlide == 2
-                    ? Icons.check_circle_outline
+                label: tr(_slide == 2 ? 'Commencer' : 'Suivant'),
+                icon: _slide == 2
+                    ? Icons.check_rounded
                     : Icons.arrow_forward_rounded,
                 onPressed: _next,
               ),
             ),
-            const SizedBox(height: 12),
           ],
         ),
       ),
     );
   }
+
+  List<_Slide> _slides(bool pro) => pro
+      ? const [
+          _Slide(
+            eyebrow: 'ESPACE PROFESSIONNEL',
+            title: 'Plus de clients, moins de recherche',
+            body: 'Recevez les demandes beauté proches de vous, à Kinshasa. Vous choisissez vos prestations et vos horaires.',
+            feature: 'Demandes ciblées · Kinshasa',
+            icon: Icons.content_cut_rounded,
+          ),
+          _Slide(
+            eyebrow: 'DISPONIBILITÉ',
+            title: 'Vous décidez quand travailler',
+            body: 'Activez votre statut Live en un geste. Votre profil reste visible uniquement quand vous êtes disponible.',
+            feature: 'Live en 1 clic',
+            icon: Icons.bolt_rounded,
+          ),
+          _Slide(
+            eyebrow: 'VOTRE ACTIVITÉ',
+            title: 'Un suivi clair, un wallet maîtrisé',
+            body: 'Suivez vos courses, vos commissions et rechargez votre wallet via Mobile Money.',
+            feature: 'Mobile Money · CDF / USD',
+            icon: Icons.account_balance_wallet_rounded,
+          ),
+        ]
+      : const [
+          _Slide(
+            eyebrow: 'KINSHASA · BEAUTÉ',
+            title: 'La beauté vient à vous',
+            body: 'Coiffure, manucure et maquillage. Un professionnel vérifié, chez vous ou en salon.',
+            feature: 'À domicile ou en salon',
+            icon: Icons.auto_awesome_rounded,
+          ),
+          _Slide(
+            eyebrow: 'SUIVI EN DIRECT',
+            title: 'Suivez chaque étape',
+            body: 'Position, contact WhatsApp et arrivée : tout est clair jusqu’à la fin de la prestation.',
+            feature: 'Position · WhatsApp',
+            icon: Icons.location_on_rounded,
+          ),
+          _Slide(
+            eyebrow: 'PRIX TRANSPARENT',
+            title: 'Un prix clair, sans surprise',
+            body: 'Votre devis est calculé avant la commande. Vous réglez en espèces, en CDF ou en USD.',
+            feature: 'Paiement à la fin',
+            icon: Icons.payments_rounded,
+          ),
+        ];
 }
 
-class _SlideData {
+class _Slide {
+  final String eyebrow;
   final String title;
-  final String subtitle;
+  final String body;
+  final String feature;
   final IconData icon;
-  final String badge;
-  final List<String> tags;
 
-  const _SlideData({
+  const _Slide({
+    required this.eyebrow,
     required this.title,
-    required this.subtitle,
+    required this.body,
+    required this.feature,
     required this.icon,
-    required this.badge,
-    required this.tags,
   });
+}
+
+class _SlideView extends StatelessWidget {
+  final _Slide slide;
+  final String? imageAsset;
+  final bool isDark;
+
+  const _SlideView({
+    required this.slide,
+    required this.imageAsset,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.08,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (imageAsset != null)
+                    Image.asset(
+                      imageAsset!,
+                      fit: BoxFit.cover,
+                      frameBuilder: (context, child, frame, sync) {
+                        if (sync || frame != null) return child;
+                        return _FallbackVisual(
+                          icon: slide.icon,
+                          isDark: isDark,
+                        );
+                      },
+                      errorBuilder: (_, _, _) =>
+                          _FallbackVisual(icon: slide.icon, isDark: isDark),
+                    )
+                  else
+                    _FallbackVisual(icon: slide.icon, isDark: isDark),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0x99000000)],
+                        stops: [0.45, 1],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 14,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: ReaColors.yellow,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              tr(slide.eyebrow),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.7,
+                                color: ReaColors.black,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            tr(slide.title),
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 27,
+              height: 1.08,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              color: isDark ? ReaColors.white : ReaColors.black,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            tr(slide.body),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13.5,
+              height: 1.5,
+              color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 16,
+                color: ReaColors.yellow,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  tr(slide.feature),
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? const Color(0xFFD4D4D8)
+                        : ReaColors.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FallbackVisual extends StatelessWidget {
+  final IconData icon;
+  final bool isDark;
+
+  const _FallbackVisual({required this.icon, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? const [Color(0xFF2A2412), Color(0xFF18181B)]
+              : const [Color(0xFFFFF4C2), Color(0xFFF7F4EC)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -28,
+            top: -24,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ReaColors.yellow.withValues(alpha: 0.18),
+              ),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(
+                color: ReaColors.yellow,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: ReaColors.yellow.withValues(alpha: 0.3),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Icon(icon, size: 42, color: ReaColors.black),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

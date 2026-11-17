@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class Countdown extends StatefulWidget {
   final String expires;
-  const Countdown(this.expires, {super.key});
+  final TextStyle? style;
+  const Countdown(this.expires, {super.key, this.style});
 
   @override
   State<Countdown> createState() => _CountdownState();
@@ -37,7 +39,7 @@ class _CountdownState extends State<Countdown> {
     return Center(
       child: Text(
         '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-        style: Theme.of(context).textTheme.headlineMedium,
+        style: widget.style ?? Theme.of(context).textTheme.headlineMedium,
       ),
     );
   }

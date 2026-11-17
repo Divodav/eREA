@@ -1,141 +1,486 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../domain.dart';
 import '../../../ui.dart';
 import '../../../order_page.dart';
 
-class OfferOverlay extends StatelessWidget {
+class OfferOverlay extends StatefulWidget {
   final Json offer;
   const OfferOverlay(this.offer, {super.key});
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black.withValues(alpha: 0.88),
-    child: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: ReaCard(
-              padding: const EdgeInsets.all(24),
-              borderColor: ReaColors.yellow,
-              hasGlow: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: ReaColors.yellow.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.notifications_active,
-                      color: ReaColors.yellow,
-                      size: 32,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    tr('Nouvelle demande reçue !'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Countdown('${offer['expires_at']}'),
-                  const SizedBox(height: 20),
+  State<OfferOverlay> createState() => _OfferOverlayState();
+}
 
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF141418),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: ReaColors.darkBorder),
+class _OfferOverlayState extends State<OfferOverlay> {
+  Timer? _timer;
+  int _remaining = 0;
+  String? _action;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant OfferOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ('${oldWidget.offer['id']}' != '${widget.offer['id']}') {
+      _action = null;
+      _error = null;
+      _startTimer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _remaining = _secondsLeft();
+    if (_remaining <= 0) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final left = _secondsLeft();
+      setState(() => _remaining = left);
+      if (left <= 0) _timer?.cancel();
+    });
+  }
+
+  int _secondsLeft() {
+    final expiry = DateTime.tryParse('${widget.offer['expires_at']}');
+    if (expiry == null) return 0;
+    final seconds = expiry.difference(DateTime.now()).inSeconds;
+    return seconds < 0 ? 0 : seconds;
+  }
+
+  bool get _expired => _remaining <= 0;
+
+  Future<void> _respond(bool accept) async {
+    if (_action != null || _expired) return;
+    setState(() {
+      _action = accept ? 'accept' : 'refuse';
+      _error = null;
+    });
+
+    var completed = false;
+    final result = await app(context).perform(() async {
+      final response = await app(context).repository.rpc('respond_offer', {
+        'p_offer': widget.offer['id'],
+        'p_accept': accept,
+      });
+      completed = true;
+      return response;
+    });
+    if (!mounted) return;
+
+    if (!completed) {
+      setState(() {
+        _action = null;
+        _error =
+            app(context).state.error ??
+            tr('Impossible de répondre à cette demande.');
+      });
+      return;
+    }
+
+    setState(() => _action = null);
+    if (accept && result is String) {
+      open(context, OrderPage(result));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final service = '${widget.offer['service_type']}';
+    final mode = widget.offer['travel_option'] == 'pro_moves'
+        ? 'À domicile'
+        : 'Au salon';
+    final amount = _number(widget.offer['amount']);
+    final snapshotRate = widget.offer['commission_rate'];
+    final snapshotCommission = widget.offer['commission_amount'];
+    final rate = snapshotRate is num
+        ? snapshotRate.toDouble()
+        : _number(app(context).state.settings?['commission_rate']);
+    final commission = snapshotCommission is num
+        ? snapshotCommission.toDouble()
+        : amount * rate;
+    final net = amount - commission;
+    final rateLabel = (rate * 100)
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'\.?0+$'), '')
+        .replaceAll('.', ',');
+    final distance = _distance(widget.offer['distance_km']);
+
+    return Material(
+      color: Colors.black.withValues(alpha: 0.82),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: isDark ? ReaColors.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: ReaColors.yellow.withValues(alpha: 0.55),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: ReaColors.yellow.withValues(alpha: 0.12),
+                      blurRadius: 32,
+                      offset: const Offset(0, 10),
                     ),
-                    child: Column(
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Detail('Service', tr(serviceName(offer['service_type']))),
-                        Detail(
-                          'Modalité',
-                          tr(
-                            offer['travel_option'] == 'pro_moves'
-                                ? 'À domicile'
-                                : 'Au salon',
+                        Expanded(
+                          child: Text(
+                            tr('NOUVELLE DEMANDE'),
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                              color: isDark
+                                  ? ReaColors.yellow
+                                  : const Color(0xFF7A5200),
+                            ),
                           ),
                         ),
-                        Detail('Distance estimée', '${offer['distance_km']} km'),
-                        const Divider(height: 20),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              tr('Montant à encaisser :'),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: ReaColors.textMuted,
-                              ),
+                        _TimerPill(remaining: _remaining, expired: _expired),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      tr(
+                        _expired
+                            ? 'Demande expirée'
+                            : 'Une prestation vous attend',
+                      ),
+                      style: TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 21,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: isDark ? ReaColors.white : ReaColors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      tr(
+                        _expired
+                            ? 'Cette demande n’est plus disponible.'
+                            : 'Répondez avant la fin du compte à rebours.',
+                      ),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFF9CA3AF)
+                            : ReaColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF26262B)
+                            : const Color(0xFFF7F4EC),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: ReaColors.yellow.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(11),
                             ),
-                            Text(
-                              money(offer['amount'], offer['currency']),
-                              style: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: ReaColors.yellow,
-                              ),
+                            child: Icon(
+                              _serviceIcon(service),
+                              color: isDark
+                                  ? ReaColors.yellow
+                                  : const Color(0xFF7A5200),
+                              size: 21,
                             ),
-                          ],
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr(serviceName(service)),
+                                  style: TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? ReaColors.white
+                                        : ReaColors.black,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$mode${distance == null ? '' : ' · $distance'}',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 10.5,
+                                    color: isDark
+                                        ? const Color(0xFF9CA3AF)
+                                        : ReaColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF26262B)
+                            : const Color(0xFFF7F4EC),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: [
+                          _MoneyRow(
+                            label: 'Montant client',
+                            value: money(amount, widget.offer['currency']),
+                            isDark: isDark,
+                            strong: true,
+                          ),
+                          const SizedBox(height: 7),
+                          _MoneyRow(
+                            label: 'Commission eREA · $rateLabel %',
+                            value:
+                                '−${money(commission, widget.offer['currency'])}',
+                            isDark: isDark,
+                          ),
+                          const SizedBox(height: 7),
+                          _MoneyRow(
+                            label: 'Net estimé après commission',
+                            value: money(net, widget.offer['currency']),
+                            isDark: isDark,
+                            highlight: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 11),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 14,
+                          color: isDark
+                              ? const Color(0xFF71717A)
+                              : ReaColors.textSubtle,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            tr(
+                              'L’adresse exacte sera affichée après acceptation.',
+                            ),
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10,
+                              height: 1.35,
+                              color: isDark
+                                  ? const Color(0xFF71717A)
+                                  : ReaColors.textSubtle,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-
-                  const SizedBox(height: 12),
-                  Text(
-                    tr('L’adresse exacte vous sera affichée dès l’acceptation.'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11, color: ReaColors.textMuted),
-                  ),
-                  const SizedBox(height: 24),
-
-                  ReaButton(
-                    label: tr('Accepter la course'),
-                    icon: Icons.check,
-                    onPressed: () async {
-                      final result = await app(context).perform(
-                        () => app(context).repository.rpc('respond_offer', {
-                          'p_offer': offer['id'],
-                          'p_accept': true,
-                        }),
-                      );
-                      if (result != null && context.mounted) {
-                        open(context, OrderPage(result as String));
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  ReaButton(
-                    label: tr('Refuser'),
-                    isSecondary: true,
-                    onPressed: () => app(context).perform(
-                      () => app(context).repository.rpc('respond_offer', {
-                        'p_offer': offer['id'],
-                        'p_accept': false,
-                      }),
-                    ),
-                  ),
-                ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          height: 1.35,
+                          color: ReaColors.error,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (_expired)
+                      ReaButton(label: tr('Demande expirée'), onPressed: null)
+                    else
+                      ReaButton(
+                        label: tr('Accepter la demande'),
+                        icon: Icons.check_rounded,
+                        isLoading: _action == 'accept',
+                        onPressed: _action == null
+                            ? () => _respond(true)
+                            : null,
+                      ),
+                    const SizedBox(height: 4),
+                    if (_expired)
+                      TextButton(
+                        onPressed: () => app(context).refresh(forceWait: true),
+                        child: Text(tr('Fermer')),
+                      )
+                    else
+                      ReaButton(
+                        label: tr('Refuser'),
+                        isSecondary: true,
+                        isLoading: _action == 'refuse',
+                        onPressed: _action == null
+                            ? () => _respond(false)
+                            : null,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  static String? _distance(dynamic value) {
+    if (value is! num) return null;
+    return '${value.toStringAsFixed(1).replaceAll('.', ',')} km';
+  }
+
+  static double _number(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse('$value') ?? 0;
+  }
+
+  static IconData _serviceIcon(String service) => switch (service) {
+    'coiffure_homme' => Icons.content_cut_rounded,
+    'nails' => Icons.spa_outlined,
+    'makeup' => Icons.brush_outlined,
+    _ => Icons.design_services_outlined,
+  };
+}
+
+class _TimerPill extends StatelessWidget {
+  final int remaining;
+  final bool expired;
+
+  const _TimerPill({required this.remaining, required this.expired});
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = remaining ~/ 60;
+    final seconds = (remaining % 60).toString().padLeft(2, '0');
+    final color = expired
+        ? ReaColors.error
+        : remaining <= 10
+        ? ReaColors.warning
+        : ReaColors.yellow;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            expired ? Icons.timer_off_outlined : Icons.timer_outlined,
+            size: 13,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            expired ? '0:00' : '$minutes:$seconds',
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MoneyRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isDark;
+  final bool strong;
+  final bool highlight;
+
+  const _MoneyRow({
+    required this.label,
+    required this.value,
+    required this.isDark,
+    this.strong = false,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            tr(label),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11,
+              color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: strong ? 16 : 11.5,
+              fontWeight: FontWeight.w800,
+              color: highlight
+                  ? (isDark ? ReaColors.yellow : const Color(0xFF7A5200))
+                  : (isDark ? ReaColors.white : ReaColors.black),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

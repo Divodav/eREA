@@ -44,7 +44,7 @@ const GROUPS = [
         step: 0.01,
         min: 0,
         max: 1,
-        hint: '0,20 correspond à 20 % prélevés sur la prestation validée.',
+        hint: '0,20 correspond à 20 %. Chaque nouveau devis conserve son taux; mettre à jour les informations publiques avant toute modification.',
       },
       { key: 'minimum_usd', label: 'Seuil wallet USD', unit: 'USD', type: 'number', step: 0.01, min: 0 },
       { key: 'minimum_cdf', label: 'Seuil wallet CDF', unit: 'CDF', type: 'number', step: 1, min: 0 },

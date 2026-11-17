@@ -1,30 +1,50 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../controller.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
-import '../../../order_page.dart';
+
+const _rechargeHairline = Color(0xFFE8E4DA);
 
 class RechargePage extends StatefulWidget {
   final String currency;
   final double? minimum;
+
   const RechargePage({super.key, this.currency = 'USD', this.minimum});
+
   @override
   State<RechargePage> createState() => _RechargePageState();
 }
 
 class _RechargePageState extends State<RechargePage> {
-  final amount = TextEditingController(), telephone = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final amount = TextEditingController();
+  final telephone = TextEditingController();
   String operator = 'mpesa';
   late String requestId;
+  bool _submitting = false;
+
+  static const _operators = [
+    ('mpesa', 'M-Pesa', 'Vodacom RDC', Color(0xFFE60000)),
+    ('orange', 'Orange Money', 'Orange RDC', Color(0xFFFF7900)),
+    ('airtel', 'Airtel Money', 'Airtel RDC', Color(0xFFE40000)),
+    ('afrimoney', 'Afrimoney', 'Africell RDC', Color(0xFF7B2CBF)),
+  ];
+
   @override
   void initState() {
     super.initState();
-    amount.text = '${widget.minimum ?? (widget.currency == 'USD' ? 5 : 15000)}';
+    final initial = widget.minimum ?? (widget.currency == 'USD' ? 5 : 15000);
+    amount.text = initial == initial.roundToDouble()
+        ? initial.toInt().toString()
+        : initial.toString();
     telephone.text = app(context).state.profile?['phone_number'] ?? '';
     requestId = const Uuid().v4();
+    amount.addListener(_onFormChanged);
+    telephone.addListener(_onFormChanged);
   }
 
   @override
@@ -34,256 +54,623 @@ class _RechargePageState extends State<RechargePage> {
     super.dispose();
   }
 
+  void _onFormChanged() {
+    if (!mounted) return;
+    setState(() => requestId = const Uuid().v4());
+  }
+
+  double? get _amountValue {
+    final value = num.tryParse(amount.text.trim().replaceAll(',', '.'));
+    return value == null ? null : value.toDouble();
+  }
+
+  List<String> get _presets => widget.currency == 'USD'
+      ? ['5', '10', '20', '50']
+      : ['15000', '25000', '50000', '100000'];
+
+  double get _balance {
+    final wallet = app(context).state.wallets
+        .where((w) => w['currency'] == widget.currency)
+        .firstOrNull;
+    final value = wallet?['balance'];
+    if (value is num) return value.toDouble();
+    return double.tryParse('$value') ?? 0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final presets = widget.currency == 'USD'
-        ? ['5', '10', '20', '50']
-        : ['15000', '25000', '50000', '100000'];
-
-    final operators = [
-      ('mpesa', 'M-Pesa', 'Vodacom RDC', const Color(0xFFE60000)),
-      ('orange', 'Orange Money', 'Orange RDC', const Color(0xFFFF7900)),
-      ('airtel', 'Airtel Money', 'Airtel RDC', const Color(0xFFE40000)),
-      ('afrimoney', 'Afrimoney', 'Africell RDC', const Color(0xFF7B2CBF)),
-    ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final balance = _balance;
+    final parsedAmount = _amountValue ?? 0;
+    final futureBalance = balance + parsedAmount;
 
     return Screen(
-      'Recharger mon wallet',
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          ReaCard(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      tr('Montant de la recharge'),
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: ReaColors.white,
+      'Recharger le wallet',
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 118),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isDark ? ReaColors.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? ReaColors.darkBorder : _rechargeHairline,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _BalanceColumn(
+                      label: 'SOLDE ACTUEL',
+                      amount: balance,
+                      currency: widget.currency,
+                      isDark: isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: isDark
+                        ? const Color(0xFF71717A)
+                        : ReaColors.textSubtle,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _BalanceColumn(
+                      label: 'APRÈS RECHARGE',
+                      amount: futureBalance,
+                      currency: widget.currency,
+                      isDark: isDark,
+                      highlight: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            _sectionTitle('MONTANT', isDark),
+            const SizedBox(height: 9),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              decoration: BoxDecoration(
+                color: isDark ? ReaColors.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? ReaColors.darkBorder : _rechargeHairline,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Field(
+                    'Montant à ajouter',
+                    amount,
+                    keyboard: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    icon: Icons.payments_outlined,
+                    validator: (value) {
+                      final parsed = num.tryParse(
+                        (value ?? '').trim().replaceAll(',', '.'),
+                      );
+                      return parsed == null || parsed <= 0
+                          ? tr('Indiquez un montant valide.')
+                          : null;
+                    },
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _presets.map((preset) {
+                      final selected = amount.text.trim() == preset;
+                      return InkWell(
+                        onTap: () {
+                          amount.text = preset;
+                          setState(() => requestId = const Uuid().v4());
+                        },
+                        borderRadius: BorderRadius.circular(9),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? ReaColors.yellow
+                                : (isDark
+                                      ? const Color(0xFF26262B)
+                                      : ReaColors.grey),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            money(num.parse(preset), widget.currency),
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? ReaColors.black
+                                  : (isDark
+                                        ? ReaColors.white
+                                        : ReaColors.black),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            _sectionTitle('OPÉRATEUR', isDark),
+            const SizedBox(height: 9),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = (constraints.maxWidth - 10) / 2;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: _operators.map((op) {
+                    final selected = operator == op.$1;
+                    return SizedBox(
+                      width: width,
+                      child: _OperatorCard(
+                        name: op.$2,
+                        subtitle: op.$3,
+                        color: op.$4,
+                        selected: selected,
+                        isDark: isDark,
+                        onTap: () {
+                          setState(() {
+                            operator = op.$1;
+                            requestId = const Uuid().v4();
+                          });
+                        },
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+            _sectionTitle('NUMÉRO À DÉBITER', isDark),
+            const SizedBox(height: 9),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+              decoration: BoxDecoration(
+                color: isDark ? ReaColors.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? ReaColors.darkBorder : _rechargeHairline,
+                ),
+              ),
+              child: Field(
+                'Numéro Mobile Money',
+                telephone,
+                keyboard: TextInputType.phone,
+                icon: Icons.phone_android_outlined,
+                hint: '+243 81 000 0000',
+                validator: (value) {
+                  try {
+                    phone(value ?? '');
+                    return null;
+                  } catch (error) {
+                    return friendlyError(error);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: ReaColors.yellow.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: ReaColors.yellow.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.shield_outlined,
+                    color: ReaColors.yellow,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'Vous recevrez une demande de confirmation sur votre téléphone. Votre PIN Mobile Money ne doit jamais être saisi dans eREA.',
+                      ),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        height: 1.4,
+                        color: isDark
+                            ? const Color(0xFFD4D4D8)
+                            : ReaColors.textMuted,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottom: ReaButton(
+        label: tr('Continuer'),
+        icon: Icons.arrow_forward_rounded,
+        isLoading: _submitting,
+        onPressed: _submitting ? null : _continue,
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title, bool isDark) {
+    return Text(
+      tr(title),
+      style: TextStyle(
+        fontFamily: 'Montserrat',
+        fontSize: 9.5,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1,
+        color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+      ),
+    );
+  }
+
+  Future<void> _continue() async {
+    if (!_formKey.currentState!.validate()) return;
+    final parsed = _amountValue;
+    if (parsed == null || parsed <= 0) return;
+    final normalizedPhone = phone(telephone.text.trim());
+    final operatorLabel = _operators.firstWhere((op) => op.$1 == operator).$2;
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _RechargeConfirmation(
+        currency: widget.currency,
+        amount: parsed,
+        operator: operatorLabel,
+        phone: normalizedPhone,
+        balance: _balance,
+        isDark: Theme.of(context).brightness == Brightness.dark,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _pay(parsed, normalizedPhone);
+  }
+
+  Future<void> _pay(double parsed, String normalizedPhone) async {
+    setState(() => _submitting = true);
+    final result = await app(context).perform(
+      () => app(context).repository.edge('process-recharge', {
+        'amount': parsed,
+        'currency': widget.currency,
+        'phone': normalizedPhone,
+        'operator': operator,
+        'idempotency_key': requestId,
+      }),
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (result is Map && result['id'] != null) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => RechargeResultPage('${result['id']}'),
+        ),
+      );
+    }
+  }
+}
+
+class _BalanceColumn extends StatelessWidget {
+  final String label;
+  final double amount;
+  final String currency;
+  final bool isDark;
+  final bool highlight;
+
+  const _BalanceColumn({
+    required this.label,
+    required this.amount,
+    required this.currency,
+    required this.isDark,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr(label),
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+          ),
+        ),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            money(amount, currency),
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: highlight ? 17 : 15,
+              fontWeight: FontWeight.w800,
+              color: highlight
+                  ? ReaColors.yellow
+                  : (isDark ? ReaColors.white : ReaColors.black),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OperatorCard extends StatelessWidget {
+  final String name;
+  final String subtitle;
+  final Color color;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _OperatorCard({
+    required this.name,
+    required this.subtitle,
+    required this.color,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? ReaColors.yellow.withValues(alpha: isDark ? 0.12 : 0.16)
+          : (isDark ? ReaColors.darkCard : Colors.white),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 66),
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? ReaColors.yellow
+                  : (isDark ? ReaColors.darkBorder : _rechargeHairline),
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? ReaColors.white : ReaColors.black,
                       ),
-                      decoration: BoxDecoration(
-                        color: ReaColors.yellow.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        widget.currency,
-                        style: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: ReaColors.yellow,
-                        ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 9,
+                        color: isDark
+                            ? const Color(0xFF71717A)
+                            : ReaColors.textMuted,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Field(
-                  'Montant',
-                  amount,
-                  keyboard: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
+              ),
+              if (selected)
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 15,
+                  color: ReaColors.yellow,
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: presets.map((preset) {
-                    final selected = amount.text.trim() == preset;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() => amount.text = preset),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? ReaColors.yellow
-                              : Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: selected
-                                ? ReaColors.yellow
-                                : ReaColors.darkBorder,
-                          ),
-                        ),
-                        child: Text(
-                          widget.currency == 'USD'
-                              ? '\$$preset'
-                              : '$preset FC',
-                          style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: selected ? ReaColors.black : ReaColors.white,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
+            ],
           ),
-          const SizedBox(height: 20),
-          Text(
-            tr('Opérateur Mobile Money'),
-            style: const TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: ReaColors.white,
-            ),
-          ),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.3,
-            children: operators.map((op) {
-              final selected = operator == op.$1;
-              return InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => operator = op.$1),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? ReaColors.yellow.withValues(alpha: 0.14)
-                        : ReaColors.darkCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: selected ? ReaColors.yellow : ReaColors.darkBorder,
-                      width: selected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: op.$4,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              op.$2,
-                              style: TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: selected
-                                    ? ReaColors.yellow
-                                    : ReaColors.white,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              op.$3,
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: ReaColors.textSubtle,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 20),
-          Field(
-            'Numéro à débiter',
-            telephone,
-            keyboard: TextInputType.phone,
-            hint: '+243 81 000 0000',
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: ReaColors.yellow.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: ReaColors.yellow.withValues(alpha: 0.25),
+        ),
+      ),
+    );
+  }
+}
+
+class _RechargeConfirmation extends StatelessWidget {
+  final String currency;
+  final double amount;
+  final String operator;
+  final String phone;
+  final double balance;
+  final bool isDark;
+
+  const _RechargeConfirmation({
+    required this.currency,
+    required this.amount,
+    required this.operator,
+    required this.phone,
+    required this.balance,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr('Confirmer la recharge'),
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: isDark ? ReaColors.white : ReaColors.black,
               ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.shield_outlined,
-                  color: ReaColors.yellow,
-                  size: 20,
+            const SizedBox(height: 5),
+            Text(
+              tr('Vérifiez les informations avant de lancer le paiement.'),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: ReaColors.yellow.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: ReaColors.yellow.withValues(alpha: 0.25),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    tr(
-                      'Vous recevrez une demande de confirmation sur votre téléphone. Votre PIN Mobile Money ne doit jamais être saisi dans eREA.',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: ReaColors.textSubtle,
-                      height: 1.4,
-                    ),
+              ),
+              child: Column(
+                children: [
+                  _ConfirmRow(
+                    label: 'Montant',
+                    value: money(amount, currency),
+                    isDark: isDark,
                   ),
-                ),
-              ],
+                  _ConfirmRow(
+                    label: 'Opérateur',
+                    value: operator,
+                    isDark: isDark,
+                  ),
+                  _ConfirmRow(label: 'Numéro', value: phone, isDark: isDark),
+                  Divider(
+                    height: 20,
+                    color: isDark ? ReaColors.darkBorder : _rechargeHairline,
+                  ),
+                  _ConfirmRow(
+                    label: 'Nouveau solde',
+                    value: money(balance + amount, currency),
+                    isDark: isDark,
+                    strong: true,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              tr(
+                'Vous recevrez une demande de confirmation sur votre téléphone.',
+              ),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                height: 1.4,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ReaButton(
+              label: tr('Confirmer le paiement'),
+              icon: Icons.lock_open_rounded,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+            const SizedBox(height: 2),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(tr('Annuler')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfirmRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isDark;
+  final bool strong;
+
+  const _ConfirmRow({
+    required this.label,
+    required this.value,
+    required this.isDark,
+    this.strong = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              tr(label),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: strong ? 14 : 12,
+                fontWeight: FontWeight.w700,
+                color: isDark ? ReaColors.white : ReaColors.black,
+              ),
             ),
           ),
         ],
-      ),
-      bottom: ActionButton(
-        'Payer par Mobile Money',
-        onPressed: () async {
-          final result = await app(context).perform(
-            () => app(context).repository.edge('process-recharge', {
-              'amount': num.parse(amount.text.replaceAll(',', '.')),
-              'currency': widget.currency,
-              'phone': phone(telephone.text),
-              'operator': operator,
-              'idempotency_key': requestId,
-            }),
-          );
-          if (result != null && context.mounted) {
-            back(context);
-            open(context, RechargeResultPage(result['id'] as String));
-          }
-        },
       ),
     );
   }
@@ -292,89 +679,332 @@ class _RechargePageState extends State<RechargePage> {
 class RechargeResultPage extends StatefulWidget {
   final String id;
   const RechargeResultPage(this.id, {super.key});
+
   @override
   State<RechargeResultPage> createState() => _RechargeResultPageState();
 }
 
 class _RechargeResultPageState extends State<RechargeResultPage> {
-  late Future<List<Json>> future;
-  Timer? timer;
+  late Future<List<Json>> _future;
+  Timer? _timer;
+  bool _checking = false;
+
   @override
   void initState() {
     super.initState();
-    load();
-    timer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (mounted) setState(load);
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) _reload();
     });
   }
 
-  void load() {
-    future = app(context).repository
+  void _load() {
+    _future = app(context).repository
         .rows('recharge_requests', field: 'id', value: widget.id, limit: 1);
+  }
+
+  void _reload() {
+    setState(_load);
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
+  Future<void> _checkNow() async {
+    setState(() => _checking = true);
+    await app(context).perform(
+      () =>
+          app(context).repository.edge('reconcile-recharge', {'id': widget.id}),
+    );
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _load();
+    });
+  }
+
+  void _support() {
+    final configured = app(context).state.settings?['support_phone']
+        ?.toString();
+    final number = (configured == null || configured.isEmpty)
+        ? '+243817947605'
+        : configured;
+    contact(context, number);
+  }
+
   @override
-  Widget build(BuildContext context) => Screen(
-    'Ma recharge',
-    child: FutureBuilder<List<Json>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.hasError)
-          return Info(
-            'Vérification indisponible',
-            friendlyError(snapshot.error!),
-            action: ActionButton('Réessayer', onPressed: () => setState(load)),
-          );
-        final r = snapshot.data?.firstOrNull;
-        if (r == null) return const Center(child: CircularProgressIndicator());
-        return ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Info(
-              statusName(r['status']),
-              '${r['message'] ?? tr('Confirmez le paiement sur votre téléphone. Puis patientez pendant la vérification.')}',
-              icon: r['status'] == 'success'
-                  ? Icons.check_circle_outline
-                  : Icons.phone_android,
-            ),
-            Detail('Montant', money(r['amount'], r['currency'])),
-            Detail('Référence', '${r['reference']}'),
-            if (r['status'] == 'pending')
-              Countdown(
-                DateTime.parse(r['created_at'])
-                    .add(const Duration(minutes: 2))
-                    .toIso8601String(),
-              ),
-            const SizedBox(height: 24),
-            ActionButton(
-              'Vérifier le statut',
-              secondary: true,
-              onPressed: r['status'] == 'success'
-                  ? null
-                  : () async {
-                      await app(context).perform(
-                        () =>
-                            app(context).repository
-                                .edge('reconcile-recharge', {'id': widget.id}),
-                      );
-                      if (mounted) setState(load);
-                    },
-            ),
-            if (r['status'] == 'unknown')
-              Text(
-                tr(
-                  'Ne payez pas une seconde fois pendant cette vérification. Le support peut retrouver votre transaction.',
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Screen(
+      'Ma recharge',
+      child: FutureBuilder<List<Json>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Info(
+              'Vérification indisponible',
+              friendlyError(snapshot.error!),
+              action: ActionButton('Réessayer', onPressed: _reload),
+            );
+          }
+          final request = snapshot.data?.firstOrNull;
+          if (request == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final status = '${request['status']}';
+          final success = status == 'success';
+          final failed = status == 'failed';
+          final unknown = status == 'unknown';
+          final color = success
+              ? ReaColors.success
+              : failed
+              ? ReaColors.error
+              : unknown
+              ? ReaColors.warning
+              : ReaColors.info;
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: isDark ? 0.12 : 0.08),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: color.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        success
+                            ? Icons.check_rounded
+                            : failed
+                            ? Icons.error_outline_rounded
+                            : unknown
+                            ? Icons.help_outline_rounded
+                            : Icons.phone_android_rounded,
+                        color: color,
+                        size: 23,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(rechargeStatusName(status)),
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? ReaColors.white : ReaColors.black,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            success
+                                ? 'Votre wallet a été crédité.'
+                                : '${request['message'] ?? (failed
+                                          ? 'Le paiement n’a pas abouti.'
+                                          : unknown
+                                          ? 'Nous vérifions votre paiement.'
+                                          : 'Confirmez le paiement sur votre téléphone.')}',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              height: 1.4,
+                              color: isDark
+                                  ? const Color(0xFFD4D4D8)
+                                  : ReaColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
-        );
-      },
-    ),
-  );
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? ReaColors.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? ReaColors.darkBorder : _rechargeHairline,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    _ResultRow(
+                      label: 'Montant',
+                      value: money(request['amount'], request['currency']),
+                      isDark: isDark,
+                    ),
+                    _ResultRow(
+                      label: 'Opérateur',
+                      value: operatorName('${request['operator']}'),
+                      isDark: isDark,
+                    ),
+                    _ResultRow(
+                      label: 'Numéro',
+                      value: displayPhone('${request['phone']}'),
+                      isDark: isDark,
+                    ),
+                    _ResultRow(
+                      label: 'Référence',
+                      value: '${request['reference'] ?? ''}',
+                      isDark: isDark,
+                    ),
+                    _ResultRow(
+                      label: 'Date',
+                      value: displayDate(request['created_at']),
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (success)
+                ReaButton(
+                  label: tr('Retour au wallet'),
+                  icon: Icons.account_balance_wallet_outlined,
+                  onPressed: () => Navigator.of(context).pop(),
+                )
+              else if (failed) ...[
+                ReaButton(
+                  label: tr('Réessayer'),
+                  icon: Icons.refresh_rounded,
+                  onPressed: () {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (_) => RechargePage(
+                          currency: '${request['currency'] ?? 'CDF'}',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(tr('Retour au wallet')),
+                ),
+              ] else ...[
+                ReaButton(
+                  label: tr(
+                    _checking ? 'Vérification…' : 'Vérifier maintenant',
+                  ),
+                  icon: Icons.refresh_rounded,
+                  isLoading: _checking,
+                  onPressed: _checking ? null : _checkNow,
+                ),
+                if (unknown) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    tr(
+                      'Ne payez pas une seconde fois. Le support peut retrouver votre transaction.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      height: 1.4,
+                      color: isDark
+                          ? const Color(0xFFFCD34D)
+                          : const Color(0xFF92400E),
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    tr(
+                      'Le statut sera actualisé automatiquement. Vous pouvez aussi vérifier maintenant.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      height: 1.4,
+                      color: isDark
+                          ? const Color(0xFF9CA3AF)
+                          : ReaColors.textMuted,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _support,
+                  icon: const Icon(Icons.support_agent_rounded, size: 17),
+                  label: Text(tr('Contacter le support')),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ResultRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isDark;
+
+  const _ResultRow({
+    required this.label,
+    required this.value,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              tr(label),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: isDark ? ReaColors.white : ReaColors.black,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

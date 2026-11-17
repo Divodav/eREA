@@ -34,19 +34,17 @@ const SECTIONS = [
           législation de la RDC.
         </p>
         <p>
-          Pour les <strong>Prestataires eREA Pro</strong>, l’admission sur la plateforme
-          est conditionnée par la validation stricte d’un dossier KYC comprenant :
+          Pour les <strong>Prestataires eREA Pro</strong>, l’accès au mode Live est
+          conditionné à l’approbation du dossier d’identité par l’équipe eREA. Le dossier
+          comprend une pièce parmi les documents admis, son recto et son verso, ainsi qu’un
+          selfie de vérification :
         </p>
         <ul>
           <li>
-            Une pièce d’identité officielle en cours de validité (Carte d’Électeur CENI,
-            Passeport ou Permis de conduire) ;
+            Carte d’électeur CENI, passeport ou carte nationale d’identité ;
           </li>
-          <li>Un selfie de contrôle biométrique en temps réel ;</li>
-          <li>
-            L’attestation d’adresse de résidence ou de localisation du salon à Kinshasa ;
-          </li>
-          <li>La validation des compétences par l’équipe d’audit eREA.</li>
+          <li>Les images du recto et du verso de la pièce choisie ;</li>
+          <li>Un selfie de vérification pris depuis l’application eREA Pro.</li>
         </ul>
       </>
     ),
@@ -84,9 +82,11 @@ const SECTIONS = [
           <strong>Francs Congolais (CDF)</strong> ou en <strong>Dollars Américains (USD)</strong>.
         </p>
         <p>
-          Une commission de service de <strong>20 %</strong> est prélevée par la plateforme
-          sur le montant total de la prestation lors de sa validation. Le solde de{' '}
-          <strong>80 %</strong> revient intégralement au professionnel prestataire.
+          Le taux de commission eREA est configurable par l’équipe et s’applique aux nouveaux
+          devis; il est actuellement de <strong>20 %</strong>. Avant d’accepter une demande,
+          le professionnel voit dans eREA Pro le taux et le montant associés à cette offre,
+          ainsi que son net estimé après commission. Le devis conserve le taux et le montant
+          affichés pour toute la commande.
         </p>
         <p>
           Une majoration tarifaire de nuit (22 h 00 – 06 h 00) peut être appliquée
@@ -101,34 +101,61 @@ const SECTIONS = [
     title: 'Modalités de règlement',
     content: (
       <>
-        <p>Les règlements s’effectuent au choix de l’utilisateur :</p>
-        <ul>
-          <li>
-            <strong>Mobile Money :</strong> intégration directe via M-Pesa, Orange Money,
-            Airtel Money avec génération immédiate du reçu numérique.
-          </li>
-          <li>
-            <strong>Espèces (Cash) :</strong> le client remet le montant convenu directement
-            à l’artisan à la fin de la prestation, sans frais additionnels.
-          </li>
-        </ul>
+        <p>
+          Le client règle le montant total confirmé en espèces directement au professionnel,
+          à la fin de la prestation. Le paiement d’une commande par Mobile Money n’est pas
+          disponible.
+        </p>
+        <p>
+          Le Mobile Money sert aux professionnels eREA Pro pour recharger leur portefeuille.
+          La commission eREA est ensuite prélevée sur ce portefeuille lorsque la prestation
+          est terminée.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'wallet-pro',
+    title: 'Portefeuille eREA Pro et gestion des commissions',
+    content: (
+      <>
+        <p>
+          Chaque professionnel eREA Pro dispose d’un compte portefeuille numérique au sein de
+          l’application lui permettant de gérer son solde d’activité.
+        </p>
+        <p>
+          Pour continuer à recevoir et accepter des commandes de clients, l’artisan doit
+          maintenir un solde positif suffisant, rechargé facilement par Mobile Money
+          (M-Pesa, Orange Money, Airtel Money).
+        </p>
+        <p>
+          Lorsqu’une prestation payée en espèces est terminée et validée par le client, la
+          commission prévue au devis est automatiquement déduite du portefeuille du
+          prestataire. Le taux actuellement en vigueur est de 20 %; l’équipe peut le modifier
+          pour les nouveaux devis. Les offres déjà créées gardent leur taux et leur montant
+          de commission.
+        </p>
       </>
     ),
   },
   {
     id: 'annulation',
-    title: 'Politique d’annulation et dédommagements',
+    title: 'Politique d’annulation et pénalités',
     content: (
       <>
         <p>
-          L’annulation par le client est <strong>gratuite et sans pénalité</strong> si elle
-          intervient dans les 5 minutes suivant la confirmation de la commande.
+          Le client peut annuler sans frais tant que le professionnel n’a pas commencé la
+          prestation. Dès que la prestation est en cours, l’annulation depuis l’application
+          n’est plus possible; le client doit contacter le support.
         </p>
         <p>
-          Passé ce délai et si l’artisan s’est déjà mis en route vers le domicile du client,
-          des frais forfaitaires de déplacement pourront être débités ou exigés lors de la
-          prochaine réservation afin de dédommager le temps et les frais de transport
-          engagés par le professionnel.
+          Le professionnel peut annuler avant le début de la prestation. S’il annule après le
+          délai de grâce applicable à la commande, une pénalité configurée selon la devise
+          peut être prélevée sur son wallet et son score de fiabilité diminue de 5 points.
+          Le délai commence à l’acceptation de la commande; il est actuellement de 180 secondes
+          en production. Les paramètres applicables sont enregistrés avec le devis et le
+          montant applicable est affiché dans l’application avant la confirmation de
+          l’annulation.
         </p>
       </>
     ),
@@ -167,8 +194,8 @@ export default function CguPage() {
       eyebrow="Cadre contractuel"
       title="Conditions générales d’utilisation"
       intro="Les règles qui encadrent l’usage de la plateforme eREA par les clients, les artisans et les salons partenaires à Kinshasa."
-      updated="1er octobre 2026"
-      version="2.1"
+      updated="17 novembre 2026"
+      version="2.4"
       readingMinutes={7}
       Icon={Scale}
       sections={SECTIONS}
@@ -180,7 +207,10 @@ export default function CguPage() {
           <dl className="mt-4 grid gap-4 sm:grid-cols-3">
             {[
               ['Intermédiation', 'eREA met en relation, les prestataires restent indépendants.'],
-              ['20 % de commission', 'Prélevée sur la prestation validée, 80 % au professionnel.'],
+              [
+                'Commission actuelle : 20 %',
+                'Taux ajustable; taux et montant sont affichés au Pro avant acceptation.',
+              ],
               ['Prix verrouillé', 'Le total est figé avant la confirmation de la commande.'],
             ].map(([term, detail]) => (
               <div key={term}>

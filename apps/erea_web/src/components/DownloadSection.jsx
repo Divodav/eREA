@@ -1,108 +1,138 @@
 import React from 'react';
-import { Smartphone, Download, CheckCircle2, Apple } from 'lucide-react';
+import { Apple, Download, Smartphone } from 'lucide-react';
+
+function officialStoreUrl(value, host) {
+  if (!value?.trim()) return null;
+
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && url.hostname === host ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const APPS = [
+  {
+    id: 'client',
+    name: 'eREA Client',
+    audience: 'Pour les clients',
+    icon: Smartphone,
+    accent: 'text-erea-yellow',
+    description:
+      'Retrouvez les informations sur le service et préparez votre compte client. L’ouverture des réservations sera annoncée sur eREA.',
+    stores: [
+      {
+        label: 'Google Play',
+        url: officialStoreUrl(
+          import.meta.env.VITE_EREA_CLIENT_PLAY_STORE_URL,
+          'play.google.com',
+        ),
+        icon: Smartphone,
+      },
+      {
+        label: 'App Store',
+        url: officialStoreUrl(
+          import.meta.env.VITE_EREA_CLIENT_APP_STORE_URL,
+          'apps.apple.com',
+        ),
+        icon: Apple,
+      },
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'eREA Pro',
+    audience: 'Pour les professionnels',
+    icon: Smartphone,
+    accent: 'text-emerald-400',
+    description:
+      'Préparez votre profil professionnel et votre dossier de vérification. La réception de demandes dépend de la validation et de l’ouverture du service.',
+    stores: [
+      {
+        label: 'Google Play',
+        url: officialStoreUrl(
+          import.meta.env.VITE_EREA_PRO_PLAY_STORE_URL,
+          'play.google.com',
+        ),
+        icon: Smartphone,
+      },
+      {
+        label: 'App Store',
+        url: officialStoreUrl(
+          import.meta.env.VITE_EREA_PRO_APP_STORE_URL,
+          'apps.apple.com',
+        ),
+        icon: Apple,
+      },
+    ],
+  },
+];
 
 export default function DownloadSection() {
+  const availableApps = APPS.map((app) => ({
+    ...app,
+    stores: app.stores.filter((store) => store.url),
+  })).filter((app) => app.stores.length > 0);
+
+  if (availableApps.length === 0) return null;
+
   return (
-    <section id="telecharger" className="py-20 bg-zinc-900 text-white relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          
-          {/* App Client */}
-          <div className="rounded-3xl bg-zinc-950 p-8 sm:p-10 border border-zinc-800 space-y-6 flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-md">
-                <img src="/favicon.png" alt="eREA Client" className="w-full h-full object-cover" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-erea-yellow block">
-                Pour les Clients
-              </span>
-              <h3 className="font-display font-black text-2xl sm:text-3xl text-white">
-                Télécharger eREA Client
-              </h3>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Réservez vos soins de coiffure, barbier et beauté en 3 clics. Suivez l'artisan en temps réel dans votre commune et payez Cash ou Mobile Money.
-              </p>
-              <ul className="space-y-2 text-xs text-zinc-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  Catalogue complet des artisans vérifiés
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  Notifications SMS & WhatsApp de suivi
-                </li>
-              </ul>
-            </div>
+    <section id="telecharger" className="bg-erea-ink py-20 text-white">
+      <div className="shell">
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-erea-yellow">
+            Applications officielles
+          </p>
+          <h2 className="mt-3 font-display text-3xl font-black sm:text-4xl">
+            Télécharger eREA
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-white/70">
+            Les téléchargements s’ouvrent uniquement depuis Google Play ou l’App Store.
+          </p>
+        </div>
 
-            <div className="pt-4 flex flex-col sm:flex-row gap-3">
-              <a
-                href="#telecharger"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-erea-yellow hover:bg-erea-yellowHover text-erea-black font-extrabold text-xs shadow-sm transition-all"
-              >
-                <Download className="w-4 h-4" />
-                <span>Télécharger Android (.APK)</span>
-              </a>
-              <a
-                href="#telecharger"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition-all"
-              >
-                <Apple className="w-4 h-4" />
-                <span>Bientôt sur iOS App Store</span>
-              </a>
-            </div>
-          </div>
-
-          {/* App Pro */}
-          <div className="rounded-3xl bg-zinc-950 p-8 sm:p-10 border border-zinc-800 space-y-6 flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="relative w-12 h-12">
-                <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-md">
-                  <img src="/favicon.png" alt="eREA Pro" className="w-full h-full object-cover" />
-                </div>
-                <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded bg-emerald-500 text-zinc-950 text-[9px] font-black uppercase tracking-wider">
-                  PRO
+        <div className="grid gap-5 md:grid-cols-2">
+          {availableApps.map((app) => (
+            <article
+              key={app.id}
+              className="rounded-3xl border border-white/10 bg-white/[0.04] p-7 sm:p-8"
+            >
+              <div className="flex items-center gap-3">
+                <span className={`rounded-xl bg-white/10 p-3 ${app.accent}`}>
+                  <app.icon className="h-5 w-5" aria-hidden="true" />
                 </span>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-white/60">
+                    {app.audience}
+                  </p>
+                  <h3 className="font-display text-xl font-bold text-white">
+                    {app.name}
+                  </h3>
+                </div>
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block">
-                Pour les Artisans & Salons
-              </span>
-              <h3 className="font-display font-black text-2xl sm:text-3xl text-white">
-                Télécharger eREA Pro
-              </h3>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Gérez votre agenda, recevez des demandes de proximité instantanées, suivez vos gains quotidiens et retirez sur votre Mobile Money.
+
+              <p className="mt-5 min-h-12 text-sm leading-relaxed text-white/70">
+                {app.description}
               </p>
-              <ul className="space-y-2 text-xs text-zinc-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  Commission fixe 20% · Vous gardez 80%
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  Paiements et retraits quotidiens sécurisés
-                </li>
-              </ul>
-            </div>
 
-            <div className="pt-4 flex flex-col sm:flex-row gap-3">
-              <a
-                href="#telecharger"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 font-extrabold text-xs shadow-sm transition-all"
-              >
-                <Download className="w-4 h-4" />
-                <span>Télécharger eREA Pro (.APK)</span>
-              </a>
-              <a
-                href="https://wa.me/243810000000?text=Bonjour%20eREA%2C%20je%20souhaite%20m%27inscrire%20comme%20Pro"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all"
-              >
-                <span>Inscription via WhatsApp</span>
-              </a>
-            </div>
-          </div>
-
+              <div className="mt-6 flex flex-wrap gap-3">
+                {app.stores.map((store) => (
+                  <a
+                    key={store.label}
+                    href={store.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-erea-ink transition-colors hover:bg-erea-yellow"
+                  >
+                    <store.icon className="h-4 w-4" aria-hidden="true" />
+                    <span>Voir sur {store.label}</span>
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </article>
+          ))}
         </div>
       </div>
     </section>

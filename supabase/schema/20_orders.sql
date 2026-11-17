@@ -108,8 +108,8 @@ begin
  insert into order_locations(order_id,origin_lat,origin_lng,address,landmark) values(o.id,q.origin_lat,q.origin_lng,q.address,q.landmark);
  for c in select value from jsonb_array_elements(q.candidates) loop
   n:=n+1;
-  insert into dispatch_offers(order_id,pro_id,rank,service_type,travel_option,currency,amount,distance_km,approximate_lat,approximate_lng)
-  values(o.id,(c->>'id')::uuid,n,o.service_type,o.travel_option,o.currency,o.estimated_price,(c->>'distance_km')::numeric,round(q.origin_lat::numeric,2),round(q.origin_lng::numeric,2));
+  insert into dispatch_offers(order_id,pro_id,rank,service_type,travel_option,currency,amount,commission_rate,commission_amount,distance_km,approximate_lat,approximate_lng)
+  values(o.id,(c->>'id')::uuid,n,o.service_type,o.travel_option,o.currency,o.estimated_price,o.commission_rate,o.commission_amount,(c->>'distance_km')::numeric,round(q.origin_lat::numeric,2),round(q.origin_lng::numeric,2));
  end loop;
  perform app_private.order_event(o.id,'pending');
  perform app_private.advance_dispatch(o.id);

@@ -36,12 +36,14 @@ const SECTIONS = [
           </li>
           <li>
             <strong>Données transactionnelles :</strong> détails des réservations, dates,
-            montants, statut des paiements (Cash ou Mobile Money). Nous ne stockons aucun
-            code secret USSD ou mot de passe de compte bancaire.
+            montants et statut du règlement des commandes (en espèces au professionnel),
+            ainsi que le statut des recharges Mobile Money du wallet Pro. Nous ne stockons
+            aucun code secret USSD ou mot de passe de compte bancaire.
           </li>
           <li>
             <strong>Dossier KYC pour les professionnels :</strong> copie de la pièce
-            d’identité, selfie de vérification et adresse physique du salon le cas échéant.
+            admise par eREA (recto et verso) et selfie de vérification. Le dossier est
+            consulté par les administrateurs habilités pendant la validation.
           </li>
         </ul>
       </>
@@ -104,17 +106,20 @@ const SECTIONS = [
     content: (
       <>
         <p>
-          Vous pouvez demander l’accès à vos données, leur rectification et la suppression
-          de votre compte. Les données nécessaires à nos obligations comptables et à la
-          résolution des litiges peuvent être conservées pendant la durée légalement
-          requise.
+          Vous pouvez demander l’accès à vos données, leur rectification et la désactivation
+          de votre compte depuis l’application, ou écrire à <strong>privacy@erea-app.com</strong>.
+          La demande bloque l’accès au compte et remplace ou efface certains éléments du
+          profil, comme le nom affiché, le téléphone et la photo. L’adresse e-mail de
+          connexion et l’enregistrement technique du compte restent conservés dans le
+          fonctionnement actuel du service.
         </p>
         <p>
-          Vous pouvez demander la suppression de votre compte dans les paramètres de
-          l’application mobile eREA ou en écrivant à notre délégué à la protection des
-          données à l’adresse : <strong>privacy@erea-app.com</strong>. Votre profil est
-          anonymisé et vos identifiants de connexion sont supprimés lorsque la demande est
-          finalisée.
+          Les dossiers associés aux commandes, règlements en espèces, recharges et wallet
+          Pro, vérifications KYC, réclamations et litiges peuvent être conservés pour la
+          traçabilité, la sécurité et les obligations applicables. Une commande en cours
+          doit être terminée ou annulée et le solde du wallet Pro régularisé avant la
+          demande dans l’application. La désactivation ne signifie donc pas l’effacement
+          immédiat de toutes les données.
         </p>
       </>
     ),
@@ -124,10 +129,29 @@ const SECTIONS = [
     title: 'Durée de conservation',
     content: (
       <p>
-        Les données de compte sont conservées tant que votre compte reste actif. Les
-        historiques de factures et transactions financières sont archivés pour une durée de
-        5 ans conformément aux obligations comptables et fiscales de la RDC.
+        Les données de profil sont conservées pendant l’utilisation du compte. Après sa
+        désactivation, les données de compte, de commande, de paiement, de wallet, de KYC
+        et de litige sont conservées selon leur nature, leur utilité pour la traçabilité et
+        les obligations applicables, puis supprimées ou anonymisées lorsqu’elles ne sont
+        plus nécessaires. La durée peut donc varier selon la catégorie de données.
       </p>
+    ),
+  },
+  {
+    id: 'traceurs',
+    title: 'Cookies et traceurs',
+    content: (
+      <>
+        <p>
+          La plateforme eREA n’utilise aucun cookie publicitaire tiers, ni traceur de profilage
+          commercial intrusif.
+        </p>
+        <p>
+          Seuls des identifiants techniques et jetons de session sécurisés sont stockés localement
+          afin d’assurer l’authentification de l’utilisateur, la fluidité de la navigation et
+          la mémorisation de ses préférences d’affichage.
+        </p>
+      </>
     ),
   },
 ];
@@ -138,8 +162,8 @@ export default function PrivacyPage() {
       eyebrow="Protection des données"
       title="Politique de confidentialité"
       intro="Quelles données eREA collecte, pourquoi, combien de temps, et comment exercer vos droits sur la plateforme et les applications mobiles."
-      updated="1er octobre 2026"
-      version="2.0"
+      updated="17 novembre 2026"
+      version="2.1"
       readingMinutes={6}
       Icon={ShieldCheck}
       sections={SECTIONS}
@@ -148,7 +172,10 @@ export default function PrivacyPage() {
           {[
             ['Minimisation', 'Seules les données utiles à la prestation sont demandées.'],
             ['Floutage GPS', 'Position et téléphone masqués avant acceptation.'],
-            ['Droit à l’effacement', 'Suppression depuis l’app ou par email à privacy@erea-app.com.'],
+            [
+              'Désactivation du compte',
+              'Depuis l’app ou par email; certains dossiers restent conservés selon leur nature.',
+            ],
           ].map(([term, detail]) => (
             <div key={term}>
               <p className="font-display text-[0.8125rem] font-bold text-erea-ink">{term}</p>
@@ -157,7 +184,7 @@ export default function PrivacyPage() {
           ))}
         </div>
       }
-      contactNote="Délégué à la protection des données : privacy@erea-app.com — réponse sous 30 jours."
+      contactNote="Demandes relatives aux données personnelles : privacy@erea-app.com."
     />
   );
 }

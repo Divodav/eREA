@@ -18,6 +18,10 @@ class AuthPage extends StatefulWidget {
 }
 
 class _AuthPageState extends State<AuthPage> {
+  static const _warmSurface = Color(0xFFF7F4EC);
+  static const _hairline = Color(0xFFE8E4DA);
+  static const _accentInk = Color(0xFF7A5200);
+
   final key = GlobalKey<FormState>();
   final name = TextEditingController(),
       telephone = TextEditingController(),
@@ -25,6 +29,9 @@ class _AuthPageState extends State<AuthPage> {
       password = TextEditingController();
   late bool isRegister;
   bool accepted = false;
+  String? _authAction;
+
+  bool get _authBusy => _authAction != null;
 
   @override
   void initState() {
@@ -48,11 +55,14 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> submit() async {
+    if (_authBusy) return;
     FocusScope.of(context).unfocus();
     if (!key.currentState!.validate()) return;
     final controller = app(context);
     final wasRegister = isRegister;
     final welcomeName = name.text.trim();
+    var signedIn = false;
+    setState(() => _authAction = 'password');
     final done = await controller.perform(() async {
       if (isRegister) {
         if (!accepted) {
@@ -88,6 +98,7 @@ class _AuthPageState extends State<AuthPage> {
           );
         }
         if (result.session != null) {
+          signedIn = true;
           await controller.refresh(forceWait: true);
         } else if (mounted) {
           await showDialog<void>(
@@ -113,11 +124,17 @@ class _AuthPageState extends State<AuthPage> {
           email: email.text.trim().toLowerCase(),
           password: password.text,
         );
+        signedIn = true;
         await controller.refresh(forceWait: true);
       }
       return true;
     });
-    if (done == true && mounted) {
+    if (done == true && signedIn) {
+      await _awaitAccount(controller);
+    }
+    if (!mounted) return;
+    setState(() => _authAction = null);
+    if (done == true && signedIn && mounted) {
       if (wasRegister) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -141,487 +158,258 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  Future<void> _awaitAccount(AppController controller) async {
+    for (var attempt = 0; attempt < 8; attempt++) {
+      if (!mounted) return;
+      if (controller.state.profile != null) return;
+      await controller.refresh(forceWait: true);
+      if (!mounted) return;
+      if (controller.state.profile != null) return;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+  }
+
+  Future<void> _social(Future<void> Function() action, String kind) async {
+    if (_authBusy) return;
+    setState(() => _authAction = kind);
+    final controller = app(context);
+    final done = await controller.perform(() async {
+      await action();
+      return true;
+    });
+    if (done == true && controller.repository.db.auth.currentUser != null) {
+      await _awaitAccount(controller);
+    }
+    if (!mounted) return;
+    setState(() => _authAction = null);
+    if (done == true &&
+        controller.state.profile != null &&
+        Navigator.of(context).canPop()) {
+      back(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pro = app(context).product == Product.pro;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final canvas = isDark ? ReaColors.black : _warmSurface;
 
     return Scaffold(
-      backgroundColor: isDark ? ReaColors.black : ReaColors.grey,
+      backgroundColor: canvas,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 430),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 12),
-                  Center(
-                    child: ReaLogo(
-                      height: 72,
-                      isDark: isDark,
-                      heroTag: 'app_logo',
-                      animated: true,
-                    ),
+                  Row(
+                    children: [
+                      ReaLogo(height: 42, isDark: isDark, heroTag: 'app_logo'),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? ReaColors.yellow.withValues(alpha: 0.16)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: isDark
+                                ? ReaColors.yellow.withValues(alpha: 0.35)
+                                : _hairline,
+                          ),
+                        ),
+                        child: Text(
+                          pro ? 'PRO' : 'CLIENT',
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                            color: isDark ? ReaColors.yellow : ReaColors.black,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 28),
                   Text(
-                    tr(
-                      pro
-                          ? 'Espace Professionnel'
-                          : 'Votre service beauté en direct',
-                    ),
-                    textAlign: TextAlign.center,
+                    tr(isRegister ? 'Créer votre compte' : 'Bon retour'),
                     style: TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 30,
+                      height: 1.08,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.9,
                       color: isDark ? ReaColors.white : ReaColors.black,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Text(
                     tr(
-                      pro
-                          ? 'Gérez vos prestations, votre statut Live et vos revenus.'
-                          : 'Coiffure homme, Nails & Make-up à Kinshasa.',
+                      isRegister
+                          ? pro
+                                ? 'Présentez votre activité et commencez à recevoir des demandes.'
+                                : 'Quelques informations et votre espace beauté est prêt.'
+                          : pro
+                          ? 'Connectez-vous pour gérer vos prestations et votre wallet.'
+                          : 'Connectez-vous pour retrouver vos commandes et vos adresses.',
                     ),
-                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13,
+                      height: 1.45,
                       color: isDark
-                          ? const Color(0xFF9CA3AF)
+                          ? const Color(0xFFA1A1AA)
                           : ReaColors.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 28),
-
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? ReaColors.darkCard
-                          : const Color(0xFFE5E7EB),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => switchMode(false),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: !isRegister
-                                    ? (isDark
-                                          ? const Color(0xFF2E2E33)
-                                          : ReaColors.white)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: !isRegister
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.08,
-                                          ),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Text(
-                                tr('Connexion'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: !isRegister
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: !isRegister
-                                      ? (isDark
-                                            ? ReaColors.white
-                                            : ReaColors.black)
-                                      : ReaColors.textMuted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => switchMode(true),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isRegister
-                                    ? (isDark
-                                          ? const Color(0xFF2E2E33)
-                                          : ReaColors.white)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: isRegister
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.08,
-                                          ),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Text(
-                                tr('Créer un compte'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: isRegister
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isRegister
-                                      ? (isDark
-                                            ? ReaColors.white
-                                            : ReaColors.black)
-                                      : ReaColors.textMuted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
+                  const SizedBox(height: 20),
+                  _modeSwitch(isDark),
+                  const SizedBox(height: 16),
                   BlocBuilder<AppController, AppState>(
                     builder: (context, state) {
-                      final err = state.error;
-                      if (err == null || err.trim().isEmpty) {
-                        return const SizedBox(height: 6);
+                      final error = state.error;
+                      if (error == null || error.trim().isEmpty) {
+                        return const SizedBox.shrink();
                       }
-                      final lower = err.toLowerCase();
-                      final isAccountExists =
-                          lower.contains('existe déjà') ||
-                          lower.contains('associé à un');
-                      final isBadCredentials =
-                          lower.contains('incorrect') ||
-                          lower.contains('identifiants');
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 18),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: ReaColors.error.withValues(
-                              alpha: isDark ? 0.16 : 0.09,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: ReaColors.error.withValues(alpha: 0.45),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(
-                                    Icons.error_outline_rounded,
-                                    color: ReaColors.error,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      err,
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 13,
-                                        height: 1.4,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? const Color(0xFFFCA5A5)
-                                            : const Color(0xFF991B1B),
-                                      ),
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: app(context).dismissError,
-                                    child: Icon(
-                                      Icons.close,
-                                      size: 18,
-                                      color: isDark
-                                          ? const Color(0xFFFCA5A5)
-                                          : const Color(0xFF991B1B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (isRegister && isAccountExists) ...[
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  children: [
-                                    FilledButton.tonalIcon(
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: ReaColors.yellow,
-                                        foregroundColor: ReaColors.black,
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      onPressed: () => switchMode(false),
-                                      icon: const Icon(Icons.login, size: 16),
-                                      label: Text(
-                                        tr('Se connecter avec ce compte'),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    TextButton(
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      onPressed: () => open(
-                                        context,
-                                        PasswordPage(
-                                          initialEmail: email.text.trim(),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        tr('Mot de passe oublié ?'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? ReaColors.white
-                                              : ReaColors.black,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ] else if (!isRegister && isBadCredentials) ...[
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  children: [
-                                    TextButton.icon(
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      onPressed: () => open(
-                                        context,
-                                        PasswordPage(
-                                          initialEmail: email.text.trim(),
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.lock_reset,
-                                        size: 16,
-                                      ),
-                                      label: Text(
-                                        tr('Réinitialiser le mot de passe'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark
-                                              ? ReaColors.yellow
-                                              : ReaColors.black,
-                                        ),
-                                      ),
-                                    ),
-                                    TextButton(
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      onPressed: () => switchMode(true),
-                                      child: Text(
-                                        tr('Créer un compte →'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? const Color(0xFFD4D4D8)
-                                              : ReaColors.textMuted,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: _AuthErrorBanner(
+                          error: error,
+                          isRegister: isRegister,
+                          isDark: isDark,
+                          onClose: app(context).dismissError,
+                          onLogin: () => switchMode(false),
+                          onRegister: () => switchMode(true),
+                          onReset: () => open(
+                            context,
+                            PasswordPage(initialEmail: email.text.trim()),
                           ),
                         ),
                       );
                     },
                   ),
-
-                  ActionButton(
-                    'Continuer avec Google',
-                    secondary: true,
-                    leading: const GoogleLogo(size: 20),
-                    onPressed: () => app(context).perform(
-                      () => SocialAuth.signInWithGoogle(
-                        app(context).repository.db,
-                        app(context).product,
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                    decoration: BoxDecoration(
+                      color: isDark ? ReaColors.darkCard : Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: isDark ? ReaColors.darkBorder : _hairline,
                       ),
                     ),
-                  ),
-                  if (SocialAuth.appleAvailable) ...[
-                    const SizedBox(height: 10),
-                    ActionButton(
-                      'Continuer avec Apple',
-                      secondary: true,
-                      leading: FaIcon(
-                        FontAwesomeIcons.apple,
-                        size: 20,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : Colors.black,
-                      ),
-                      onPressed: () => app(context).perform(
-                        () => SocialAuth.signInWithApple(
-                          app(context).repository.db,
-                          app(context).product,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Divider(
-                          color: isDark
-                              ? ReaColors.darkBorder
-                              : ReaColors.greyBorder,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          tr('ou'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFF71717A)
-                                : ReaColors.textSubtle,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Divider(
-                          color: isDark
-                              ? ReaColors.darkBorder
-                              : ReaColors.greyBorder,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  Form(
-                    key: key,
-                    child: Column(
-                      children: [
-                        if (isRegister) ...[
+                    child: Form(
+                      key: key,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (isRegister) ...[
+                            Field(
+                              'Nom complet',
+                              name,
+                              icon: Icons.person_outline_rounded,
+                            ),
+                            Field(
+                              'Téléphone WhatsApp (+243)',
+                              telephone,
+                              icon: Icons.phone_android_outlined,
+                              keyboard: TextInputType.phone,
+                              validator: (v) {
+                                try {
+                                  phone(v ?? '');
+                                  return null;
+                                } catch (e) {
+                                  return friendlyError(e);
+                                }
+                              },
+                            ),
+                          ],
                           Field(
-                            'Nom complet',
-                            name,
-                            icon: Icons.person_outline,
+                            'Email',
+                            email,
+                            icon: Icons.mail_outline_rounded,
+                            keyboard: TextInputType.emailAddress,
+                            validator: (v) =>
+                                RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                    .hasMatch(v ?? '')
+                                ? null
+                                : tr('Indiquez un email valide.'),
                           ),
                           Field(
-                            'Téléphone WhatsApp (+243)',
-                            telephone,
-                            icon: Icons.phone_android_outlined,
-                            keyboard: TextInputType.phone,
-                            validator: (v) {
-                              try {
-                                phone(v ?? '');
-                                return null;
-                              } catch (e) {
-                                return friendlyError(e);
-                              }
-                            },
+                            'Mot de passe',
+                            password,
+                            icon: Icons.lock_outline_rounded,
+                            secret: true,
+                            validator: (v) => (v?.length ?? 0) >= 8
+                                ? null
+                                : tr('8 caractères minimum.'),
                           ),
-                        ],
-                        Field(
-                          'Email',
-                          email,
-                          icon: Icons.mail_outline,
-                          keyboard: TextInputType.emailAddress,
-                          validator: (v) =>
-                              RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                  .hasMatch(v ?? '')
-                              ? null
-                              : tr('Indiquez un email valide.'),
-                        ),
-                        Field(
-                          'Mot de passe',
-                          password,
-                          icon: Icons.lock_outline,
-                          secret: true,
-                          validator: (v) => (v?.length ?? 0) >= 8
-                              ? null
-                              : tr('8 caractères minimum.'),
-                        ),
-                        if (isRegister)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: CheckboxListTile(
-                              value: accepted,
-                              onChanged: (v) =>
-                                  setState(() => accepted = v ?? false),
-                              controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: EdgeInsets.zero,
-                              activeColor: ReaColors.yellow,
-                              checkColor: ReaColors.black,
-                              title: Text(
-                                tr(
-                                  'J’accepte les conditions et la politique de confidentialité.',
-                                ),
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              subtitle: GestureDetector(
-                                onTap: () => open(context, const LegalPage()),
-                                child: Text(
-                                  tr('Consulter les conditions'),
+                          if (isRegister)
+                            Material(
+                              color: Colors.transparent,
+                              child: CheckboxListTile(
+                                value: accepted,
+                                onChanged: (v) =>
+                                    setState(() => accepted = v ?? false),
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                activeColor: ReaColors.yellow,
+                                checkColor: ReaColors.black,
+                                title: Text(
+                                  tr(
+                                    'J’accepte les conditions et la politique de confidentialité.',
+                                  ),
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontFamily: 'Inter',
+                                    fontSize: 11.5,
+                                    height: 1.35,
                                     color: isDark
-                                        ? ReaColors.yellow
-                                        : ReaColors.black,
-                                    decoration: TextDecoration.underline,
+                                        ? const Color(0xFFD4D4D8)
+                                        : ReaColors.textMuted,
+                                  ),
+                                ),
+                                subtitle: GestureDetector(
+                                  onTap: () => open(context, const LegalPage()),
+                                  child: Text(
+                                    tr('Consulter les conditions'),
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? ReaColors.yellow
+                                          : _accentInk,
+                                      decoration: TextDecoration.underline,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                          const SizedBox(height: 4),
+                          ReaButton(
+                            label: tr(
+                              isRegister ? 'Créer mon compte' : 'Se connecter',
+                            ),
+                            isLoading: _authAction == 'password',
+                            onPressed: _authBusy ? null : submit,
                           ),
-                        const SizedBox(height: 8),
-                        ActionButton(
-                          isRegister ? 'Créer mon compte' : 'Se connecter',
-                          onPressed: submit,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-
-                  if (!isRegister) ...[
-                    const SizedBox(height: 8),
-                    Center(
+                  if (!isRegister)
+                    Align(
+                      alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () => open(
                           context,
@@ -630,7 +418,8 @@ class _AuthPageState extends State<AuthPage> {
                         child: Text(
                           tr('Mot de passe oublié ?'),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontFamily: 'Inter',
+                            fontSize: 12,
                             color: isDark
                                 ? const Color(0xFFD4D4D8)
                                 : ReaColors.textMuted,
@@ -638,12 +427,304 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                       ),
                     ),
-                  ],
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      tr('Ou continuer avec'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 10.5,
+                        color: isDark
+                            ? const Color(0xFF71717A)
+                            : ReaColors.textSubtle,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (SocialAuth.appleAvailable)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ReaButton(
+                            label: tr('Google'),
+                            isSecondary: true,
+                            leading: const GoogleLogo(size: 19),
+                            isLoading: _authAction == 'google',
+                            onPressed: _authBusy
+                                ? null
+                                : () => _social(
+                                    () => SocialAuth.signInWithGoogle(
+                                      app(context).repository.db,
+                                      app(context).product,
+                                    ),
+                                    'google',
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ReaButton(
+                            label: tr('Apple'),
+                            isSecondary: true,
+                            leading: FaIcon(
+                              FontAwesomeIcons.apple,
+                              size: 19,
+                              color: isDark ? Colors.white : Colors.black,
+                            ),
+                            isLoading: _authAction == 'apple',
+                            onPressed: _authBusy
+                                ? null
+                                : () => _social(
+                                    () => SocialAuth.signInWithApple(
+                                      app(context).repository.db,
+                                      app(context).product,
+                                    ),
+                                    'apple',
+                                  ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    ReaButton(
+                      label: tr('Continuer avec Google'),
+                      isSecondary: true,
+                      leading: const GoogleLogo(size: 19),
+                      isLoading: _authAction == 'google',
+                      onPressed: _authBusy
+                          ? null
+                          : () => _social(
+                              () => SocialAuth.signInWithGoogle(
+                                app(context).repository.db,
+                                app(context).product,
+                              ),
+                              'google',
+                            ),
+                    ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => open(context, const LegalPage()),
+                      child: Text(
+                        tr('Conditions générales & confidentialité'),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          color: isDark
+                              ? const Color(0xFF71717A)
+                              : ReaColors.textSubtle,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _modeSwitch(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? ReaColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isDark ? ReaColors.darkBorder : _hairline),
+      ),
+      child: Row(
+        children: [
+          _modeButton(
+            'Connexion',
+            !isRegister,
+            isDark,
+            () => switchMode(false),
+          ),
+          _modeButton(
+            'Inscription',
+            isRegister,
+            isDark,
+            () => switchMode(true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modeButton(
+    String label,
+    bool active,
+    bool isDark,
+    VoidCallback onTap,
+  ) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+            color: active
+                ? (isDark ? const Color(0xFF2E2E33) : _warmSurface)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: active
+                ? Border.all(
+                    color: isDark
+                        ? ReaColors.darkBorder
+                        : const Color(0xFFE3DED2),
+                  )
+                : null,
+          ),
+          child: Text(
+            tr(label),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12.5,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: active
+                  ? (isDark ? ReaColors.white : ReaColors.black)
+                  : (isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthErrorBanner extends StatelessWidget {
+  final String error;
+  final bool isRegister;
+  final bool isDark;
+  final VoidCallback onClose;
+  final VoidCallback onLogin;
+  final VoidCallback onRegister;
+  final VoidCallback onReset;
+
+  const _AuthErrorBanner({
+    required this.error,
+    required this.isRegister,
+    required this.isDark,
+    required this.onClose,
+    required this.onLogin,
+    required this.onRegister,
+    required this.onReset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lower = error.toLowerCase();
+    final accountExists =
+        lower.contains('existe déjà') || lower.contains('associé à un');
+    final badCredentials =
+        lower.contains('incorrect') || lower.contains('identifiants');
+    final offline =
+        lower.contains('connexion') ||
+        lower.contains('réseau') ||
+        lower.contains('temps');
+    final tone = offline ? ReaColors.warning : ReaColors.error;
+    final textColor = isDark
+        ? (offline ? const Color(0xFFFCD34D) : const Color(0xFFFCA5A5))
+        : (offline ? const Color(0xFF92400E) : const Color(0xFF991B1B));
+
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tone.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                offline ? Icons.cloud_off_rounded : Icons.error_outline_rounded,
+                size: 19,
+                color: tone,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  error,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: onClose,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(Icons.close, size: 17, color: textColor),
+                ),
+              ),
+            ],
+          ),
+          if (isRegister && accountExists) ...[
+            const SizedBox(height: 9),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: onLogin,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(tr('Se connecter avec ce compte')),
+                ),
+                TextButton(
+                  onPressed: onReset,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(tr('Mot de passe oublié ?')),
+                ),
+              ],
+            ),
+          ] else if (!isRegister && badCredentials) ...[
+            const SizedBox(height: 9),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: onReset,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(tr('Réinitialiser le mot de passe')),
+                ),
+                TextButton(
+                  onPressed: onRegister,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(tr('Créer un compte')),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

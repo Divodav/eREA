@@ -2,7 +2,7 @@ import React from 'react';
 import { Eyebrow } from './ui';
 
 const FACTS = [
-  ['Commission', '20 % par prestation'],
+  ['Commission', '20 % actuellement · ajustable'],
   ['Wallet', 'M-Pesa · Orange · Airtel · Afrimoney'],
   ['Vérification', 'Dossier KYC en 3 pièces'],
 ];
@@ -12,16 +12,18 @@ export default function ProBannerSection() {
     <section id="devenir-pro" className="bg-erea-onyx py-20 text-white lg:py-28">
       <div className="shell grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
-          <Eyebrow dark>Espace professionnels</Eyebrow>
+          <Eyebrow dark>Espace professionnels · ouverture à venir</Eyebrow>
           <h2 className="display-lg mt-5 !text-white">
             Votre talent,
             <br />
             <span className="text-erea-yellow">vos conditions.</span>
           </h2>
           <p className="mt-6 max-w-xl text-[0.9375rem] leading-relaxed text-white/65">
-            Recevez des demandes proches de vous, fixez vos tarifs et gardez la main sur
-            votre agenda. eREA prélève une commission de 20 % sur chaque prestation,
-            réglée depuis votre wallet rechargé par Mobile Money.
+            À l’ouverture, les professionnels pourront recevoir des demandes proches,
+            fixer leurs tarifs et gérer leur agenda. Le taux de commission en vigueur est
+            actuellement de 20 % et peut être ajusté par l’équipe eREA. Chaque offre indique
+            dans l’application le taux, le montant de commission et le net estimé avant
+            acceptation; la commission est débitée du wallet après la prestation.
           </p>
         </div>
 

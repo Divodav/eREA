@@ -3,7 +3,10 @@ import { Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
-import PreviewInfoPage from './pages/PreviewInfoPage';
+import CguPage from './pages/CguPage';
+import PrivacyPage from './pages/PrivacyPage';
+import LegalPage from './pages/LegalPage';
+import ContactPage from './pages/ContactPage';
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -37,10 +40,14 @@ export default function App() {
       <div id="contenu" className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/cgu" element={<PreviewInfoPage type="legal" />} />
-          <Route path="/confidentialite" element={<PreviewInfoPage type="legal" />} />
-          <Route path="/mentions-legales" element={<PreviewInfoPage type="legal" />} />
-          <Route path="/contact" element={<PreviewInfoPage type="contact" />} />
+          <Route path="/cgu" element={<CguPage />} />
+          <Route path="/conditions" element={<CguPage />} />
+          <Route path="/confidentialite" element={<PrivacyPage />} />
+          <Route path="/politique-de-confidentialite" element={<PrivacyPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/mentions-legales" element={<LegalPage />} />
+          <Route path="/legal" element={<LegalPage />} />
+          <Route path="/contact" element={<ContactPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </div>

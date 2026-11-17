@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -96,6 +97,53 @@ class EreaRepository {
   }
 
   String avatar(String path) => db.storage.from('avatars').getPublicUrl(path);
+  String salonPhoto(String path) => db.storage.from('salons').getPublicUrl(path);
+
+  /// Enregistre une photo de profil déjà recadrée en 1:1.
+  /// Le bucket avatars est limité à 5 Mo et accepte JPEG/PNG/WebP.
+  Future<String> uploadAvatarBytes(Uint8List bytes) async {
+    if (bytes.isEmpty) throw StateError('La photo sélectionnée est vide.');
+    if (bytes.length > 5 * 1024 * 1024) {
+      throw StateError('La photo doit faire moins de 5 Mo.');
+    }
+    final meta = _imageMeta(bytes);
+    final path = '$uid/${const Uuid().v4()}.${meta.extension}';
+    await db.storage
+        .from('avatars')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: meta.mimeType),
+        )
+        .timeout(const Duration(seconds: 20));
+    return path;
+  }
+
+  ({String extension, String mimeType}) _imageMeta(Uint8List bytes) {
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return (extension: 'png', mimeType: 'image/png');
+    }
+    if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+      return (extension: 'jpg', mimeType: 'image/jpeg');
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return (extension: 'webp', mimeType: 'image/webp');
+    }
+    throw StateError('Format de photo non pris en charge.');
+  }
+
   Future<dynamic> edge(String name, Json body) async {
     final response = await db.functions
         .invoke(name, body: body)

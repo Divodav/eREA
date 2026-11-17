@@ -1,7 +1,7 @@
 export 'action_button.dart';
+export 'connection_button.dart';
 export 'detail_row.dart';
 export 'erea_map.dart';
-export 'error_strip.dart';
 export 'form_field.dart';
 export 'info_view.dart';
 export 'panel.dart';

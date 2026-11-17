@@ -10,6 +10,8 @@ class EreaMap extends StatelessWidget {
   final double? otherLat, otherLng;
   final void Function(LatLng)? onTap;
   final String? label;
+  final double height;
+  final bool showOpenMaps;
 
   const EreaMap({
     super.key,
@@ -19,6 +21,8 @@ class EreaMap extends StatelessWidget {
     this.otherLng,
     this.onTap,
     this.label,
+    this.height = 260,
+    this.showOpenMaps = true,
   });
 
   @override
@@ -28,7 +32,7 @@ class EreaMap extends StatelessWidget {
 
     if (!enabled) {
       return Container(
-        constraints: const BoxConstraints(minHeight: 220),
+        constraints: BoxConstraints(minHeight: height),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF141820) : const Color(0xFFE8EEF5),
           borderRadius: BorderRadius.circular(20),
@@ -53,9 +57,25 @@ class EreaMap extends StatelessWidget {
                 onTapUp: onTap == null
                     ? null
                     : (details) {
-                        final w = constraints.maxWidth > 0 ? constraints.maxWidth : 320.0;
-                        final dx = (details.localPosition.dx / w) - 0.5;
-                        final dy = (details.localPosition.dy / 220.0) - 0.5;
+                        final renderBox = context.findRenderObject();
+                        final width =
+                            renderBox is RenderBox &&
+                                renderBox.hasSize &&
+                                renderBox.size.width > 0
+                            ? renderBox.size.width
+                            : constraints.maxWidth;
+                        final fallbackHeight = constraints.maxHeight.isFinite
+                            ? constraints.maxHeight
+                            : 220.0;
+                        final height =
+                            renderBox is RenderBox &&
+                                renderBox.hasSize &&
+                                renderBox.size.height > 0
+                            ? renderBox.size.height
+                            : fallbackHeight;
+                        if (width <= 0 || height <= 0) return;
+                        final dx = (details.localPosition.dx / width) - 0.5;
+                        final dy = (details.localPosition.dy / height) - 0.5;
                         final baseLat = lat ?? -4.3250;
                         final baseLng = lng ?? 15.3222;
                         onTap!(
@@ -95,7 +115,9 @@ class EreaMap extends StatelessWidget {
                                 width: 34,
                                 height: 34,
                                 decoration: BoxDecoration(
-                                  color: ReaColors.yellow.withValues(alpha: 0.22),
+                                  color: ReaColors.yellow.withValues(
+                                    alpha: 0.22,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -110,7 +132,9 @@ class EreaMap extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      tr(label ?? 'Votre zone d’intervention'),
+                                      tr(
+                                        label ?? 'Zone d’intervention · aperçu',
+                                      ),
                                       style: TextStyle(
                                         fontFamily: 'Montserrat',
                                         fontSize: 12,
@@ -124,7 +148,9 @@ class EreaMap extends StatelessWidget {
                                     Text(
                                       lat == null
                                           ? tr(
-                                              'Indiquez votre position ou utilisez le GPS.',
+                                              onTap == null
+                                                  ? 'Indiquez votre position ou utilisez le GPS.'
+                                                  : 'Touchez la carte pour ajuster, ou utilisez le GPS.',
                                             )
                                           : 'Kinshasa · ${lat!.toStringAsFixed(5)}, ${lng!.toStringAsFixed(5)}',
                                       style: TextStyle(
@@ -152,7 +178,11 @@ class EreaMap extends StatelessWidget {
                                 color: ReaColors.yellow,
                                 icon: Icons.my_location_rounded,
                                 text: lat == null
-                                    ? tr('Toucher la carte ou GPS')
+                                    ? tr(
+                                        (onTap == null
+                                            ? 'Position non définie'
+                                            : 'Toucher la carte ou GPS'),
+                                      )
                                     : tr('Point sélectionné'),
                                 isDark: isDark,
                               ),
@@ -167,7 +197,7 @@ class EreaMap extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        if (lat != null)
+                        if (lat != null && showOpenMaps)
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton.icon(
@@ -215,7 +245,7 @@ class EreaMap extends StatelessWidget {
 
     final position = LatLng(lat ?? -4.325, lng ?? 15.322);
     return SizedBox(
-      height: 260,
+      height: height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: GoogleMap(

@@ -8,7 +8,15 @@ String money(dynamic amount, [String currency = 'USD']) {
   final value = amount is num
       ? amount.toDouble()
       : double.tryParse('$amount') ?? 0;
-  return '${value.toStringAsFixed(currency == 'CDF' ? 0 : 2)} $currency';
+  final fixed = value.toStringAsFixed(currency == 'CDF' ? 0 : 2);
+  final parts = fixed.split('.');
+  final grouped = parts.first.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ' ',
+  );
+  return parts.length > 1
+      ? '$grouped.${parts[1]} $currency'
+      : '$grouped $currency';
 }
 
 String phone(String input) {
@@ -28,8 +36,8 @@ bool activeOrder(Json order) =>
     ['pending', 'accepted', 'in_progress'].contains(order['status']);
 String serviceName(String? service) => switch (service) {
   'coiffure_homme' => 'Coiffure homme',
-  'nails' => 'Nails',
-  'makeup' => 'Make-up',
+  'nails' => 'Manucure',
+  'makeup' => 'Maquillage',
   _ => 'Service',
 };
 String statusName(String? status) => switch (status) {
@@ -46,6 +54,30 @@ String statusName(String? status) => switch (status) {
   'unknown' => 'Vérification en cours',
   _ => status ?? '',
 };
+bool notificationUnread(Json notification) => notification['read_at'] == null;
+String rechargeStatusName(String? status) => switch (status) {
+  'pending' => 'En attente',
+  'success' => 'Recharge réussie',
+  'failed' => 'Recharge échouée',
+  'unknown' => 'À vérifier',
+  _ => status ?? '',
+};
+String operatorName(String? operator) => switch (operator) {
+  'mpesa' => 'M-Pesa',
+  'orange' => 'Orange Money',
+  'airtel' => 'Airtel Money',
+  'afrimoney' => 'Afrimoney',
+  _ => operator ?? '',
+};
+String displayPhone(String? raw) {
+  final value = (raw ?? '').trim();
+  if (value.isEmpty) return '—';
+  if (value.startsWith('+')) return value;
+  final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.startsWith('243') && digits.length == 12) return '+$digits';
+  return value;
+}
+
 String displayDate(dynamic input) {
   final d = DateTime.tryParse('$input')?.toUtc().add(const Duration(hours: 1));
   if (d == null) return '';
@@ -53,15 +85,17 @@ String displayDate(dynamic input) {
 }
 
 class AppState extends Equatable {
-  final bool ready, busy, onboardingSeen, recovering;
+  final bool ready, busy, onboardingSeen, recovering, offline;
   final Json? profile, professional, settings;
   final List<Json> orders, wallets, offers, notifications;
   final String? error;
+  final DateTime? lastSyncedAt;
   const AppState({
     this.ready = false,
     this.busy = false,
     this.onboardingSeen = false,
     this.recovering = false,
+    this.offline = false,
     this.profile,
     this.professional,
     this.settings,
@@ -70,6 +104,7 @@ class AppState extends Equatable {
     this.offers = const [],
     this.notifications = const [],
     this.error,
+    this.lastSyncedAt,
   });
   Json? get currentOrder => orders.where(activeOrder).firstOrNull;
   AppState copy({
@@ -77,6 +112,7 @@ class AppState extends Equatable {
     bool? busy,
     bool? onboardingSeen,
     bool? recovering,
+    bool? offline,
     Json? profile,
     Json? professional,
     Json? settings,
@@ -85,11 +121,13 @@ class AppState extends Equatable {
     List<Json>? offers,
     List<Json>? notifications,
     String? error,
+    DateTime? lastSyncedAt,
   }) => AppState(
     ready: ready ?? this.ready,
     busy: busy ?? this.busy,
     onboardingSeen: onboardingSeen ?? this.onboardingSeen,
     recovering: recovering ?? this.recovering,
+    offline: offline ?? this.offline,
     profile: profile ?? this.profile,
     professional: professional ?? this.professional,
     settings: settings ?? this.settings,
@@ -98,6 +136,7 @@ class AppState extends Equatable {
     offers: offers ?? this.offers,
     notifications: notifications ?? this.notifications,
     error: error,
+    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
   );
   @override
   List<Object?> get props => [
@@ -105,6 +144,7 @@ class AppState extends Equatable {
     busy,
     onboardingSeen,
     recovering,
+    offline,
     profile,
     professional,
     settings,
@@ -113,5 +153,6 @@ class AppState extends Equatable {
     offers,
     notifications,
     error,
+    lastSyncedAt,
   ];
 }

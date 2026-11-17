@@ -1,4 +1,5 @@
 export 'auth_page.dart';
+export 'avatar_crop_page.dart';
 export 'delete_account_page.dart';
 export 'dispute_page.dart';
 export 'edit_profile_page.dart';

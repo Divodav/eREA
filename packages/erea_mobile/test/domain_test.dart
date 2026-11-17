@@ -17,7 +17,7 @@ void main() {
   });
   test('currency display does not convert or merge separate wallets', () {
     expect(money('10.25', 'USD'), '10.25 USD');
-    expect(money(15000, 'CDF'), '15000 CDF');
+    expect(money(15000, 'CDF'), '15 000 CDF');
   });
   test('only nonterminal orders resume a running service', () {
     for (final status in ['pending', 'accepted', 'in_progress'])
@@ -28,42 +28,45 @@ void main() {
   test('night and calendar labels use Kinshasa time, including rollover', () {
     expect(displayDate('2026-09-29T23:45:00Z'), '30/09/2026 · 00:45');
   });
-  test('friendlyError translates all Supabase Auth and DB scenarios to French', () {
-    expect(
-      friendlyError(
-        const AuthException(
-          'User already registered',
-          code: 'user_already_exists',
+  test(
+    'friendlyError translates all Supabase Auth and DB scenarios to French',
+    () {
+      expect(
+        friendlyError(
+          const AuthException(
+            'User already registered',
+            code: 'user_already_exists',
+          ),
         ),
-      ),
-      contains('existe déjà avec cette adresse email'),
-    );
-    expect(
-      friendlyError(
-        const AuthException(
-          'Invalid login credentials',
-          code: 'invalid_credentials',
+        contains('existe déjà avec cette adresse email'),
+      );
+      expect(
+        friendlyError(
+          const AuthException(
+            'Invalid login credentials',
+            code: 'invalid_credentials',
+          ),
         ),
-      ),
-      contains('email ou mot de passe incorrect'),
-    );
-    expect(
-      friendlyError(
-        const AuthException(
-          'Database error saving new user',
-          code: 'unexpected_failure',
+        contains('email ou mot de passe incorrect'),
+      );
+      expect(
+        friendlyError(
+          const AuthException(
+            'Database error saving new user',
+            code: 'unexpected_failure',
+          ),
         ),
-      ),
-      contains('déjà associé à un autre compte'),
-    );
-    expect(
-      friendlyError(
-        const PostgrestException(
-          message: 'duplicate key value violates unique constraint "profiles_phone_number_key"',
-          code: '23505',
+        contains('déjà associé à un autre compte'),
+      );
+      expect(
+        friendlyError(
+          const PostgrestException(
+            message: 'duplicate key value violates unique constraint "profiles_phone_number_key"',
+            code: '23505',
+          ),
         ),
-      ),
-      contains('numéro de téléphone (+243) est déjà associé'),
-    );
-  });
+        contains('numéro de téléphone (+243) est déjà associé'),
+      );
+    },
+  );
 }

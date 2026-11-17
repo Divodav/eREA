@@ -10,6 +10,8 @@ class RemoteList extends StatefulWidget {
   final Widget Function(BuildContext, Json) item;
   final String empty;
   final List<Json> fallback;
+  final List<Json> Function(List<Json>)? transform;
+  final Widget? emptyChild;
 
   const RemoteList({
     super.key,
@@ -17,6 +19,8 @@ class RemoteList extends StatefulWidget {
     required this.item,
     this.empty = 'Aucun élément pour le moment.',
     this.fallback = const [],
+    this.transform,
+    this.emptyChild,
   });
 
   @override
@@ -41,9 +45,13 @@ class _RemoteListState extends State<RemoteList> {
     future: future,
     builder: (context, snapshot) {
       if (snapshot.hasError && widget.fallback.isEmpty) {
+        final offline = isConnectivityError(snapshot.error!);
         return Info(
-          'Chargement impossible',
-          friendlyError(snapshot.error!),
+          offline ? 'Pas de connexion' : 'Impossible d’afficher',
+          offline
+              ? 'Vérifiez votre réseau puis réessayez.'
+              : friendlyError(snapshot.error!),
+          icon: offline ? Icons.cloud_off_rounded : Icons.info_outline_rounded,
           action: ActionButton('Réessayer', onPressed: reload),
         );
       }
@@ -55,8 +63,10 @@ class _RemoteListState extends State<RemoteList> {
           ),
         );
       }
-      final rows = snapshot.data ?? widget.fallback;
+      final baseRows = snapshot.data ?? widget.fallback;
+      final rows = widget.transform?.call(baseRows) ?? baseRows;
       if (rows.isEmpty) {
+        if (widget.emptyChild != null) return widget.emptyChild!;
         return Info(
           'Aucun résultat',
           widget.empty,

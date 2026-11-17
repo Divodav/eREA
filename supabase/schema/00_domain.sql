@@ -42,7 +42,7 @@ create table public.app_settings (
  search_seconds integer not null default 180 check(search_seconds between 30 and 600),
  grace_seconds integer not null default 180 check(grace_seconds between 0 and 600),
  presence_seconds integer not null default 120 check(presence_seconds between 30 and 300),
- support_phone text default '+243890000000' check(support_phone ~ '^\+243[0-9]{9}$'),
+ support_phone text default '+243817947605' check(support_phone ~ '^\+243[0-9]{9}$'),
  maintenance_message text, updated_at timestamptz not null default now()
 );
 insert into public.app_settings(id) values(true);
@@ -131,6 +131,8 @@ create table public.dispatch_offers (
  pro_id uuid not null references public.pro_profiles(id), rank integer not null,
  service_type public.service_type not null, travel_option public.travel_option not null,
  currency public.currency_code not null, amount numeric(12,2) not null,
+ commission_rate numeric(5,4) not null check(commission_rate between 0 and 1),
+ commission_amount numeric(12,2) not null check(commission_amount>=0),
  distance_km numeric(9,3) not null, approximate_lat numeric(6,2), approximate_lng numeric(6,2),
  status text not null default 'queued' check(status in ('queued','offered','accepted','declined','expired','cancelled')),
  offered_at timestamptz, expires_at timestamptz, unique(order_id,pro_id)

@@ -3,201 +3,553 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../controller.dart';
 import '../../domain.dart';
+import '../../order_page.dart';
+import '../../pro_pages.dart';
 import '../../ui.dart';
 
-class NotificationsPage extends StatelessWidget {
+class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  static const _hairline = Color(0xFFE8E4DA);
+  static const _accentInk = Color(0xFF7A5200);
+
+  bool unreadOnly = false;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return BlocBuilder<AppController, AppState>(
-      builder: (context, state) => Screen(
-        'Notifications',
-        action: state.notifications.isEmpty
-            ? null
-            : TextButton.icon(
-                onPressed: () => app(context).perform(
-                  () => app(context).repository.rpc('mark_notifications_read'),
+      builder: (context, state) {
+        final unread = state.notifications.where(notificationUnread).length;
+        final visible = state.notifications
+            .where((n) => !unreadOnly || notificationUnread(n))
+            .toList();
+
+        return Screen(
+          'Notifications',
+          action: unread == 0
+              ? null
+              : TextButton.icon(
+                  onPressed: () => app(context).perform(
+                    () =>
+                        app(context).repository.rpc('mark_notifications_read'),
+                  ),
+                  icon: const Icon(Icons.done_all_rounded, size: 17),
+                  label: Text(tr('Tout lire')),
+                  style: TextButton.styleFrom(
+                    foregroundColor: isDark
+                        ? ReaColors.yellow
+                        : ReaColors.black,
+                  ),
                 ),
-                icon: const Icon(Icons.done_all, size: 16),
-                label: Text(tr('Tout lire')),
-                style: TextButton.styleFrom(
-                  foregroundColor: ReaColors.yellow,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(
+                              unread == 0
+                                  ? 'Tout est à jour'
+                                  : '$unread ${unread > 1 ? "notifications non lues" : "notification non lue"}',
+                            ),
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                              color: isDark ? ReaColors.white : ReaColors.black,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tr('Vos commandes et alertes eREA.'),
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11.5,
+                              color: isDark
+                                  ? const Color(0xFFA1A1AA)
+                                  : ReaColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-        child: state.notifications.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                child: Row(
+                  children: [
+                    _filter(
+                      'Toutes',
+                      !unreadOnly,
+                      isDark,
+                      () => setState(() => unreadOnly = false),
+                    ),
+                    const SizedBox(width: 8),
+                    _filter(
+                      'Non lues',
+                      unreadOnly,
+                      isDark,
+                      () => setState(() => unreadOnly = true),
+                      badge: unread == 0 ? null : '$unread',
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: visible.isEmpty
+                    ? _EmptyNotifications(
+                        isDark: isDark,
+                        unreadOnly: unreadOnly,
+                        onShowAll: () => setState(() => unreadOnly = false),
+                        onRefresh: () => app(context).refresh(forceWait: true),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: () => app(context).refresh(forceWait: true),
+                        child: _notificationList(context, visible, isDark),
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _notificationList(
+    BuildContext context,
+    List<Json> notifications,
+    bool isDark,
+  ) {
+    final children = <Widget>[];
+    String? lastGroup;
+    for (final n in notifications) {
+      final group = _group(n['created_at']);
+      if (group != lastGroup) {
+        children.add(_GroupHeader(label: group));
+        lastGroup = group;
+      }
+      children.add(
+        _NotificationCard(
+          notification: n,
+          isDark: isDark,
+          onTap: () => _onTap(context, n),
+        ),
+      );
+    }
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+      children: children,
+    );
+  }
+
+  Future<void> _onTap(BuildContext context, Json notification) async {
+    if (notificationUnread(notification)) {
+      await app(context).perform(
+        () => app(context).repository
+            .rpc('mark_notifications_read', {'p_id': '${notification['id']}'}),
+      );
+    }
+    if (!context.mounted) return;
+
+    final target = '${notification['target'] ?? ''}';
+    final targetId = '${notification['target_id'] ?? ''}';
+    final pro = app(context).product == Product.pro;
+
+    switch (target) {
+      case 'order':
+        if (targetId.isNotEmpty && targetId != 'null') {
+          open(context, OrderPage(targetId));
+        }
+      case 'reviews':
+        if (pro) open(context, const ReviewsPage());
+      case 'kyc':
+        if (pro) open(context, const KycPage());
+      case 'recharge':
+        if (pro) open(context, const RechargeHistoryPage());
+      default:
+        break;
+    }
+  }
+
+  String _group(dynamic rawDate) {
+    final date = DateTime.tryParse('$rawDate')
+        ?.toUtc()
+        .add(const Duration(hours: 1));
+    if (date == null) return 'PLUS TÔT';
+    final now = DateTime.now().toUtc().add(const Duration(hours: 1));
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final difference = today.difference(day).inDays;
+    if (difference <= 0) return 'AUJOURD’HUI';
+    if (difference == 1) return 'HIER';
+    return 'PLUS TÔT';
+  }
+
+  Widget _filter(
+    String label,
+    bool active,
+    bool isDark,
+    VoidCallback onTap, {
+    String? badge,
+  }) {
+    return Material(
+      color: active
+          ? ReaColors.yellow
+          : (isDark ? ReaColors.darkCard : Colors.white),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: active
+                  ? ReaColors.yellow
+                  : (isDark
+                        ? ReaColors.darkBorder
+                        : _NotificationsPageState._hairline),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr(label),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: active
+                      ? ReaColors.black
+                      : (isDark
+                            ? const Color(0xFFD4D4D8)
+                            : ReaColors.textMuted),
+                ),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? ReaColors.black
+                        : ReaColors.yellow.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    badge,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: active
+                          ? Colors.white
+                          : _NotificationsPageState._accentInk,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupHeader extends StatelessWidget {
+  final String label;
+
+  const _GroupHeader({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(3, 12, 3, 7),
+      child: Text(
+        tr(label),
+        style: TextStyle(
+          fontFamily: 'Montserrat',
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF71717A)
+              : ReaColors.textSubtle,
+        ),
+      ),
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  final Json notification;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _NotificationCard({
+    required this.notification,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = notificationUnread(notification);
+    final title = '${notification['title'] ?? tr('Notification')}';
+    final body = '${notification['body'] ?? ''}'.trim();
+    final target = '${notification['target'] ?? ''}';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: unread
+            ? (isDark ? const Color(0xFF2A2412) : const Color(0xFFFFFAE5))
+            : (isDark ? ReaColors.darkCard : Colors.white),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: unread
+                    ? ReaColors.yellow.withValues(alpha: 0.48)
+                    : (isDark
+                          ? ReaColors.darkBorder
+                          : _NotificationsPageState._hairline),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: ReaColors.yellow.withValues(
+                      alpha: unread ? 0.2 : 0.1,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    _icon(target),
+                    size: 19,
+                    color: isDark
+                        ? ReaColors.yellow
+                        : _NotificationsPageState._accentInk,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: ReaColors.yellow.withValues(alpha: 0.14),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.notifications_none_rounded,
-                          size: 38,
-                          color: ReaColors.yellow,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 13,
+                                fontWeight: unread
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                height: 1.25,
+                                color: isDark
+                                    ? ReaColors.white
+                                    : ReaColors.black,
+                              ),
+                            ),
+                          ),
+                          if (unread)
+                            Container(
+                              width: 7,
+                              height: 7,
+                              margin: const EdgeInsets.only(top: 5, left: 6),
+                              decoration: const BoxDecoration(
+                                color: ReaColors.yellow,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 18),
-                      Text(
-                        tr('Aucune notification pour le moment'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                      if (body.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          body,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11.5,
+                            height: 1.4,
+                            color: isDark
+                                ? const Color(0xFFD4D4D8)
+                                : const Color(0xFF4B5563),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
+                      ],
+                      const SizedBox(height: 5),
                       Text(
-                        tr(
-                          'Les alertes sur vos commandes, arrivées d’artisan et promotions apparaîtront ici.',
-                        ),
-                        textAlign: TextAlign.center,
+                        _relativeTime(notification['created_at']),
                         style: TextStyle(
-                          fontSize: 13,
+                          fontFamily: 'Inter',
+                          fontSize: 10,
                           color: isDark
-                              ? const Color(0xFF9CA3AF)
-                              : ReaColors.textMuted,
-                          height: 1.4,
+                              ? const Color(0xFF71717A)
+                              : ReaColors.textSubtle,
                         ),
                       ),
                     ],
                   ),
                 ),
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                itemCount: state.notifications.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, i) {
-                  final n = state.notifications[i];
-                  final read = n['is_read'] == true;
-                  final title = n['title']?.toString() ?? tr('Notification');
-                  final body = n['body']?.toString() ?? '';
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                  IconData icon = Icons.notifications_outlined;
-                  if (title.toLowerCase().contains('commande') ||
-                      body.toLowerCase().contains('commande')) {
-                    icon = Icons.content_cut;
-                  } else if (title.toLowerCase().contains('paiement') ||
-                      body.toLowerCase().contains('espèces') ||
-                      body.toLowerCase().contains('wallet')) {
-                    icon = Icons.payments_outlined;
-                  } else if (title.toLowerCase().contains('valid') ||
-                      title.toLowerCase().contains('confirm')) {
-                    icon = Icons.verified_outlined;
-                  }
+  IconData _icon(String target) => switch (target) {
+    'order' => Icons.receipt_long_outlined,
+    'reviews' => Icons.star_outline_rounded,
+    'kyc' => Icons.verified_user_outlined,
+    'profile' => Icons.person_outline_rounded,
+    'offer' => Icons.bolt_rounded,
+    'dispute' => Icons.flag_outlined,
+    'recharge' => Icons.account_balance_wallet_outlined,
+    _ => Icons.notifications_none_rounded,
+  };
 
-                  return Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: !read
-                            ? ReaColors.yellow.withValues(alpha: 0.5)
-                            : (isDark
-                                ? ReaColors.darkBorder
-                                : ReaColors.greyBorder),
-                        width: !read ? 1.5 : 1.0,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isDark ? 0.2 : 0.03,
-                          ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: ReaColors.yellow.withValues(
-                              alpha: !read ? 0.2 : 0.1,
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            icon,
-                            color: ReaColors.yellow,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      title,
-                                      style: TextStyle(
-                                        fontFamily: 'Montserrat',
-                                        fontWeight: !read
-                                            ? FontWeight.w700
-                                            : FontWeight.w600,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ),
-                                  if (!read)
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: ReaColors.yellow,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                body,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: isDark
-                                      ? const Color(0xFFD4D4D8)
-                                      : const Color(0xFF4B5563),
-                                  height: 1.35,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                displayDate(n['created_at']),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? const Color(0xFF71717A)
-                                      : ReaColors.textSubtle,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+  String _relativeTime(dynamic rawDate) {
+    final date = DateTime.tryParse('$rawDate')?.toUtc();
+    if (date == null) return '';
+    final now = DateTime.now().toUtc();
+    final diff = now.difference(date);
+    if (diff.inMinutes < 1) return tr('À l’instant');
+    if (diff.inMinutes < 60) {
+      return '${tr('Il y a')} ${diff.inMinutes} min';
+    }
+    if (diff.inHours < 24) {
+      return '${tr('Il y a')} ${diff.inHours} h';
+    }
+    return displayDate(rawDate);
+  }
+}
+
+class _EmptyNotifications extends StatelessWidget {
+  final bool isDark;
+  final bool unreadOnly;
+  final VoidCallback onShowAll;
+  final Future<void> Function() onRefresh;
+
+  const _EmptyNotifications({
+    required this.isDark,
+    required this.unreadOnly,
+    required this.onShowAll,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: ReaColors.yellow.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
               ),
+              child: Icon(
+                unreadOnly
+                    ? Icons.done_all_rounded
+                    : Icons.notifications_none_rounded,
+                size: 31,
+                color: isDark ? ReaColors.yellow : ReaColors.black,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              tr(
+                unreadOnly
+                    ? 'Aucune notification non lue'
+                    : 'Aucune notification pour le moment',
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: isDark ? ReaColors.white : ReaColors.black,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              tr(
+                unreadOnly ? 'Vous avez lu toutes vos alertes.' : 'Les nouvelles de vos commandes et de votre compte apparaîtront ici.',
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                height: 1.4,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: unreadOnly
+                  ? onShowAll
+                  : () {
+                      onRefresh();
+                    },
+              icon: Icon(
+                unreadOnly ? Icons.list_alt_rounded : Icons.refresh_rounded,
+                size: 17,
+              ),
+              label: Text(
+                tr(unreadOnly ? 'Afficher toutes les alertes' : 'Actualiser'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Menu, X } from 'lucide-react';
 
 const LINKS = [
-  { label: 'Prestations', href: '#services' },
+  { label: 'Prestations prévues', href: '#services' },
   { label: 'Fonctionnement', href: '#comment-ca-marche' },
   { label: 'Devenir artisan', href: '#devenir-pro' },
 ];
@@ -104,7 +104,7 @@ export default function Navbar() {
               ))}
             </nav>
             <Link to="/#services" className="btn btn-dark mt-6 w-full">
-              Découvrir les prestations
+              Voir les prestations prévues
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../controller.dart';
 import '../../domain.dart';
 import '../../ui.dart';
+import 'avatar_crop_page.dart';
 
 class EditProfilePage extends StatefulWidget {
   final bool requiredProfile;
@@ -16,6 +20,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final name = TextEditingController(), telephone = TextEditingController();
   final key = GlobalKey<FormState>();
   String? avatar;
+  bool _avatarSaving = false;
 
   @override
   void initState() {
@@ -31,6 +36,80 @@ class _EditProfilePageState extends State<EditProfilePage> {
     name.dispose();
     telephone.dispose();
     super.dispose();
+  }
+
+  Future<void> _chooseAvatar() async {
+    if (_avatarSaving) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(tr('Prendre une photo')),
+              onTap: () => Navigator.of(context).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(tr('Choisir dans la galerie')),
+              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 90,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 20 * 1024 * 1024) {
+        _showMessage('Cette photo est trop lourde. Choisissez-en une autre.');
+        return;
+      }
+
+      final cropped = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute(builder: (_) => AvatarCropPage(imageBytes: bytes)),
+      );
+      if (cropped == null || !mounted) return;
+
+      await _saveAvatar(cropped);
+    } catch (error) {
+      if (mounted) _showMessage(friendlyError(error));
+    }
+  }
+
+  Future<void> _saveAvatar(Uint8List bytes) async {
+    final controller = app(context);
+    setState(() => _avatarSaving = true);
+    final path = await controller.perform(() async {
+      final savedPath = await controller.repository.uploadAvatarBytes(bytes);
+      await controller.repository.rpc('save_avatar', {'p_avatar': savedPath});
+      return savedPath;
+    });
+    if (!mounted) return;
+    setState(() => _avatarSaving = false);
+    if (path is String && path.isNotEmpty) {
+      setState(() => avatar = path);
+      _showMessage('Photo de profil mise à jour.');
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(behavior: SnackBarBehavior.floating, content: Text(tr(message))),
+    );
   }
 
   @override
@@ -108,14 +187,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   bottom: 0,
                   right: 0,
                   child: GestureDetector(
-                    onTap: () async {
-                      final result = await app(context).perform(
-                        () => app(context).repository.upload('avatars'),
-                      );
-                      if (result != null && mounted) {
-                        setState(() => avatar = result);
-                      }
-                    },
+                    onTap: _avatarSaving ? null : _chooseAvatar,
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: const BoxDecoration(
@@ -129,11 +201,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.camera_alt,
-                        size: 18,
-                        color: ReaColors.black,
-                      ),
+                      child: _avatarSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: ReaColors.black,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.camera_alt,
+                              size: 18,
+                              color: ReaColors.black,
+                            ),
                     ),
                   ),
                 ),
@@ -143,7 +224,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              tr('Appuyez sur la caméra pour modifier la photo'),
+              tr(
+                _avatarSaving
+                    ? 'Enregistrement de la photo…'
+                    : 'Appuyez sur la caméra pour modifier la photo',
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
@@ -174,11 +259,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             key: key,
             child: Column(
               children: [
-                Field(
-                  'Nom complet',
-                  name,
-                  icon: Icons.person_outline,
-                ),
+                Field('Nom complet', name, icon: Icons.person_outline),
                 Field(
                   'Téléphone WhatsApp (+243)',
                   telephone,

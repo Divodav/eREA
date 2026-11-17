@@ -13,7 +13,7 @@ const IDENTITY = [
   ['Identification nationale', '01-G4700-N88129Q'],
   ['Numéro impôt (NIF)', 'A2418934L'],
   ['Email', 'contact@erea-app.com'],
-  ['Téléphone', '+243 81 000 0000'],
+  ['Téléphone / WhatsApp', '+243 817 947 605'],
 ];
 
 const SECTIONS = [
@@ -90,6 +90,26 @@ const SECTIONS = [
           Toute reproduction, imitation, extraction ou utilisation non autorisée des
           composants d’eREA sans accord écrit préalable fera l’objet de poursuites
           judiciaires immédiates.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'donnees-personnelles',
+    title: 'Données personnelles et cadre légal RDC',
+    content: (
+      <>
+        <p>
+          Le traitement des données à caractère personnel sur la plateforme eREA est effectué
+          conformément aux dispositions de la <strong>Loi n° 20/017 du 25 novembre 2020</strong>{' '}
+          relative aux télécommunications et aux technologies de l’information et de la
+          communication en République Démocratique du Congo.
+        </p>
+        <p>
+          Pour toute question relative à l’exercice de vos droits d’accès, de rectification,
+          d’opposition ou de suppression de vos données, vous pouvez consulter notre{' '}
+          <a href="/confidentialite">politique de confidentialité</a> ou contacter notre délégué
+          à la protection des données à l’adresse : <strong>privacy@erea-app.com</strong>.
         </p>
       </>
     ),

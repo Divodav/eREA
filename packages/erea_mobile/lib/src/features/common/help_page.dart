@@ -11,16 +11,17 @@ class HelpPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPro = app(context).product == Product.pro;
-    final supportPhone =
-        app(context).state.settings?['support_phone']?.toString() ??
-            '+243890000000';
+    final configuredPhone = app(context).state.settings?['support_phone']
+        ?.toString();
+    final supportPhone = (configuredPhone == null || configuredPhone.isEmpty)
+        ? '+243817947605'
+        : configuredPhone;
 
     return Screen(
       'Aide et support',
       child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          // Carte WhatsApp Support Officiel
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -29,12 +30,12 @@ class HelpPage extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF128C7E).withValues(alpha: 0.3),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  color: const Color(0xFF128C7E).withValues(alpha: 0.22),
+                  blurRadius: 18,
+                  offset: const Offset(0, 7),
                 ),
               ],
             ),
@@ -42,63 +43,83 @@ class HelpPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.circle, size: 8, color: Color(0xFF25D366)),
-                          SizedBox(width: 5),
-                          Text(
-                            'SUPPORT DIRECT KINSHASA',
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: 0.6,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.circle,
+                                  size: 7,
+                                  color: Color(0xFF25D366),
+                                ),
+                                SizedBox(width: 5),
+                                Text(
+                                  'SUPPORT WHATSAPP',
+                                  style: TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.6,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    const Icon(Icons.chat, color: Colors.white, size: 22),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Text(
-                  tr('Besoin d’aide immédiate ?'),
+                  tr('Un problème ? Parlons-en.'),
                   style: const TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 17,
+                    fontSize: 21,
+                    height: 1.12,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   tr(
-                    'Notre équipe support à Kinshasa vous répond directement sur WhatsApp 7j/7.',
+                    'L’équipe eREA vous accompagne directement sur WhatsApp, à Kinshasa.',
                   ),
                   style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
-                    color: Color(0xFFE0F2FE),
-                    height: 1.35,
+                    height: 1.4,
+                    color: Color(0xFFD1FAE5),
                   ),
                 ),
                 const SizedBox(height: 16),
                 ReaButton(
                   label: tr('Discuter sur WhatsApp'),
-                  icon: Icons.chat_bubble_outline,
+                  icon: Icons.chat_bubble_outline_rounded,
+                  height: 48,
                   customBackground: const Color(0xFF25D366),
                   customForeground: Colors.white,
                   onPressed: () => contact(context, supportPhone),
@@ -106,152 +127,250 @@ class HelpPage extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 22),
-
-          Text(
-            tr('Foire aux questions'),
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: isDark ? ReaColors.white : ReaColors.black,
-            ),
+          const SizedBox(height: 14),
+          _ReportCard(
+            isDark: isDark,
+            onTap: () => open(context, const DisputePage()),
           ),
-          const SizedBox(height: 12),
-
-          if (!isPro) ...[
-            _faqTile(
-              'Comment se passe le paiement ?',
-              'Vous ne payez rien sur l’application ! Vous réglez directement le montant exact affiché en espèces (Francs Congolais ou Dollars) à l’artisan à la fin de votre coiffure ou soin.',
-              isDark,
-            ),
-            _faqTile(
-              'Le prix peut-il augmenter pendant la prestation ?',
-              'Non, absolument pas. Le prix annoncé sur le devis eREA est fixe et garanti. Il comprend la prestation de base, les frais kilométriques réels et l’éventuelle majoration de nuit (22h–06h).',
-              isDark,
-            ),
-            _faqTile(
-              'Que faire si mon artisan a du retard ?',
-              'Vous pouvez contacter directement votre artisan par WhatsApp dès que votre commande est acceptée. Si le retard est trop important, vous pouvez annuler votre commande gratuitement en un tap.',
-              isDark,
-            ),
-            _faqTile(
-              'Dans quelles communes de Kinshasa le service est-il disponible ?',
-              'eREA couvre les 24 communes de Kinshasa (Gombe, Ngaliema, Limete, Bandalungwa, Kasa-Vubu, Kintambo, Lemba, Matete, etc.). Les artisans les plus proches de vous sont proposés en priorité.',
-              isDark,
-            ),
-          ] else ...[
-            _faqTile(
-              'Pourquoi ne puis-je pas passer en Live ?',
-              'Pour passer en statut Live, vos documents d’identité (KYC) doivent être validés par nos administrateurs, votre localisation GPS activée et le solde de votre wallet au-dessus du minimum requis.',
-              isDark,
-            ),
-            _faqTile(
-              'Comment fonctionne la commission eREA ?',
-              'Vous encaissez 100% du montant de la course en espèces auprès du client. La commission eREA (20%) est automatiquement déduite de votre solde Wallet rechargé au préalable par Mobile Money.',
-              isDark,
-            ),
-            _faqTile(
-              'Mon paiement de recharge Wallet est en attente',
-              'Les recharges Mobile Money (M-Pesa, Orange Money, Airtel, Afrimoney) prennent généralement de quelques secondes à 2 minutes. Ne relancez pas de deuxième paiement pendant la vérification.',
-              isDark,
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          // Ouvrir un litige
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('Questions fréquentes'),
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: isDark ? ReaColors.white : ReaColors.black,
+                  ),
+                ),
+              ),
+              Text(
+                isPro ? tr('Espace Pro') : tr('Espace Client'),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFA1A1AA)
+                      : ReaColors.textSubtle,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _FaqGroup(
+            isDark: isDark,
+            faqs: isPro
+                ? const [
+                    (
+                      'Pourquoi ne puis-je pas passer en Live ?',
+                      'Le statut Live nécessite une identité validée (KYC), la localisation activée et un solde wallet suffisant. Vérifiez ces trois points depuis votre espace.',
+                    ),
+                    (
+                      'Comment fonctionne la commission eREA ?',
+                      'Le client règle la prestation en espèces. La commission eREA est prélevée sur votre wallet lorsque la prestation est terminée.',
+                    ),
+                    (
+                      'Ma recharge Mobile Money est en attente',
+                      'Une recharge peut prendre quelques instants. Ne relancez pas un deuxième paiement pendant la vérification.',
+                    ),
+                  ]
+                : const [
+                    (
+                      'Comment se passe le paiement ?',
+                      'Vous réglez directement le professionnel en espèces, en CDF ou en USD, à la fin de la prestation. Aucun paiement n’est débité dans l’application.',
+                    ),
+                    (
+                      'Le prix peut-il changer ?',
+                      'Le montant du devis est celui affiché avant la commande. Toute modification doit être convenue avant la prestation.',
+                    ),
+                    (
+                      'Que faire si le professionnel a du retard ?',
+                      'Contactez-le sur WhatsApp dès que la commande est acceptée. Vous pouvez annuler gratuitement tant que la prestation n’a pas commencé.',
+                    ),
+                    (
+                      'Où eREA est-il disponible ?',
+                      'À Kinshasa, selon les professionnels disponibles autour de votre position.',
+                    ),
+                  ],
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: Text(
+              tr('eREA · Kinshasa'),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 10.5,
+                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
               ),
             ),
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportCard extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _ReportCard({required this.isDark, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isDark ? ReaColors.darkCard : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? ReaColors.darkBorder : _HelpPage._hairline,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 39,
+                height: 39,
                 decoration: BoxDecoration(
-                  color: ReaColors.error.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: ReaColors.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(
                   Icons.flag_outlined,
                   color: ReaColors.error,
-                  size: 20,
+                  size: 19,
                 ),
               ),
-              title: Text(
-                tr('Signaler un litige'),
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Signaler un problème'),
+                      style: TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? ReaColors.white : ReaColors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr(
+                        'Un incident pendant ou après une prestation ? Ouvrez un dossier.',
+                      ),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        height: 1.35,
+                        color: isDark
+                            ? const Color(0xFF9CA3AF)
+                            : ReaColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              subtitle: Text(
-                tr('Un incident lors d’une prestation ? Ouvrez un dossier.'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark
-                      ? const Color(0xFF9CA3AF)
-                      : ReaColors.textMuted,
-                ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 19,
+                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
               ),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-              onTap: () => open(context, const DisputePage()),
-            ),
-            ),
+            ],
           ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _faqTile(String question, String answer, bool isDark) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
-        ),
-      ),
-      child: ExpansionTile(
-        shape: Border.all(color: Colors.transparent),
-        collapsedShape: Border.all(color: Colors.transparent),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        title: Text(
-          tr(question),
-          style: const TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
+class _FaqGroup extends StatelessWidget {
+  final bool isDark;
+  final List<(String, String)> faqs;
+
+  const _FaqGroup({required this.isDark, required this.faqs});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isDark ? ReaColors.darkCard : Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isDark ? ReaColors.darkBorder : _HelpPage._hairline,
           ),
         ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Text(
-              tr(answer),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12.5,
-                height: 1.45,
-                color: isDark ? const Color(0xFFD4D4D8) : ReaColors.textMuted,
+        child: Column(
+          children: [
+            for (var i = 0; i < faqs.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: isDark ? ReaColors.darkBorder : _HelpPage._hairline,
+                ),
+              ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
+                tilePadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 1,
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 15),
+                iconColor: isDark ? ReaColors.yellow : ReaColors.black,
+                collapsedIconColor: isDark
+                    ? const Color(0xFF9CA3AF)
+                    : ReaColors.textMuted,
+                title: Text(
+                  tr(faqs[i].$1),
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12.5,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? ReaColors.white : ReaColors.black,
+                  ),
+                ),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr(faqs[i].$2),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        height: 1.5,
+                        color: isDark
+                            ? const Color(0xFFD4D4D8)
+                            : ReaColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
+}
+
+class _HelpPage {
+  static const _hairline = Color(0xFFE8E4DA);
 }

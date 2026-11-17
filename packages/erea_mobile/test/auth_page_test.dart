@@ -11,46 +11,59 @@ import 'package:erea_mobile/src/ui.dart';
 class _MockSupabase extends Fake implements SupabaseClient {}
 
 void main() {
-  testWidgets('AuthPage places Google and Apple buttons above the email form with GoogleLogo', (tester) async {
-    final db = _MockSupabase();
-    final controller = AppController(Product.client, EreaRepository(db));
+  testWidgets(
+    'AuthPage places social sign-in after the email form with GoogleLogo',
+    (tester) async {
+      final db = _MockSupabase();
+      final controller = AppController(Product.client, EreaRepository(db));
 
-    Widget buildAuth({bool register = false}) => BlocProvider.value(
-      value: controller,
-      child: MaterialApp(
-        home: AuthPage(register: register),
-      ),
-    );
+      Widget buildAuth({bool register = false}) => BlocProvider.value(
+        value: controller,
+        child: MaterialApp(home: AuthPage(register: register)),
+      );
 
-    await tester.pumpWidget(buildAuth());
-    await tester.pump();
+      await tester.pumpWidget(buildAuth());
+      await tester.pump();
 
-    // Verify Google button exists with GoogleLogo
-    expect(find.text('Continuer avec Google'), findsOneWidget);
-    expect(find.byType(GoogleLogo), findsOneWidget);
+      // Apple is platform-dependent; Google is available in the test platform.
+      final googleButton = find.textContaining('Google');
+      expect(googleButton, findsOneWidget);
+      expect(find.byType(GoogleLogo), findsOneWidget);
 
-    // Verify Divider text "ou" exists
-    expect(find.text('ou'), findsOneWidget);
+      // Verify the social sign-in section follows the email form.
+      expect(find.text('Ou continuer avec'), findsOneWidget);
 
-    // Verify social button is placed physically above the form inputs
-    final googlePos = tester.getTopLeft(find.text('Continuer avec Google')).dy;
-    final dividerPos = tester.getTopLeft(find.text('ou')).dy;
-    final emailFieldPos = tester.getTopLeft(find.text('Email')).dy;
+      final emailFieldPos = tester.getTopLeft(find.text('Email')).dy;
+      final dividerPos = tester.getTopLeft(find.text('Ou continuer avec')).dy;
+      final googlePos = tester.getTopLeft(googleButton).dy;
 
-    expect(googlePos < dividerPos, isTrue, reason: 'Google button must be above the divider');
-    expect(dividerPos < emailFieldPos, isTrue, reason: 'Divider must be above email field');
+      expect(
+        emailFieldPos < dividerPos,
+        isTrue,
+        reason: 'Email form must precede the social sign-in section',
+      );
+      expect(
+        dividerPos < googlePos,
+        isTrue,
+        reason: 'Google button must follow the divider',
+      );
 
-    // Switch to register tab
-    await tester.tap(find.text('Créer un compte'));
-    await tester.pumpAndSettle();
+      // Switch to register tab
+      await tester.tap(find.text('Inscription'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Nom complet'), findsOneWidget);
-    final registerGooglePos = tester.getTopLeft(find.text('Continuer avec Google')).dy;
-    final namePos = tester.getTopLeft(find.text('Nom complet')).dy;
-    expect(registerGooglePos < namePos, isTrue, reason: 'Google button must remain above registration fields');
+      expect(find.text('Nom complet'), findsOneWidget);
+      final registerGooglePos = tester.getTopLeft(googleButton).dy;
+      final namePos = tester.getTopLeft(find.text('Nom complet')).dy;
+      expect(
+        namePos < registerGooglePos,
+        isTrue,
+        reason: 'Google button must follow the registration fields',
+      );
 
-    await tester.runAsync(() async {
-      await controller.close();
-    });
-  });
+      await tester.runAsync(() async {
+        await controller.close();
+      });
+    },
+  );
 }

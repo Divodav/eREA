@@ -5,15 +5,19 @@ import '../../controller.dart';
 import '../../domain.dart';
 import '../../ui.dart';
 import '../../pro_pages.dart';
+import 'delete_account_page.dart';
 import 'edit_profile_page.dart';
-import 'notifications_page.dart';
-import 'settings_page.dart';
 import 'help_page.dart';
 import 'legal_page.dart';
-import 'delete_account_page.dart';
+import 'notifications_page.dart';
+import 'settings_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
+
+  static const _hairline = Color(0xFFE8E4DA);
+  static const _warmSurface = Color(0xFFF7F4EC);
+  static const _accentInk = Color(0xFF7A5200);
 
   @override
   Widget build(BuildContext context) {
@@ -23,353 +27,585 @@ class ProfilePage extends StatelessWidget {
 
     return BlocBuilder<AppController, AppState>(
       builder: (context, state) {
-        final orderCount = state.orders.length;
+        final profile = state.profile;
+        final professional = state.professional;
+        final unread = state.notifications.where(notificationUnread).length;
 
         return ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
-            // Carte En-tête Profil
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 42,
-                    backgroundColor: isDark
-                        ? const Color(0xFF2A2A30)
-                        : const Color(0xFFE5E7EB),
-                    backgroundImage: state.profile?['avatar_path'] == null
-                        ? null
-                        : NetworkImage(
-                            controller.repository.avatar(
-                              state.profile!['avatar_path'],
-                            ),
-                          ),
-                    child: state.profile?['avatar_path'] == null
-                        ? Icon(
-                            Icons.person,
-                            size: 44,
-                            color: isDark
-                                ? const Color(0xFF71717A)
-                                : const Color(0xFF9CA3AF),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    '${state.profile?['full_name'] ?? tr('Utilisateur')}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? ReaColors.white : ReaColors.black,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${state.profile?['phone_number'] ?? ''}',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      color: isDark
-                          ? const Color(0xFF9CA3AF)
-                          : ReaColors.textMuted,
-                    ),
-                  ),
-                  if (pro) ...[
-                    const SizedBox(height: 12),
-                    StatusBadge(
-                      state.professional?['verification_status'] ?? 'draft',
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ReaColors.yellow.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: ReaColors.yellow.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.verified,
-                            size: 14,
-                            color: ReaColors.yellow,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            tr('Client eREA vérifié · Kinshasa'),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: ReaColors.yellow,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF26262B) : const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          pro ? Icons.content_cut_outlined : Icons.receipt_long_outlined,
-                          size: 15,
-                          color: ReaColors.yellow,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          pro
-                              ? '$orderCount ${orderCount > 1 ? "missions réalisées" : "mission réalisée"}'
-                              : '$orderCount ${orderCount > 1 ? "commandes passées" : "commande passée"}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFD4D4D8) : const Color(0xFF374151),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            Text(
+              tr('Profil'),
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.7,
+                color: isDark ? ReaColors.white : ReaColors.black,
               ),
             ),
-            const SizedBox(height: 20),
-
-            // Section 1: Mon Compte
-            _sectionTitle(tr('MON COMPTE'), isDark),
-            const SizedBox(height: 8),
-            _linkTile(
-              context,
-              'Modifier mon profil',
-              Icons.person_outline,
-              const EditProfilePage(),
-            ),
-            _linkTile(
-              context,
-              'Notifications',
-              Icons.notifications_none_outlined,
-              const NotificationsPage(),
-            ),
-            _linkTile(
-              context,
-              'Paramètres',
-              Icons.settings_outlined,
-              const SettingsPage(),
-            ),
-            const SizedBox(height: 16),
-
-            // Section Pro (si applicable)
-            if (pro) ...[
-              _sectionTitle(tr('ESPACE PRESTATAIRE'), isDark),
-              const SizedBox(height: 8),
-              _linkTile(
-                context,
-                'Mes services et tarifs',
-                Icons.content_cut,
-                const ServicesPage(),
+            const SizedBox(height: 3),
+            Text(
+              tr(
+                pro
+                    ? 'Votre espace professionnel eREA.'
+                    : 'Gérez votre compte et vos préférences.',
               ),
-              _linkTile(
-                context,
-                'Mon salon et horaires',
-                Icons.storefront_outlined,
-                const SalonPage(),
-              ),
-              _linkTile(
-                context,
-                'Mes documents d’identité (KYC)',
-                Icons.badge_outlined,
-                const KycPage(),
-              ),
-              _linkTile(
-                context,
-                'Mes avis clients',
-                Icons.star_outline,
-                const ReviewsPage(),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Section 2: Support & Légal
-            _sectionTitle(tr('SUPPORT & INFORMATIONS'), isDark),
-            const SizedBox(height: 8),
-            _linkTile(
-              context,
-              'Aide et support WhatsApp',
-              Icons.help_outline,
-              const HelpPage(),
-            ),
-            _linkTile(
-              context,
-              'Conditions générales & Vie privée',
-              Icons.policy_outlined,
-              const LegalPage(),
-            ),
-            const SizedBox(height: 16),
-
-            // Section 3: Sécurité & Déconnexion
-            _sectionTitle(tr('SÉCURITÉ & SESSION'), isDark),
-            const SizedBox(height: 8),
-            _linkTile(
-              context,
-              'Supprimer mon compte',
-              Icons.delete_outline,
-              const DeleteAccountPage(),
-            ),
-            const SizedBox(height: 6),
-
-            // Bouton Déconnexion
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: ReaColors.error.withValues(alpha: 0.25),
-                ),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                child: ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: ReaColors.error.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.logout,
-                    size: 20,
-                    color: ReaColors.error,
-                  ),
-                ),
-                title: Text(
-                  tr('Se déconnecter'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: ReaColors.error,
-                  ),
-                ),
-                onTap: () async {
-                  final confirmed = await confirm(
-                    context,
-                    'Déconnexion',
-                    'Voulez-vous vraiment vous déconnecter de votre compte eREA ?',
-                    action: 'Se déconnecter',
-                  );
-                  if (confirmed == true && context.mounted) {
-                    await controller.repository.db.auth.signOut();
-                  }
-                },
-              ),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
             ),
             const SizedBox(height: 14),
-
-            // Mention de version
+            _ProfileHeader(
+              profile: profile,
+              professional: professional,
+              pro: pro,
+              isDark: isDark,
+              onEdit: () => open(context, const EditProfilePage()),
+              avatarUrl: profile?['avatar_path'] == null
+                  ? null
+                  : controller.repository.avatar('${profile!['avatar_path']}'),
+            ),
+            const SizedBox(height: 22),
+            _SectionTitle('MON COMPTE', isDark: isDark),
+            _MenuGroup(
+              isDark: isDark,
+              items: [
+                _MenuEntry(
+                  title: 'Modifier mon profil',
+                  subtitle: 'Nom, photo et numéro WhatsApp',
+                  icon: Icons.edit_outlined,
+                  onTap: () => open(context, const EditProfilePage()),
+                ),
+                _MenuEntry(
+                  title: 'Notifications',
+                  subtitle: 'Alertes de commande',
+                  icon: Icons.notifications_none_outlined,
+                  badge: unread == 0 ? null : '$unread',
+                  onTap: () => open(context, const NotificationsPage()),
+                ),
+                _MenuEntry(
+                  title: 'Paramètres',
+                  subtitle: 'Langue, mot de passe et localisation',
+                  icon: Icons.settings_outlined,
+                  onTap: () => open(context, const SettingsPage()),
+                ),
+              ],
+            ),
+            if (pro) ...[
+              const SizedBox(height: 22),
+              _SectionTitle('ESPACE PRESTATAIRE', isDark: isDark),
+              _MenuGroup(
+                isDark: isDark,
+                items: [
+                  _MenuEntry(
+                    title: 'Mes services et tarifs',
+                    subtitle: 'Prestations proposées',
+                    icon: Icons.content_cut_outlined,
+                    onTap: () => open(context, const ServicesPage()),
+                  ),
+                  _MenuEntry(
+                    title: 'Mon salon et horaires',
+                    subtitle: 'Adresse et ouverture',
+                    icon: Icons.storefront_outlined,
+                    onTap: () => open(context, const SalonPage()),
+                  ),
+                  _MenuEntry(
+                    title: 'Documents d’identité (KYC)',
+                    subtitle: professional?['verification_status'] == null
+                        ? 'Vérification du compte'
+                        : tr(
+                            statusName(
+                              '${professional!['verification_status']}',
+                            ),
+                          ),
+                    icon: Icons.badge_outlined,
+                    onTap: () => open(context, const KycPage()),
+                  ),
+                  _MenuEntry(
+                    title: 'Mes avis clients',
+                    subtitle: 'Retours sur vos prestations',
+                    icon: Icons.star_outline_rounded,
+                    onTap: () => open(context, const ReviewsPage()),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 22),
+            _SectionTitle('SUPPORT & INFORMATIONS', isDark: isDark),
+            _MenuGroup(
+              isDark: isDark,
+              items: [
+                _MenuEntry(
+                  title: 'Aide et support WhatsApp',
+                  subtitle: 'Une question ? Écrivez-nous.',
+                  icon: Icons.help_outline_rounded,
+                  onTap: () => open(context, const HelpPage()),
+                ),
+                _MenuEntry(
+                  title: 'Conditions générales & confidentialité',
+                  subtitle: 'Vos droits et vos données',
+                  icon: Icons.policy_outlined,
+                  onTap: () => open(context, const LegalPage()),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            _SectionTitle('SÉCURITÉ & SESSION', isDark: isDark),
+            _MenuGroup(
+              isDark: isDark,
+              items: [
+                _MenuEntry(
+                  title: 'Supprimer mon compte',
+                  subtitle: 'Action définitive et irréversible',
+                  icon: Icons.delete_outline_rounded,
+                  destructive: true,
+                  onTap: () => open(context, const DeleteAccountPage()),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ReaButton(
+              label: tr('Déconnexion'),
+              icon: Icons.logout_rounded,
+              height: 50,
+              isDestructive: true,
+              isSecondary: true,
+              onPressed: () async {
+                final ok = await confirm(
+                  context,
+                  'Déconnexion',
+                  'Voulez-vous vraiment vous déconnecter de votre compte eREA ?',
+                  action: 'Se déconnecter',
+                );
+                if (!ok || !context.mounted) return;
+                await controller.perform(() async {
+                  if (controller.product == Product.pro) {
+                    try {
+                      await controller.repository.rpc('set_live', {
+                        'p_live': false,
+                      });
+                    } catch (_) {
+                      // La déconnexion reste possible même si le LIVE est déj�
+                      // indisponible.
+                    }
+                  }
+                  await controller.repository.db.auth.signOut();
+                });
+              },
+            ),
+            const SizedBox(height: 18),
             Center(
               child: Text(
-                'eREA Client v2.0.1 · Kinshasa',
+                tr(pro ? 'eREA Pro · Kinshasa' : 'eREA Client · Kinshasa'),
                 style: TextStyle(
-                  fontSize: 11,
-                  color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  color: isDark
+                      ? const Color(0xFF71717A)
+                      : ReaColors.textSubtle,
                 ),
               ),
             ),
-            const SizedBox(height: 20),
           ],
         );
       },
     );
   }
+}
 
-  Widget _sectionTitle(String title, bool isDark) {
+class _ProfileHeader extends StatelessWidget {
+  final Json? profile;
+  final Json? professional;
+  final bool pro;
+  final bool isDark;
+  final VoidCallback onEdit;
+  final String? avatarUrl;
+
+  const _ProfileHeader({
+    required this.profile,
+    required this.professional,
+    required this.pro,
+    required this.isDark,
+    required this.onEdit,
+    required this.avatarUrl,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = '${profile?['full_name'] ?? ''}'.trim();
+    final displayName = name.isEmpty ? tr('Mon profil') : name;
+    final phone = '${profile?['phone_number'] ?? ''}'.trim();
+    final initial = displayName.characters.first.toUpperCase();
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? ReaColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark ? ReaColors.darkBorder : ProfilePage._hairline,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: onEdit,
+            child: CircleAvatar(
+              radius: 32,
+              backgroundColor: ReaColors.yellow.withValues(alpha: 0.2),
+              backgroundImage: avatarUrl == null
+                  ? null
+                  : NetworkImage(avatarUrl!),
+              child: avatarUrl == null
+                  ? Text(
+                      initial,
+                      style: TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? ReaColors.white : ReaColors.black,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: isDark ? ReaColors.white : ReaColors.black,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  phone.isEmpty ? tr('Ajoutez votre numéro WhatsApp') : phone,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF9CA3AF)
+                        : ReaColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (largeText)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr(
+                          pro
+                              ? statusName(
+                                  '${professional?['verification_status'] ?? 'draft'}',
+                                )
+                              : 'Client eREA',
+                        ),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? ReaColors.yellow
+                              : ProfilePage._accentInk,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        tr('Kinshasa'),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          color: isDark
+                              ? const Color(0xFF9CA3AF)
+                              : ReaColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (pro)
+                        StatusBadge(
+                          professional?['verification_status'] ?? 'draft',
+                        )
+                      else
+                        _MetaChip(
+                          label: 'Client eREA',
+                          isDark: isDark,
+                          accent: true,
+                        ),
+                      _MetaChip(
+                        label: 'Kinshasa',
+                        isDark: isDark,
+                        icon: Icons.location_on_outlined,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onEdit,
+            tooltip: tr('Modifier mon profil'),
+            icon: Icon(
+              Icons.edit_outlined,
+              size: 20,
+              color: isDark ? ReaColors.yellow : ReaColors.black,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetaChip extends StatelessWidget {
+  final String label;
+  final bool isDark;
+  final bool accent;
+  final IconData? icon;
+
+  const _MetaChip({
+    required this.label,
+    required this.isDark,
+    this.accent = false,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: accent
+            ? ReaColors.yellow.withValues(alpha: 0.14)
+            : (isDark ? const Color(0xFF26262B) : ProfilePage._warmSurface),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 12,
+              color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+            ),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            tr(label),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: accent
+                  ? (isDark ? ReaColors.yellow : const Color(0xFF7A5200))
+                  : (isDark ? const Color(0xFFD4D4D8) : ReaColors.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final bool isDark;
+
+  const _SectionTitle(this.title, {required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 4),
+      padding: const EdgeInsets.only(left: 4, bottom: 7),
       child: Text(
-        title,
+        tr(title),
         style: TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 11.5,
+          fontSize: 10,
           fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
+          letterSpacing: 1.1,
           color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
         ),
       ),
     );
   }
+}
 
-  Widget _linkTile(
-    BuildContext context,
-    String title,
-    IconData icon,
-    Widget page,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+class _MenuEntry {
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool destructive;
+  final String? badge;
+
+  const _MenuEntry({
+    required this.title,
+    required this.icon,
+    required this.onTap,
+    this.subtitle,
+    this.destructive = false,
+    this.badge,
+  });
+}
+
+class _MenuGroup extends StatelessWidget {
+  final List<_MenuEntry> items;
+  final bool isDark;
+
+  const _MenuGroup({required this.items, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? ReaColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
+          color: isDark ? ReaColors.darkBorder : ProfilePage._hairline,
         ),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
-          onTap: () => open(context, page),
-          leading: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: ReaColors.yellow.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: ReaColors.yellow),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 60,
+                  color: isDark ? ReaColors.darkBorder : ProfilePage._hairline,
+                ),
+              _MenuRow(item: items[i], isDark: isDark),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final _MenuEntry item;
+  final bool isDark;
+
+  const _MenuRow({required this.item, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = item.destructive
+        ? ReaColors.error
+        : (isDark ? ReaColors.white : ReaColors.black);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: item.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: item.destructive
+                      ? ReaColors.error.withValues(alpha: 0.1)
+                      : ReaColors.yellow.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  item.icon,
+                  size: 18,
+                  color: item.destructive
+                      ? ReaColors.error
+                      : (isDark ? ReaColors.yellow : ReaColors.black),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(item.title),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                    if (item.subtitle != null) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        tr(item.subtitle!),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          height: 1.3,
+                          color: isDark
+                              ? const Color(0xFF9CA3AF)
+                              : ReaColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (item.badge != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ReaColors.yellow,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    item.badge!,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: ReaColors.black,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 19,
+                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+              ),
+            ],
           ),
-          title: Text(
-            tr(title),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: isDark ? ReaColors.white : ReaColors.black,
-            ),
-          ),
-          trailing: const Icon(Icons.chevron_right, size: 20),
         ),
       ),
     );

@@ -67,10 +67,10 @@ export default function FaqSection() {
         <div className="mt-12 text-center p-6 rounded-2xl bg-zinc-100 border border-zinc-200 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-left">
             <h4 className="font-bold text-sm text-zinc-900">Vous avez une autre question ?</h4>
-            <p className="text-xs text-zinc-500 mt-0.5">Notre équipe d’assistance est disponible 7j/7 sur WhatsApp.</p>
+            <p className="text-xs text-zinc-500 mt-0.5">Contactez-nous directement sur WhatsApp.</p>
           </div>
           <a
-            href="https://wa.me/243810000000?text=Bonjour%20eREA%2C%20j%27ai%20une%20question%20suppl%C3%A9mentaire"
+            href="https://wa.me/243817947605?text=Bonjour%20eREA%2C%20j%27ai%20une%20question%20suppl%C3%A9mentaire"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition-all"

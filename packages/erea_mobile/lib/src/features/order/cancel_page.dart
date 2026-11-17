@@ -48,6 +48,25 @@ class _CancelPageState extends State<CancelPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reasons = widget.professional ? kProReasons : kClientReasons;
+    final rawSettings = widget.order['settings_snapshot'];
+    final settings = rawSettings is Map
+        ? Map<String, dynamic>.from(rawSettings)
+        : <String, dynamic>{};
+    final currency = '${widget.order['currency'] ?? 'USD'}';
+    final graceSeconds =
+        int.tryParse('${settings['grace_seconds']}') ?? 180;
+    final penaltyKey = currency == 'USD' ? 'penalty_usd' : 'penalty_cdf';
+    final penalty =
+        double.tryParse('${settings[penaltyKey]}') ??
+        (currency == 'USD' ? 1.4 : 4000.0);
+    final graceCondition = graceSeconds == 0
+        ? 'dès l’acceptation'
+        : 'après le délai de grâce de $graceSeconds secondes suivant l’acceptation';
+    final cancellationNotice = widget.professional
+        ? penalty > 0
+              ? 'Si vous annulez $graceCondition, une pénalité de ${money(penalty, currency)} sera prélevée sur votre wallet et 5 points seront retirés de votre score de fiabilité.'
+              : 'Si vous annulez $graceCondition, 5 points seront retirés de votre score de fiabilité.'
+        : 'Vous pouvez annuler gratuitement tant que la prestation n’a pas commencé. Une fois commencée, contactez le support.';
 
     return Screen(
       widget.professional ? 'Annuler la prestation' : 'Annuler la commande',
@@ -81,11 +100,7 @@ class _CancelPageState extends State<CancelPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    tr(
-                      widget.professional
-                          ? 'Attention : une annulation tardive entraîne une pénalité sur votre wallet et peut dégrader votre statut en ligne.'
-                          : 'Votre annulation est 100 % gratuite avant la prise en charge par l’artisan.',
-                    ),
+                    tr(cancellationNotice),
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.4,

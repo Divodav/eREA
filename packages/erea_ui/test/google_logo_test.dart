@@ -1,17 +1,14 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:erea_ui/erea_ui.dart';
 
 void main() {
-  testWidgets('GoogleLogo renders and paints without exceptions', (tester) async {
+  testWidgets('GoogleLogo renders and paints without exceptions', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: GoogleLogo(size: 24),
-          ),
-        ),
+        home: Scaffold(body: Center(child: GoogleLogo(size: 24))),
       ),
     );
 
@@ -19,18 +16,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('GoogleLogo painter draws all 4 colored segments onto canvas', () async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 48, 48));
-
-    // CustomPainter test
-    const logo = GoogleLogo(size: 48);
-    // Build a widget and verify paint
-    final widget = MaterialApp(
-      home: Scaffold(
-        body: Center(child: logo),
+  testWidgets('GoogleLogo painter renders all 4 colored segments', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Center(child: GoogleLogo(size: 48))),
       ),
     );
-    expect(widget, isNotNull);
+
+    final customPaint = tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byType(GoogleLogo),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    expect(customPaint.painter, isNotNull);
+
+    final canvas = TestRecordingCanvas();
+    customPaint.painter!.paint(canvas, const Size(48, 48));
+
+    final pathPaints = canvas.invocations
+        .where((call) => call.invocation.memberName == #drawPath)
+        .map((call) => call.invocation.positionalArguments[1] as Paint)
+        .toList();
+    expect(pathPaints, hasLength(4));
+    expect(
+      pathPaints.map((paint) => paint.color.toARGB32()),
+      orderedEquals([0xFF4285F4, 0xFF34A853, 0xFFFBBC05, 0xFFEA4335]),
+    );
   });
 }

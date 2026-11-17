@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../domain.dart';
@@ -13,7 +15,54 @@ class QuotePage extends StatefulWidget {
 }
 
 class _QuotePageState extends State<QuotePage> {
+  static const _warmSurface = Color(0xFFF7F4EC);
+  static const _hairline = Color(0xFFE8E4DA);
+  static const _accentInk = Color(0xFF7A5200);
+
   bool isConfirming = false;
+  bool _expired = false;
+  late final DateTime _expiresAt;
+  Timer? _expiryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final rawExpiry = DateTime.tryParse('${widget.quote['expires_at']}');
+    final createdAt = DateTime.tryParse('${widget.quote['created_at']}');
+    _expiresAt =
+        rawExpiry ??
+        (createdAt ?? DateTime.now()).add(const Duration(seconds: 120));
+    _expired = !_expiresAt.isAfter(DateTime.now());
+    if (!_expired) {
+      _expiryTimer = Timer(_expiresAt.difference(DateTime.now()), () {
+        if (mounted) setState(() => _expired = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    if (!_expiresAt.isAfter(DateTime.now())) {
+      setState(() => _expired = true);
+      return;
+    }
+    setState(() => isConfirming = true);
+    final result = await app(context).perform(
+      () =>
+          app(context).repository
+              .rpc('confirm_order', {'p_quote': widget.quote['id']}),
+    );
+    if (mounted) setState(() => isConfirming = false);
+    if (result != null && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      open(context, OrderPage(result['id'] as String));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,360 +72,471 @@ class _QuotePageState extends State<QuotePage> {
     final totalNum = num.tryParse('${quote['total']}') ?? 0;
     final isCdf = quote['currency'] == 'CDF';
     final roundedCdf = isCdf ? ((totalNum.toInt() + 499) ~/ 500) * 500 : null;
-    final createdAt =
-        DateTime.tryParse('${quote['created_at']}') ?? DateTime.now();
-    final expiresAt =
-        createdAt.add(const Duration(seconds: 120)).toIso8601String();
+    final expired = _expired || !_expiresAt.isAfter(DateTime.now());
+    final service = serviceName(quote['service_type']);
+    final address = quote['address']?.toString().trim() ?? '';
+    final atHome = quote['travel_option'] == 'pro_moves';
 
     return Screen(
-      'Récapitulatif de la commande',
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        children: [
-          // Carte Ticket de Caisse Stylisée
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      tr('DEVIS OFFICIEL eREA'),
-                      style: TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: isDark
-                            ? const Color(0xFF9CA3AF)
-                            : ReaColors.textMuted,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ReaColors.yellow.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        tr(
-                          quote['travel_option'] == 'pro_moves'
-                              ? 'À domicile'
-                              : 'Au salon',
-                        ),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: ReaColors.yellow,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: ReaColors.yellow.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        quote['service_type'] == 'coiffure_homme'
-                            ? Icons.content_cut
-                            : quote['service_type'] == 'nails'
-                                ? Icons.back_hand_outlined
-                                : Icons.brush_outlined,
-                        color: ReaColors.yellow,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(serviceName(quote['service_type'])),
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            quote['address']?.toString() ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? const Color(0xFF9CA3AF)
-                                  : ReaColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 28),
-
-                Detail(
-                  'Prestation (prix de base)',
-                  money(quote['base_price'], quote['currency']),
-                ),
-                Detail(
-                  'Déplacement (${quote['distance_km']} km)',
-                  money(quote['travel_price'], quote['currency']),
-                ),
-                if (nightSurcharge > 0) ...[
-                  Detail(
-                    'Majoration de nuit (+25 %)',
-                    money(quote['night_surcharge'], quote['currency']),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      tr('Heures de nuit (22h–06h) : prime directe pour la sécurité de votre artisan.'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isDark
-                            ? const Color(0xFF9CA3AF)
-                            : ReaColors.textMuted,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
+      'Votre devis',
+      child: ColoredBox(
+        color: Colors.white,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _hairline),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.04),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
                 ],
-                const Divider(height: 24),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr('TOTAL À RÉGLER'),
-                          style: const TextStyle(
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'DEVIS EREA',
+                          style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 14,
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
+                            letterSpacing: 1.2,
+                            color: ReaColors.textMuted,
                           ),
                         ),
-                        Text(
-                          tr('Paiement direct en espèces'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark
-                                ? const Color(0xFF9CA3AF)
-                                : ReaColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      money(quote['total'], quote['currency']),
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: ReaColors.yellow,
                       ),
-                    ),
-                  ],
-                ),
-                if (roundedCdf != null && roundedCdf != totalNum.toInt()) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF26262B)
-                          : const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          tr('Arrondi conseillé (espèces) :'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFFD4D4D8)
-                                : ReaColors.textMuted,
-                          ),
-                        ),
-                        Text(
-                          money(roundedCdf, 'CDF'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: ReaColors.yellow,
-                          ),
-                        ),
-                      ],
-                    ),
+                      const SizedBox(width: 8),
+                      _ValidityPill(expired: expired, expiresAt: _expiresAt),
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Compte à rebours de validité du devis (120 secondes)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark ? ReaColors.darkBorder : const Color(0xFFFCD34D),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.timer_outlined,
-                  size: 20,
-                  color: ReaColors.yellow,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  tr('Tarif garanti pendant : '),
-                  style: TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: isDark ? Colors.white : const Color(0xFF78350F),
-                  ),
-                ),
-                Countdown(expiresAt),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Encart d'information espèces
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF9FAFB),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: ReaColors.yellow.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.payments_outlined,
-                    color: ReaColors.yellow,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
+                  const SizedBox(height: 18),
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        tr('Règlement 100% en espèces'),
-                        style: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: ReaColors.yellow.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          quote['service_type'] == 'coiffure_homme'
+                              ? Icons.content_cut
+                              : quote['service_type'] == 'nails'
+                              ? Icons.back_hand_outlined
+                              : Icons.brush_outlined,
+                          color: ReaColors.black,
+                          size: 22,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr(
-                          'Vous ne payez rien en ligne. Donnez le montant exact directement à l’artisan après vérification de votre coiffure ou soin.',
-                        ),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark
-                              ? const Color(0xFFD4D4D8)
-                              : ReaColors.textMuted,
-                          height: 1.4,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr(service),
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              tr(atHome ? 'À domicile' : 'Au salon'),
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _accentInk,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  if (address.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 15,
+                          color: ReaColors.textMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            address,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              height: 1.35,
+                              color: ReaColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const Divider(height: 26, color: _hairline),
+                  _PriceLine(
+                    label: 'Prestation',
+                    value: money(quote['base_price'], quote['currency']),
+                  ),
+                  _PriceLine(
+                    label: 'Déplacement · ${quote['distance_km'] ?? 0} km',
+                    value: money(quote['travel_price'], quote['currency']),
+                  ),
+                  if (nightSurcharge > 0) ...[
+                    _PriceLine(
+                      label: 'Majoration de nuit',
+                      value: money(nightSurcharge, quote['currency']),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2, bottom: 4),
+                      child: Text(
+                        'Heures de nuit : 22h–06h. Prime versée directement à l’artisan.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          height: 1.35,
+                          color: ReaColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Divider(height: 24, color: _hairline),
+                  if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'TOTAL À RÉGLER',
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: ReaColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _TotalBadge(quote: quote),
+                      ],
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'TOTAL À RÉGLER',
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: ReaColors.textMuted,
+                            ),
+                          ),
+                        ),
+                        _TotalBadge(quote: quote),
+                      ],
+                    ),
+                  if (roundedCdf != null && roundedCdf != totalNum.toInt()) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${tr('Arrondi conseillé')} : ${money(roundedCdf, 'CDF')}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: ReaColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
+            const SizedBox(height: 14),
+            if (expired)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: ReaColors.errorLight,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: ReaColors.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.timer_off_outlined,
+                      size: 19,
+                      color: ReaColors.error,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        tr(
+                          'Ce devis a expiré. Revenez à la carte pour recalculer le prix.',
+                        ),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          height: 1.4,
+                          color: Color(0xFF991B1B),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _warmSurface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.payments_outlined, size: 19, color: _accentInk),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Paiement en espèces à la fin, directement auprès de l’artisan.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          height: 1.4,
+                          color: ReaColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: Text(tr('Modifier le lieu ou la prestation')),
+              style: TextButton.styleFrom(
+                foregroundColor: ReaColors.black,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ],
+        ),
       ),
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ReaButton(
-            label: tr(isConfirming ? 'Confirmation en cours…' : 'Confirmer la commande'),
-            icon: isConfirming ? null : Icons.check_circle_outline,
+            label: tr(
+              expired
+                  ? 'Devis expiré'
+                  : isConfirming
+                  ? 'Confirmation en cours…'
+                  : 'Confirmer la commande',
+            ),
+            icon: expired || isConfirming ? null : Icons.check_circle_outline,
             isLoading: isConfirming,
-            onPressed: isConfirming
-                ? null
-                : () async {
-                    setState(() => isConfirming = true);
-                    final result = await app(context).perform(
-                      () => app(context).repository.rpc(
-                        'confirm_order',
-                        {'p_quote': quote['id']},
-                      ),
-                    );
-                    if (mounted) setState(() => isConfirming = false);
-                    if (result != null && context.mounted) {
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-                      open(context, OrderPage(result['id'] as String));
-                    }
-                  },
+            onPressed: expired || isConfirming ? null : _confirm,
           ),
           const SizedBox(height: 8),
           Text(
-            tr('Annulation gratuite avant la prise en charge par le prestataire'),
+            tr(
+              expired
+                  ? 'Recalculez le prix pour continuer.'
+                  : 'Annulation gratuite tant que la prestation n’a pas commencé.',
+            ),
+            textAlign: TextAlign.center,
             style: TextStyle(
+              fontFamily: 'Inter',
               fontSize: 11,
-              color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+              color: expired
+                  ? ReaColors.error
+                  : isDark
+                  ? const Color(0xFF71717A)
+                  : ReaColors.textSubtle,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ValidityPill extends StatelessWidget {
+  final bool expired;
+  final DateTime expiresAt;
+
+  const _ValidityPill({required this.expired, required this.expiresAt});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: expired
+            ? ReaColors.error.withValues(alpha: 0.1)
+            : ReaColors.yellow.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            expired ? Icons.timer_off_outlined : Icons.timer_outlined,
+            size: 14,
+            color: expired ? ReaColors.error : _QuotePageState._accentInk,
+          ),
+          const SizedBox(width: 5),
+          if (expired)
+            const Text(
+              'Expiré',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: ReaColors.error,
+              ),
+            )
+          else
+            SizedBox(
+              width: 46,
+              child: Countdown(
+                expiresAt.toIso8601String(),
+                style: const TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: ReaColors.black,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PriceLine extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _PriceLine({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    if (largeText) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(label),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12.5,
+                color: ReaColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: ReaColors.black,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              tr(label),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12.5,
+                color: ReaColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Text(
+            value,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: ReaColors.black,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TotalBadge extends StatelessWidget {
+  final Json quote;
+
+  const _TotalBadge({required this.quote});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: ReaColors.yellow.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        money(quote['total'], quote['currency']),
+        style: const TextStyle(
+          fontFamily: 'Montserrat',
+          fontSize: 25,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+          color: ReaColors.black,
+        ),
       ),
     );
   }

@@ -4,21 +4,21 @@ import { Eyebrow } from './ui';
 const STEPS = [
   {
     number: '01',
-    title: 'Choisissez votre prestation',
+    title: 'Choisir votre prestation',
     description:
-      'Coiffure homme, manucure ou maquillage, à domicile ou en salon.',
+      'Vous choisirez une coiffure homme, une manucure ou un maquillage, à domicile ou en salon.',
   },
   {
     number: '02',
-    title: 'Recevez un prix ferme',
+    title: 'Recevoir un prix ferme',
     description:
-      'Le tarif de la prestation et le déplacement sont confirmés avant la validation. Un artisan vérifié à proximité est sollicité.',
+      'Le tarif de la prestation et le déplacement seront confirmés avant validation. Un professionnel vérifié à proximité sera sollicité.',
   },
   {
     number: '03',
-    title: 'Payez à la fin',
+    title: 'Régler à la fin',
     description:
-      'Réglez le montant confirmé en espèces à l’artisan. La commission eREA est prélevée sur son wallet.',
+      'Vous réglerez le montant confirmé en espèces au professionnel. La commission eREA sera prélevée sur son wallet.',
   },
 ];
 
@@ -30,10 +30,10 @@ export default function HowItWorksSection() {
     >
       <div className="shell grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-4">
-          <Eyebrow>Fonctionnement</Eyebrow>
-          <h2 className="display-lg mt-5">Du choix au paiement, sans détour.</h2>
+          <Eyebrow>Fonctionnement prévu</Eyebrow>
+          <h2 className="display-lg mt-5">Comment fonctionnera la réservation&nbsp;?</h2>
           <p className="lead mt-5 max-w-sm">
-            Un artisan proche, un prix ferme, un règlement à la fin. Rien d’autre à gérer.
+            Ce parcours sera disponible lorsque les réservations ouvriront.
           </p>
         </div>
 

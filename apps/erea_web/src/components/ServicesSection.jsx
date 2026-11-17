@@ -7,15 +7,15 @@ export default function ServicesSection() {
     <section id="services" className="border-b border-erea-line bg-white py-20 lg:py-28">
       <div className="shell">
         <header className="max-w-2xl">
-          <Eyebrow>Prestations</Eyebrow>
+          <Eyebrow>Prestations prévues</Eyebrow>
           <h2 className="display-lg mt-5">
             Trois services.
             <br />
             La même exigence.
           </h2>
           <p className="lead mt-5 max-w-xl">
-            Le prix de départ est affiché. Le montant final, déplacement compris, est
-            confirmé avant la réservation.
+            À l’ouverture, les prix de départ seront affichés et le montant final,
+            déplacement compris, sera confirmé avant chaque réservation.
           </p>
         </header>
 

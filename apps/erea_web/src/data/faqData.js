@@ -12,7 +12,7 @@ export const FAQS = [
   {
     category: 'Clients',
     question: 'Les artisans sont-ils vérifiés et de confiance ?',
-    answer: 'Oui, sans exception. Chaque artisan passe un processus rigoureux de vérification KYC (pièce d’identité officielle : carte d’électeur, passeport ou carte nationale + selfie de contrôle) validé par notre équipe d’administration à Kinshasa.'
+    answer: 'Un professionnel ne peut recevoir des demandes qu’après approbation de son dossier d’identité par l’équipe eREA. Le dossier comprend le recto et le verso d’une carte d’électeur, d’un passeport ou d’une carte nationale d’identité, ainsi qu’un selfie de vérification.'
   },
   {
     category: 'Professionnels',
@@ -21,12 +21,12 @@ export const FAQS = [
   },
   {
     category: 'Professionnels',
-    question: 'Comment fonctionnent la commission de 20 % et le Wallet Pro ?',
-    answer: 'Vous encaissez immédiatement 100 % du prix de la prestation en espèces auprès du client. La commission fixe de 20 % est déduite automatiquement de votre portefeuille prépayé eREA Pro, rechargeable à tout moment par Mobile Money (M-Pesa, Orange Money, Airtel Money, Afrimoney).'
+    question: 'Comment fonctionnent la commission eREA et le Wallet Pro ?',
+    answer: 'Le client règle le prix confirmé en espèces à la fin du soin. Le taux de commission est actuellement de 20 % et peut être ajusté par eREA pour les nouveaux devis. Avant d’accepter une demande, eREA Pro affiche le taux, le montant de commission et le net estimé; cette offre conserve ces valeurs. Après la prestation, la commission est débitée du wallet Pro, rechargeable par Mobile Money.'
   },
   {
     category: 'Sécurité',
     question: 'Que se passe-t-il en cas d’annulation d’une course ?',
-    answer: 'Les coordonnées exactes du client sont protégées jusqu’à l’acceptation de la course. Après acceptation, un délai de grâce de 120 secondes est accordé ; au-delà, toute annulation abusive par le professionnel entraîne une pénalité automatique sur son wallet et son score de fiabilité.'
+    answer: 'Le client peut annuler sans frais tant que la prestation n’a pas commencé. Après acceptation, le professionnel dispose du délai de grâce configuré pour la commande ; au-delà, une pénalité peut être débitée de son wallet et 5 points sont retirés de son score de fiabilité.'
   }
 ];

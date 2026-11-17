@@ -51,7 +51,7 @@ class LegalPage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés.',
+                  'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés. La désactivation du compte anonymise certains champs du profil; l’e-mail de connexion et les dossiers de commande, wallet, KYC et litige restent conservés selon leur nature et les obligations applicables.',
                 ),
                 style: const TextStyle(fontSize: 13, height: 1.5),
               ),
