@@ -25,25 +25,52 @@ create function app_private.order_event(p_order uuid,p_status order_status,p_det
 $$;
 
 -- Only the server Edge Function may obtain exact candidate coordinates to call Google Routes.
-create function public.quote_candidates(p_client uuid,p_service service_type,p_travel travel_option,p_currency currency_code,p_lat float8,p_lng float8,p_salon uuid default null) returns jsonb language plpgsql security definer set search_path=public,extensions,pg_temp as $$
+create or replace function public.quote_candidates(
+ p_client uuid,
+ p_service public.service_type,
+ p_travel public.travel_option,
+ p_currency public.currency_code,
+ p_lat float8,
+ p_lng float8,
+ p_salon uuid default null
+) returns jsonb
+language plpgsql
+security definer
+set search_path=public,extensions,pg_temp
+as $$
 begin
- if not exists(select 1 from profiles where id=p_client and role='client' and not is_suspended and deleted_at is null) then raise exception 'Compte client requis.'; end if;
- if p_lat not between -5 and -3 or p_lng not between 14 and 17 then raise exception 'Indiquez une position dans la zone de Kinshasa.'; end if;
+ if not exists(
+  select 1 from profiles
+  where id=p_client and role='client' and not is_suspended and deleted_at is null
+ ) then raise exception 'Compte client requis.'; end if;
+ if p_lat not between -5 and -3 or p_lng not between 14 and 17 then
+  raise exception 'Indiquez une position dans la zone de Kinshasa.';
+ end if;
+
  return coalesce((select jsonb_agg(to_jsonb(c)) from (
- select p.id,ps.base_price,p.current_lat as lat,p.current_lng as lng,s.id as salon_id,s.name as salon_name,s.lat as salon_lat,s.lng as salon_lng,
- st_distance(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography)/1000 as straight_km
- from pro_profiles p join profiles a on a.id=p.id join pro_services ps on ps.pro_id=p.id
- join wallet_accounts w on w.pro_id=p.id and w.currency=p_currency cross join app_settings cfg
- left join salons s on s.pro_id=p.id and s.is_active
- where p.is_live and not p.is_in_service and p.verification_status='approved' and not a.is_suspended and a.deleted_at is null
- and ps.is_active and ps.service_type=p_service and ps.currency=p_currency and p.active_currency=p_currency
- and p.heartbeat_at>now()-make_interval(secs=>cfg.presence_seconds)
- and w.balance>=cfg.minimum_cdf
- and st_dwithin(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,cfg.radius_km*1000)
- and (p_travel='pro_moves' or s.id=p_salon)
- order by p.location <-> st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,p.system_score desc limit 6
+  select p.id,ps.base_price,p.current_lat as lat,p.current_lng as lng,
+         s.id as salon_id,s.name as salon_name,s.lat as salon_lat,s.lng as salon_lng,
+         st_distance(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography)/1000 as straight_km
+  from pro_profiles p
+  join profiles a on a.id=p.id
+  join pro_services ps on ps.pro_id=p.id
+  left join wallet_accounts w on w.pro_id=p.id and w.currency=p_currency
+  cross join app_settings cfg
+  left join salons s on s.pro_id=p.id and s.is_active
+  where p.is_live and not p.is_in_service and p.verification_status='approved'
+    and not a.is_suspended and a.deleted_at is null
+    and ps.is_active and ps.service_type=p_service and ps.currency=p_currency
+    and p.active_currency=p_currency
+    and p.heartbeat_at>now()-make_interval(secs=>cfg.presence_seconds)
+    and (cfg.promo_live_enabled or coalesce(w.balance,0)>=cfg.minimum_cdf)
+    and st_dwithin(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,cfg.radius_km*1000)
+    and (p_travel='pro_moves' or s.id=p_salon)
+  order by p.location <-> st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,
+           p.system_score desc
+  limit 6
  ) c),'[]'::jsonb);
-end $$;
+end;
+$$;
 
 create function public.store_quote(p_client uuid,p_service service_type,p_travel travel_option,p_currency currency_code,p_lat float8,p_lng float8,p_address text,p_landmark text,p_routes jsonb,p_salon uuid default null) returns public.order_quotes language plpgsql security definer set search_path=public,pg_temp as $$
 declare cfg app_settings; candidate jsonb; candidates jsonb:='[]'; route jsonb; q order_quotes; base numeric; km numeric; fee numeric; surcharge numeric; total numeric; is_night boolean; h integer; rate numeric;
