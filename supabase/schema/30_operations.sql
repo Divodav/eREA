@@ -80,12 +80,12 @@ begin
   select to_jsonb(s) into old_settings from app_settings s for update;
   if exists(select 1 from jsonb_object_keys(p_data) k where k not in ('commission_rate','minimum_cdf','km_cdf','penalty_cdf','night_multiplier','night_start','night_end','radius_km','offer_seconds','search_seconds','grace_seconds','presence_seconds','support_phone','maintenance_message')) then raise exception 'Paramètre inconnu.'; end if;
   next_settings:=jsonb_populate_record(null::app_settings,old_settings||p_data);
-  update app_settings set commission_rate=next_settings.commission_rate,minimum_cdf=next_settings.minimum_cdf,km_cdf=next_settings.km_cdf,penalty_cdf=next_settings.penalty_cdf,night_multiplier=next_settings.night_multiplier,night_start=next_settings.night_start,night_end=next_settings.night_end,radius_km=next_settings.radius_km,offer_seconds=next_settings.offer_seconds,search_seconds=next_settings.search_seconds,grace_seconds=next_settings.grace_seconds,presence_seconds=next_settings.presence_seconds,support_phone=next_settings.support_phone,maintenance_message=next_settings.maintenance_message,updated_at=now() where id;
+  update app_settings set commission_rate=next_settings.commission_rate,minimum_cdf=next_settings.minimum_cdf,km_cdf=next_settings.km_cdf,penalty_cdf=next_settings.penalty_cdf,night_multiplier=next_settings.night_multiplier,night_start=next_settings.night_start,night_end=next_settings.night_end,radius_km=next_settings.radius_km,offer_seconds=next_settings.offer_seconds,search_seconds=next_settings.search_seconds,grace_seconds=next_settings.grace_seconds,presence_seconds=next_settings.presence_seconds,support_phone=next_settings.support_phone,maintenance_message=next_settings.maintenance_message,updated_at=now() where id=true;
   p_data:=jsonb_build_object('before',old_settings,'after',to_jsonb(next_settings));
  elsif p_action='promo_live' then
   if p_data->>'enabled' is null then raise exception 'Le champ enabled est requis.'; end if;
   select to_jsonb(s) into old_settings from app_settings s for update;
-  update app_settings set promo_live_enabled=(p_data->>'enabled')::boolean,updated_at=now();
+  update app_settings set promo_live_enabled=(p_data->>'enabled')::boolean,updated_at=now() where id=true;
   p_data:=jsonb_build_object(
    'before',jsonb_build_object('promo_live_enabled',(old_settings->>'promo_live_enabled')::boolean),
    'after',jsonb_build_object('promo_live_enabled',(p_data->>'enabled')::boolean)
