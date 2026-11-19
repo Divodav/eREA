@@ -1,4 +1,4 @@
-/* ==================================================================
+﻿/* ==================================================================
    eREA Admin — console d'exploitation
    Design system : fond onyx, accent ambre eREA, densité opérationnelle.
    Couche 1 : tokens primitifs · Couche 2 : tokens sémantiques
@@ -2611,4 +2611,360 @@ table.data td.num .sort {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==================================================================
+   Composants spécifiques au dossier (DetailPage)
+   ================================================================== */
+
+/* Bouton de consultation KYC document */
+.kyc-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition:
+    background var(--speed),
+    border-color var(--speed),
+    color var(--speed);
+  white-space: nowrap;
+}
+
+.kyc-view-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--gold-line);
+  color: var(--gold);
+}
+
+.kyc-view-btn:active {
+  transform: scale(0.97);
+}
+
+/* Ligne de doc KYC hover */
+.kyc-doc-row:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+/* Barre d'actions en haut d'une page de dossier */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  margin-bottom: 20px;
+}
+
+/* Indicateur de validation KYC dans l'en-tête */
+.kyc-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.kyc-status-banner.pending {
+  background: var(--amber-soft);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  color: var(--amber);
+}
+
+.kyc-status-banner.approved {
+  background: var(--green-soft);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  color: var(--green);
+}
+
+.kyc-status-banner.rejected {
+  background: var(--red-soft);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  color: var(--red);
+}
+
+/* Card avec bordure colorée selon statut */
+.card-status-pending {
+  border-left: 3px solid var(--amber) !important;
+}
+.card-status-approved {
+  border-left: 3px solid var(--green) !important;
+}
+.card-status-rejected {
+  border-left: 3px solid var(--red) !important;
+}
+
+
+/* ==================================================================
+   Améliorations UI/UX globales — audit admin
+   ================================================================== */
+
+/* ---- Toggle switch (SettingsPage boolean) ---- */
+.toggle-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.toggle-switch__track {
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  border: none;
+  background: var(--line-strong);
+  position: relative;
+  transition: background 0.2s;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle-switch__track[aria-checked='true'] {
+  background: var(--gold);
+}
+.toggle-switch__track:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.toggle-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: left 0.2s;
+  pointer-events: none;
+}
+.toggle-switch__track[aria-checked='true'] .toggle-switch__thumb {
+  left: 22px;
+}
+.toggle-switch__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  transition: color 0.2s;
+}
+.toggle-switch__label.on {
+  color: var(--gold);
+}
+
+/* ---- Table améliorations globales ---- */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+table tbody tr.clickable {
+  transition: background 0.12s;
+}
+table tbody tr.clickable:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+table tbody tr.clickable:focus-within {
+  background: rgba(255, 255, 255, 0.055);
+  outline: none;
+}
+/* Alignement colonne montant */
+td.tnum,
+th.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Search input focus amélioré ---- */
+.search-input {
+  position: relative;
+}
+.search-input input:focus {
+  box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.15);
+}
+
+/* ---- DataPage: toolbar avec séparateurs ---- */
+.toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+
+/* ---- Pagination améliorée ---- */
+.pagination-info {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Callout variants ---- */
+.callout.info {
+  background: rgba(99, 179, 237, 0.08);
+  border-left-color: rgba(99, 179, 237, 0.5);
+  color: var(--text-2);
+}
+.callout.success {
+  background: var(--green-soft);
+  border-left-color: var(--green);
+  color: var(--green);
+}
+
+/* ---- AuditPage: journal entrée ---- */
+.audit-entry {
+  padding: 12px 16px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  transition: border-color 0.15s, background 0.15s;
+}
+.audit-entry:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+.audit-entry__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.audit-entry__action {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.audit-entry__meta {
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.audit-entry__reason {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+/* ---- Dashboard: stat cards hover ---- */
+.stat-card {
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+.stat-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+  transform: translateY(-1px);
+}
+
+/* ---- FinancePage: amount display ---- */
+.amount-cdf {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.amount-cdf::after {
+  content: ' CDF';
+  font-size: 0.8em;
+  font-weight: 400;
+  opacity: 0.65;
+  margin-left: 2px;
+}
+
+/* ---- Badges KYC dans DataPage liste ---- */
+.verification-pending  { color: var(--amber);  }
+.verification-approved { color: var(--green);  }
+.verification-rejected { color: var(--red);    }
+
+/* ---- Empty state amélioré ---- */
+.empty-cta {
+  margin-top: 12px;
+}
+
+/* ---- Page actions sticky on scroll ---- */
+@supports (position: sticky) {
+  .page-actions.sticky {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+/* ---- Queue row hover plus visible ---- */
+.queue-row {
+  transition: background 0.12s, border-color 0.12s;
+}
+.queue-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* ---- Note (avis, historique) améliorée ---- */
+.note {
+  transition: border-color 0.15s;
+}
+.note:hover {
+  border-color: var(--line-strong);
+}
+
+/* ---- Responsive: grid side en colonne sur petits écrans ---- */
+@media (max-width: 860px) {
+  .grid-side {
+    grid-template-columns: 1fr;
+  }
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Loading skeleton pulse ---- */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 0.7; }
+}
+.skeleton {
+  background: var(--line);
+  border-radius: var(--r-sm);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+/* ---- Diff modal (Settings confirmation) ---- */
+.diff {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.diff-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.diff-row:last-child {
+  border-bottom: none;
+}
+.diff-before {
+  color: var(--red);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.diff-after {
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* ---- Toaster position correction ---- */
+.toaster {
+  z-index: 9999;
 }

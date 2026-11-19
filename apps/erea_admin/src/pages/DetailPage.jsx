@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -235,49 +235,116 @@ function useDocumentViewer() {
 
 function DocumentViewer({ viewer, onClose }) {
   const [now, setNow] = useState(Date.now());
+  const [loaded, setLoaded] = useState(false);
+  const isPdf = viewer.url?.toLowerCase().includes('.pdf');
+
   useEffect(() => {
+    setLoaded(false);
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [viewer.url]);
+
   const remaining = Math.max(0, Math.ceil((viewer.expiresAt - now) / 1000));
   const expired = remaining <= 0;
+  const pct = Math.min(100, Math.round((remaining / 120) * 100));
+  const countdownColor = remaining > 60 ? 'var(--green)' : remaining > 20 ? 'var(--amber)' : 'var(--red)';
 
   return (
     <Modal
       title={viewer.title}
-      subtitle="Accès confidentiel et journalisé. Le lien signé expire automatiquement."
+      subtitle="Accès confidentiel et journalisé — lien signé à usage unique, 120 s."
       onClose={onClose}
       wide
       footer={
-        <Button variant="secondary" onClick={onClose}>
-          Fermer
-        </Button>
+        <>
+          {!expired && (
+            <a
+              href={viewer.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost btn-sm"
+              style={{ marginRight: 'auto' }}
+            >
+              <ExternalLink size={13} aria-hidden="true" />
+              Ouvrir dans un onglet
+            </a>
+          )}
+          <Button variant="secondary" onClick={onClose}>Fermer</Button>
+        </>
       }
     >
-      <div className="callout warn">
-        <ShieldAlert size={14} aria-hidden="true" />
-        <span>
-          {expired
-            ? 'Lien expiré. Rouvrez le document pour générer un nouvel accès signé.'
-            : `Lien signé valable encore ${remaining} s. Ne le copiez pas hors de la console.`}
-        </span>
+      {/* Barre de décompte */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+          <span className="muted" style={{ fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <ShieldAlert size={12} aria-hidden="true" />
+            {expired
+              ? 'Lien expiré — refermez et rouvrez la pièce.'
+              : `Lien signé valide encore ${remaining} s`}
+          </span>
+          {!expired && (
+            <span style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', color: countdownColor, fontWeight: 600 }}>
+              {remaining}s
+            </span>
+          )}
+        </div>
+        <div className="progress" style={{ height: 4 }}>
+          <div
+            className="progress-bar"
+            style={{
+              width: `${expired ? 0 : pct}%`,
+              background: countdownColor,
+              transition: 'width 1s linear, background 1s',
+            }}
+          />
+        </div>
       </div>
+
       {expired ? (
-        <Empty title="Accès expiré" message="Pour des raisons de sécurité, le lien signé n’est plus valide." />
-      ) : (
-        <img
+        <Empty
+          title="Accès expiré"
+          message="Pour des raisons de sécurité, le lien signé n'est plus valide. Fermez et rouvrez la pièce."
+        />
+      ) : isPdf ? (
+        <iframe
           src={viewer.url}
-          alt={viewer.title}
+          title={viewer.title}
           style={{
             display: 'block',
             width: '100%',
-            maxHeight: '62vh',
-            objectFit: 'contain',
-            borderRadius: 12,
+            height: '65vh',
             border: '1px solid var(--line)',
-            background: '#000',
+            borderRadius: 10,
+            background: '#fff',
           }}
         />
+      ) : (
+        <div style={{ position: 'relative', minHeight: 120 }}>
+          {!loaded && (
+            <div style={{
+              position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+              justifyContent: 'center', borderRadius: 10,
+            }}>
+              <RefreshCw size={22} style={{ animation: 'spin 1s linear infinite', color: 'var(--gold)' }} aria-hidden="true" />
+            </div>
+          )}
+          <img
+            src={viewer.url}
+            alt={viewer.title}
+            onLoad={() => setLoaded(true)}
+            style={{
+              display: 'block',
+              width: '100%',
+              maxHeight: '65vh',
+              objectFit: 'contain',
+              borderRadius: 10,
+              border: '1px solid var(--line)',
+              background: '#000',
+              opacity: loaded ? 1 : 0,
+              transition: 'opacity 0.3s',
+            }}
+          />
+        </div>
       )}
     </Modal>
   );
@@ -354,64 +421,101 @@ function ReviewList({ reviews, role }) {
 
 function KycChecklist({ documents, onOpen, canOpen }) {
   const present = KYC_DOCUMENTS.filter((doc) => documents.some((item) => item.kind === doc.kind));
+  const pct = Math.round((present.length / 3) * 100);
   return (
     <div>
-      <div className="inline between" style={{ marginBottom: 10 }}>
-        <span className="muted" style={{ fontSize: 11 }}>
+      {/* En-tête progression */}
+      <div className="inline between" style={{ marginBottom: 8 }}>
+        <span className="muted" style={{ fontSize: 11.5, fontWeight: 500 }}>
           {present.length} / 3 pièces reçues
         </span>
-        <Badge tone={present.length === 3 ? 'good' : 'warn'}>
-          {present.length === 3 ? 'Dossier complet' : 'Dossier incomplet'}
+        <Badge tone={present.length === 3 ? 'good' : present.length > 0 ? 'warn' : 'bad'}>
+          {present.length === 3 ? 'Dossier complet' : present.length === 0 ? 'Aucun document' : 'Dossier incomplet'}
         </Badge>
       </div>
-      <div className="progress" style={{ marginBottom: 14 }}>
+
+      {/* Barre de progression */}
+      <div className="progress" style={{ marginBottom: 16, height: 6 }}>
         <div
           className={`progress-bar ${present.length === 3 ? 'good' : 'warn'}`}
-          style={{ width: `${(present.length / 3) * 100}%` }}
+          style={{ width: `${pct}%`, transition: 'width 0.4s ease' }}
         />
       </div>
-      <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 8 }}>
+
+      {/* Liste des pièces */}
+      <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 10 }}>
         {KYC_DOCUMENTS.map((doc) => {
           const found = documents.find((item) => item.kind === doc.kind);
           return (
             <li
               key={doc.kind}
-              className="inline between"
+              className="kyc-doc-row"
               style={{
-                border: '1px solid var(--line)',
-                borderRadius: 10,
-                padding: '9px 11px',
-                gap: 10,
-                opacity: found ? 1 : 0.65,
+                border: `1px solid ${found ? 'var(--line-strong)' : 'var(--line)'}`,
+                borderRadius: 12,
+                padding: '12px 14px',
+                gap: 12,
+                opacity: found ? 1 : 0.6,
+                background: found ? 'rgba(255,255,255,0.025)' : 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                transition: 'background 0.15s, border-color 0.15s',
               }}
             >
-              <span className="inline" style={{ gap: 8 }}>
-                {found ? (
-                  <CheckCircle2 size={15} style={{ color: 'var(--green)' }} aria-hidden="true" />
-                ) : (
-                  <CircleAlert size={15} style={{ color: 'var(--amber)' }} aria-hidden="true" />
-                )}
-                <span>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>{doc.label}</span>
-                  <span className="cell-sub">
-                    {found ? `Reçu ${relativeTime(found.created_at)}` : 'Pièce manquante'}
-                  </span>
+              <span className="inline" style={{ gap: 10, minWidth: 0 }}>
+                {/* Icône statut */}
+                <span
+                  style={{
+                    flexShrink: 0,
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: found ? 'var(--green-soft)' : 'var(--amber-soft)',
+                  }}
+                >
+                  {found ? (
+                    <CheckCircle2 size={16} style={{ color: 'var(--green)' }} aria-hidden="true" />
+                  ) : (
+                    <CircleAlert size={16} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+                  )}
+                </span>
+                {/* Libellé */}
+                <span style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{doc.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>
+                    {found ? `Déposé ${relativeTime(found.created_at)}` : 'Pièce manquante'}
+                  </div>
                 </span>
               </span>
+
+              {/* Bouton consulter */}
               {found && canOpen ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={ImageIcon}
+                <button
+                  className="kyc-view-btn"
                   onClick={() => onOpen({ document_id: found.id }, doc.label)}
+                  title={`Consulter : ${doc.label}`}
                 >
+                  <ImageIcon size={13} aria-hidden="true" />
                   Consulter
-                </Button>
+                </button>
+              ) : found ? (
+                <span style={{ fontSize: 11, color: 'var(--text-4)' }}>Accès restreint</span>
               ) : null}
             </li>
           );
         })}
       </ul>
+
+      {/* Message d'accès */}
+      {canOpen && present.length === 0 && (
+        <p className="muted" style={{ fontSize: 11.5, marginTop: 12, textAlign: 'center' }}>
+          Aucun document déposé par le professionnel.
+        </p>
+      )}
     </div>
   );
 }
@@ -516,7 +620,7 @@ export function DetailPage({ kind }) {
         icon={BadgeCheck}
         variant="primary"
         disabled={documentCount < 3}
-        title={documentCount < 3 ? 'Les 3 pièces doivent être présentes avant validation.' : undefined}
+        title={documentCount < 3 ? `${3 - documentCount} pièce(s) manquante(s) — les 3 sont requises.` : 'Valider le dossier KYC'}
         onClick={() =>
           setDialog({
             type: 'approve_kyc',
@@ -592,14 +696,14 @@ export function DetailPage({ kind }) {
               'Montant signé : positif pour créditer, négatif pour débiter. Vérifiez la devise et la référence du dossier.',
             fields: [
               { key: 'amount', label: 'Montant signé', type: 'number' },
-              { key: 'currency', label: 'Devise', options: ['USD', 'CDF'] },
+              { key: 'currency', label: 'Devise', options: ['CDF'] },
               {
                 key: 'reference',
                 label: 'Référence du dossier',
                 hint: 'Ticket support, référence de recharge ou numéro de commande.',
               },
             ],
-            initial: { currency: 'USD', idempotency_key: crypto.randomUUID() },
+            initial: { currency: 'CDF', idempotency_key: crypto.randomUUID() },
           })
         }
       >
@@ -817,7 +921,9 @@ export function DetailPage({ kind }) {
       <ErrorBanner message={remote.error} onRetry={remote.reload} />
       <ErrorBanner message={documentError} />
 
-      {actions.length ? <div className="page-actions" style={{ marginBottom: 16 }}>{actions}</div> : null}
+      {actions.length ? (
+        <div className="page-actions">{actions}</div>
+      ) : null}
 
       {kind === 'clients' ? (
         <div className="grid grid-side">
@@ -846,6 +952,14 @@ export function DetailPage({ kind }) {
       ) : null}
 
       {['pros', 'kyc'].includes(kind) ? (
+        <>
+        {/* Bandeau statut KYC */}
+        <div className={`kyc-status-banner ${row.verification_status}`}>
+          {row.verification_status === 'pending' && <AlertTriangle size={16} aria-hidden="true" />}
+          {row.verification_status === 'approved' && <BadgeCheck size={16} aria-hidden="true" />}
+          {row.verification_status === 'rejected' && <X size={16} aria-hidden="true" />}
+          <span>{row.verification_status === 'pending' ? 'Dossier en attente de validation' : row.verification_status === 'approved' ? 'Dossier validé — ce professionnel peut recharger son wallet' : 'Dossier refusé — motif communiqué au professionnel'}</span>
+        </div>
         <div className="grid grid-side">
           <div className="stack">
             <Card title="Identité et vérification" icon={ShieldCheck}>
@@ -874,7 +988,7 @@ export function DetailPage({ kind }) {
             <Card
               title="Dossier KYC"
               icon={FileText}
-              subtitle="Validation possible uniquement lorsque les trois pièces sont présentes."
+              subtitle={row.verification_status === 'pending' ? `${data.documents?.length ?? 0}/3 pièces — validation possible uniquement lorsque les trois sont présentes.` : undefined}
             >
               {canRead(role, 'documents') ? (
                 <KycChecklist
@@ -1005,6 +1119,7 @@ export function DetailPage({ kind }) {
             <AuditHistory rows={data.audit} masked={masked} />
           </div>
         </div>
+        </>
       ) : null}
 
       {kind === 'orders' ? (

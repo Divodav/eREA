@@ -30,7 +30,7 @@ export async function rpc(name: string, args: Record<string, unknown>) {
 export function serve(handler: (req: Request) => Promise<unknown>) {
   Deno.serve(async req => {
     const origin = req.headers.get('origin');
-    const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173').split(',');
+    const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173,https://admin.erea-app.com,https://www.admin.erea-app.com').split(',');
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
     if (origin && allowed.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
     if (origin && !allowed.includes(origin)) return new Response(JSON.stringify({ error: 'Origine refusée.' }), { status: 403, headers });

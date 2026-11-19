@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Settings as SettingsIcon,
   ShieldCheck,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import { db } from '../backend.js';
 import { canEditSettings, canRead } from '../capabilities.js';
@@ -46,12 +47,9 @@ const GROUPS = [
         max: 1,
         hint: '0,20 correspond à 20 %. Chaque nouveau devis conserve son taux; mettre à jour les informations publiques avant toute modification.',
       },
-      { key: 'minimum_usd', label: 'Seuil wallet USD', unit: 'USD', type: 'number', step: 0.01, min: 0 },
-      { key: 'minimum_cdf', label: 'Seuil wallet CDF', unit: 'CDF', type: 'number', step: 1, min: 0 },
-      { key: 'km_usd', label: 'Tarif kilométrique USD', unit: 'USD/km', type: 'number', step: 0.01, min: 0 },
-      { key: 'km_cdf', label: 'Tarif kilométrique CDF', unit: 'CDF/km', type: 'number', step: 1, min: 0 },
-      { key: 'penalty_usd', label: 'Pénalité USD', unit: 'USD', type: 'number', step: 0.01, min: 0 },
-      { key: 'penalty_cdf', label: 'Pénalité CDF', unit: 'CDF', type: 'number', step: 1, min: 0 },
+      { key: 'minimum_cdf', label: 'Seuil wallet minimum Live', unit: 'CDF', type: 'number', step: 1, min: 0 },
+      { key: 'km_cdf', label: 'Tarif kilométrique', unit: 'CDF/km', type: 'number', step: 1, min: 0 },
+      { key: 'penalty_cdf', label: 'Pénalité annulation', unit: 'CDF', type: 'number', step: 1, min: 0 },
     ],
   },
   {
@@ -93,14 +91,28 @@ const GROUPS = [
       },
     ],
   },
+  {
+    id: 'promo',
+    title: 'Période promotionnelle',
+    icon: Zap,
+    description: "Pendant la période promotionnelle, les pros peuvent passer en Live sans solde minimum. Désactiver pour revenir au comportement normal.",
+    fields: [
+      {
+        key: 'promo_live_enabled',
+        label: 'Activer la période promotionnelle',
+        type: 'boolean',
+        hint: "Quand activé, les pros passent en Live sans minimum de wallet.",
+      },
+    ],
+  },
 ];
-
 const ALL_FIELDS = GROUPS.flatMap((group) => group.fields);
 const SETTINGS_SELECT = ['id', ...ALL_FIELDS.map((field) => field.key)].join(',');
 
 function normalize(key, value) {
   const field = ALL_FIELDS.find((item) => item.key === key);
   if (!field) return value;
+  if (field.type === 'boolean') return Boolean(value);
   if (field.type === 'number') {
     if (value === '' || value === null) return NaN;
     return Number(value);
@@ -112,6 +124,7 @@ function validate(values) {
   const errors = {};
   ALL_FIELDS.forEach((field) => {
     const value = values[field.key];
+    if (field.type === 'boolean') return;
     if (field.type === 'number') {
       const numeric = Number(value);
       if (!Number.isFinite(numeric)) {
@@ -143,6 +156,8 @@ export function Settings() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState('');
 
   const remote = useRemote(
     async () => {
@@ -216,6 +231,26 @@ export function Settings() {
     }
   }
 
+  async function savePromo(enabled) {
+    setPromoBusy(true);
+    setPromoError('');
+    try {
+      const { error: rpcError } = await db.rpc('admin_action', {
+        p_action: 'promo_live',
+        p_target: null,
+        p_data: { enabled },
+        p_reason: enabled ? 'Activation période promotionnelle' : 'Désactivation période promotionnelle',
+      });
+      if (rpcError) throw rpcError;
+      await remote.reload();
+      push({ title: enabled ? 'Promo activée' : 'Promo désactivée', message: enabled ? 'Les pros peuvent passer en Live sans solde minimum.' : 'Le seuil minimum de wallet est rétabli.' });
+    } catch (exception) {
+      setPromoError(exception.message);
+    } finally {
+      setPromoBusy(false);
+    }
+  }
+
   return (
     <>
       <PageHead
@@ -285,7 +320,35 @@ export function Settings() {
                               </span>
                             ) : null}
                           </label>
-                          {field.type === 'textarea' ? (
+                          {field.type === 'boolean' ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                              <button
+                                id={`setting-${field.key}`}
+                                role="switch"
+                                aria-checked={Boolean(values[field.key])}
+                                disabled={!editable || promoBusy}
+                                onClick={() => savePromo(!values[field.key])}
+                                style={{
+                                  width: 44, height: 24, borderRadius: 12, border: 'none',
+                                  cursor: editable && !promoBusy ? 'pointer' : 'not-allowed',
+                                  background: values[field.key] ? 'var(--gold, #F5A623)' : 'var(--border, #ccc)',
+                                  position: 'relative', transition: 'background 0.2s', flexShrink: 0,
+                                }}
+                              >
+                                <span style={{
+                                  position: 'absolute', top: 2,
+                                  left: values[field.key] ? 22 : 2,
+                                  width: 20, height: 20, borderRadius: '50%', background: '#fff',
+                                  transition: 'left 0.2s', display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,.3)',
+                                }} />
+                              </button>
+                              <span style={{ fontSize: 13, fontWeight: 600, color: values[field.key] ? 'var(--gold, #F5A623)' : 'var(--text-2, #888)' }}>
+                                {values[field.key] ? 'Activé' : 'Désactivé'}
+                              </span>
+                              {promoBusy && <span style={{ fontSize: 11, color: 'var(--text-2)' }}>Enregistrement…</span>}
+                              {promoError && <span className="field-error">{promoError}</span>}
+                            </div>
+                          ) : field.type === 'textarea' ? (
                             <textarea
                               id={`setting-${field.key}`}
                               className="textarea"

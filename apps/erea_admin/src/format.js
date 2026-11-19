@@ -6,7 +6,7 @@ const DAY = 86400;
 const HOUR = 3600;
 const MINUTE = 60;
 
-export const money = (value, currency = 'USD') =>
+export const money = (value, currency = 'CDF') =>
   new Intl.NumberFormat('fr-CD', {
     style: 'currency',
     currency,
