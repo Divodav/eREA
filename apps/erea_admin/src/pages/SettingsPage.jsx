@@ -32,6 +32,20 @@ import { action } from '../components/ActionDialog.jsx';
 
 const GROUPS = [
   {
+    id: 'promo',
+    title: 'Promotion de lancement',
+    icon: Zap,
+    description: 'Autorise les professionnels validés à passer en Live sans seuil minimum de wallet. À activer pendant la période de lancement.',
+    fields: [
+      {
+        key: 'promo_live_enabled',
+        label: 'Autoriser le mode Live sans solde minimum',
+        type: 'boolean',
+        hint: 'Les professionnels validés peuvent ainsi passer en Live sans solde minimum. Désactivez ce réglage pour rétablir le seuil.',
+      },
+    ],
+  },
+  {
     id: 'pricing',
     title: 'Tarification',
     icon: Wallet,
@@ -88,20 +102,6 @@ const GROUPS = [
         label: 'Message de maintenance',
         type: 'textarea',
         hint: 'Laisser vide pour désactiver le bandeau de maintenance.',
-      },
-    ],
-  },
-  {
-    id: 'promo',
-    title: 'Période promotionnelle',
-    icon: Zap,
-    description: "Pendant la période promotionnelle, les pros peuvent passer en Live sans solde minimum. Désactiver pour revenir au comportement normal.",
-    fields: [
-      {
-        key: 'promo_live_enabled',
-        label: 'Activer la période promotionnelle',
-        type: 'boolean',
-        hint: "Quand activé, les pros passent en Live sans minimum de wallet.",
       },
     ],
   },
@@ -384,7 +384,12 @@ export function Settings() {
                           {fieldError ? (
                             <span className="field-error">{fieldError}</span>
                           ) : field.hint ? (
-                            <span className="field-hint">{field.hint}</span>
+                            <span className="field-hint">
+                              {field.hint}
+                              {field.key === 'promo_live_enabled' && !editable
+                                ? ' Modification réservée au super administrateur.'
+                                : ''}
+                            </span>
                           ) : null}
                         </div>
                       );
