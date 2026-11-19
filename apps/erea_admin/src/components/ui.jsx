@@ -28,6 +28,7 @@ import {
   money,
   percent,
   relativeTime,
+  sanitizeCurrencyHistory,
   dateOnly,
   timeOnly,
 } from '../format.js';
@@ -594,6 +595,9 @@ export function useToast() {
 /* ------------------------------------------------------------------ */
 
 export function cell(value, column = {}, row = {}, role) {
+  if (column.key === 'currency' || column.key === 'active_currency') {
+    return row[column.key] === 'CDF' ? 'CDF' : 'À rapprocher';
+  }
   const masked = column.mask && masksPii(role);
   let display = value;
 
@@ -664,18 +668,21 @@ export function cell(value, column = {}, row = {}, role) {
     case 'phone':
       return <span className="tnum">{masked ? display : formatPhone(display)}</span>;
     case 'truncate':
+      display = typeof display === 'string' ? sanitizeCurrencyHistory(display) : display;
       return (
         <span className="truncate" title={String(display ?? '')} style={{ maxWidth: 240 }}>
           {display || '—'}
         </span>
       );
     case 'text':
+      display = typeof display === 'string' ? sanitizeCurrencyHistory(display) : display;
       return display || <span className="cell-empty">—</span>;
     default:
       if (display === null || display === undefined || display === '') {
         return <span className="cell-empty">—</span>;
       }
       if (typeof display === 'boolean') return display ? 'Oui' : 'Non';
+      if (typeof display === 'string') display = sanitizeCurrencyHistory(display);
       return labels[display] ?? display;
   }
 }

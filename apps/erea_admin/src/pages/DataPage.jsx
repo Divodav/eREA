@@ -15,7 +15,7 @@ import { canAct, canRead, masksPii } from '../capabilities.js';
 import { useAuth } from '../auth.jsx';
 import { catalog } from '../catalog.js';
 import { csv } from '../backend.js';
-import { maskName, maskPhone } from '../format.js';
+import { maskName, maskPhone, money } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
 import {
   Badge,
@@ -39,7 +39,6 @@ const EMPTY_FILTERS = {
   status: '',
   from: '',
   until: '',
-  currency: '',
   operator: '',
   transaction: '',
   verification: '',
@@ -103,7 +102,8 @@ export function DataPage({ kind }) {
       if (config.negative) q = q.lt('balance', 0);
       if (filters.status && config.status) q = q.eq('status', filters.status);
       if (filters.verification) q = q.eq('verification_status', filters.verification);
-      if (filters.currency) q = q.eq('currency', filters.currency);
+      // Keep historical rows visible for reconciliation. Legacy amounts are
+      // masked as “À rapprocher” by the shared CDF formatter.
       if (filters.operator) q = q.eq('operator', filters.operator);
       if (filters.transaction) q = q.eq('transaction_type', filters.transaction);
       if (filters.role) q = q.eq('admin_role', filters.role);
@@ -213,6 +213,12 @@ export function DataPage({ kind }) {
       const exportRows = enriched.map((row) => {
         const output = { ...row };
         config.columns.forEach((column) => {
+          if (column.format === 'money') {
+            output[column.key] = money(row[column.key], row.currency);
+          }
+          if (column.key === 'currency' || column.key === 'active_currency') {
+            output[column.key] = row[column.key] === 'CDF' ? 'CDF' : 'À rapprocher';
+          }
           if (!column.mask) return;
           if (column.mask === 'name') output[column.key] = masked ? maskName(row[column.key]) : row[column.key];
           if (column.mask === 'phone') output[column.key] = masked ? maskPhone(row[column.key]) : row[column.key];
@@ -326,18 +332,6 @@ export function DataPage({ kind }) {
                 onChange={(event) => update('verification', event.target.value)}
                 placeholder="Toutes"
                 options={['draft', 'pending', 'approved', 'rejected']}
-              />
-            </div>
-          ) : null}
-
-          {config.filters?.includes('currency') ? (
-            <div className="filter">
-              <span>Devise</span>
-              <Select
-                value={filters.currency}
-                onChange={(event) => update('currency', event.target.value)}
-                placeholder="Toutes"
-                options={['USD', 'CDF']}
               />
             </div>
           ) : null}

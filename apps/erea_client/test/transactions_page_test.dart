@@ -60,6 +60,17 @@ Json _commission() => {
       .toIso8601String(),
 };
 
+Json _legacyRecharge() => {
+  'id': 'recharge-legacy',
+  'transaction_type': 'recharge',
+  'amount': 15000,
+  'currency': 'XXX',
+  'status': 'pending',
+  'reference': 'EREA_RECHARGE_OLD',
+  'operator': 'mpesa',
+  'created_at': DateTime.now().subtract(const Duration(days: 2)).toUtc().toIso8601String(),
+};
+
 Widget _page(_TransactionsRepository repo, {TextScaler? textScaler}) {
   final controller = AppController(Product.pro, repo);
   controller.emit(
@@ -100,18 +111,20 @@ void main() {
   testWidgets('affiche les transactions groupées et les montants signés', (
     tester,
   ) async {
-    final repo = _TransactionsRepository([_recharge(), _commission()]);
+    final repo = _TransactionsRepository([_recharge(), _commission(), _legacyRecharge()]);
     await _pump(tester, _page(repo));
 
     expect(find.text('Transactions'), findsOneWidget);
     expect(find.text('Tout'), findsOneWidget);
-    expect(find.text('Recharge'), findsOneWidget);
+    expect(find.text('Recharge'), findsWidgets);
     expect(find.text('Commission eREA'), findsOneWidget);
     expect(find.text('AUJOURD’HUI'), findsOneWidget);
     expect(find.text('HIER'), findsOneWidget);
     expect(find.text('+15 000 CDF'), findsOneWidget);
     expect(find.text('-2 640 CDF'), findsOneWidget);
     expect(find.text('Recharge réussie'), findsOneWidget);
+    expect(find.text('À rapprocher'), findsOneWidget);
+    expect(find.text('XXX'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

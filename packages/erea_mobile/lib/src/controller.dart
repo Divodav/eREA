@@ -196,9 +196,10 @@ class AppController extends Cubit<AppState> {
           _initializedUser != repository.uid) {
         await repository.rpc('set_live', {
           'p_live': false,
-          'p_currency': professional['active_currency'],
+          'p_currency': 'CDF',
         });
         professional['is_live'] = false;
+        professional['active_currency'] = 'CDF';
       }
       if (_initializedUser != repository.uid) {
         _initializedUser = repository.uid;

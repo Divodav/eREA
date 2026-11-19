@@ -19,15 +19,15 @@ class ProHome extends StatelessWidget {
   Widget build(BuildContext context) => BlocBuilder<AppController, AppState>(
     builder: (context, state) {
       final professional = state.professional;
-      final currency = professional?['active_currency']?.toString() ?? 'CDF';
+      const currency = 'CDF';
       final wallet = state.wallets
-          .where((w) => w['currency'] == currency)
+          .where((w) => w['currency'] == 'CDF')
           .firstOrNull;
       final live = professional?['is_live'] == true;
       final approved = professional?['verification_status'] == 'approved';
       final currentOrder = state.currentOrder;
       final minRequired = _number(
-        state.settings?[currency == 'USD' ? 'minimum_usd' : 'minimum_cdf'],
+        state.settings?['minimum_cdf'],
       );
       final balance = _number(wallet?['balance']);
       final balanceEnough = balance >= minRequired;
@@ -35,11 +35,13 @@ class ProHome extends StatelessWidget {
       final firstName =
           state.profile?['full_name']?.toString().trim().split(' ').first ?? '';
 
+      final promoLive = state.settings?['promo_live_enabled'] == true;
+
       final canToggleLive =
           approved &&
           currentOrder == null &&
           !state.busy &&
-          (live || balanceEnough);
+          (live || balanceEnough || promoLive);
 
       return RefreshIndicator(
         onRefresh: () => app(context).refresh(forceWait: true),
@@ -84,12 +86,13 @@ class ProHome extends StatelessWidget {
                 busy: state.busy,
                 canToggle: canToggleLive,
                 isDark: isDark,
+                promoLive: promoLive,
                 verificationReason:
                     '${professional?['verification_reason'] ?? ''}'.trim(),
                 onToggle: (value) => _toggleLive(context, value, currency),
                 onKyc: () => open(context, const ProSetupPage()),
                 onRecharge: () =>
-                    open(context, RechargePage(currency: currency)),
+                    open(context, const RechargePage()),
               ),
             const SizedBox(height: 14),
             _WalletCard(
@@ -97,7 +100,7 @@ class ProHome extends StatelessWidget {
               balance: balance,
               minimum: minRequired,
               isDark: isDark,
-              onRecharge: () => open(context, RechargePage(currency: currency)),
+              onRecharge: () => open(context, const RechargePage()),
             ),
             const SizedBox(height: 22),
             Row(
@@ -223,7 +226,7 @@ class ProHome extends StatelessWidget {
         result['reason'] == 'insufficient_balance' &&
         context.mounted) {
       final missing = _number(result['missing']);
-      open(context, RechargePage(currency: currency, minimum: missing));
+      open(context, RechargePage(minimum: missing));
     }
   }
 
@@ -242,6 +245,7 @@ class _LiveCard extends StatelessWidget {
   final bool busy;
   final bool canToggle;
   final bool isDark;
+  final bool promoLive;
   final String verificationReason;
   final ValueChanged<bool> onToggle;
   final VoidCallback onKyc;
@@ -256,6 +260,7 @@ class _LiveCard extends StatelessWidget {
     required this.busy,
     required this.canToggle,
     required this.isDark,
+    required this.promoLive,
     required this.verificationReason,
     required this.onToggle,
     required this.onKyc,
@@ -265,7 +270,7 @@ class _LiveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final blockedByKyc = !approved;
-    final blockedByBalance = approved && !balanceEnough && !live;
+    final blockedByBalance = approved && !balanceEnough && !live && !promoLive;
     final eyebrow = blockedByKyc
         ? 'VALIDATION'
         : live
@@ -284,6 +289,8 @@ class _LiveCard extends StatelessWidget {
               : verificationReason)
         : blockedByBalance
         ? 'Votre solde doit atteindre ${money(minRequired, currency)} avant de pouvoir recevoir des demandes.'
+        : (promoLive && !balanceEnough && !live)
+        ? 'Période promotionnelle active : vous pouvez passer en Live sans solde minimum.'
         : live
         ? 'Les demandes proches de vous peuvent vous être envoyées.'
         : 'Activez votre disponibilité pour recevoir des demandes à Kinshasa.';

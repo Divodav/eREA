@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../../controller.dart';
 import '../../../domain.dart';
@@ -37,8 +37,7 @@ class _ServicesPageState extends State<ServicesPage> {
   @override
   void initState() {
     super.initState();
-    final active = app(context).state.professional?['active_currency'];
-    currency = active == 'USD' ? 'USD' : 'CDF';
+    currency = 'CDF';
     for (final entry in _values.entries) {
       entry.value.addListener(_onPriceChanged);
     }
@@ -109,38 +108,6 @@ class _ServicesPageState extends State<ServicesPage> {
     }
   }
 
-  Future<void> _changeCurrency(String next) async {
-    if (next == currency || _loading || _saving) return;
-    if (_dirty) {
-      final confirmed = await confirm(
-        context,
-        'Changer de devise ?',
-        'Vos modifications non enregistrées seront perdues.',
-        action: 'Changer',
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    _applying = true;
-    _selected.clear();
-    final prices = _saved[next] ?? {};
-    for (final service in _services) {
-      final value = prices[service.$1];
-      if (value == null) {
-        _values[service.$1]!.clear();
-      } else {
-        _selected.add(service.$1);
-        _values[service.$1]!.text = _priceText(value);
-      }
-    }
-    _applying = false;
-
-    setState(() {
-      currency = next;
-      _dirty = false;
-    });
-  }
-
   void _toggleService(String service, bool active) {
     if (_saving) return;
     setState(() {
@@ -171,16 +138,6 @@ class _ServicesPageState extends State<ServicesPage> {
     if (!_formKey.currentState!.validate()) return;
 
     final rows = <Json>[];
-    for (final entry in _saved.entries) {
-      if (entry.key == currency) continue;
-      for (final price in entry.value.entries) {
-        rows.add({
-          'service_type': price.key,
-          'currency': entry.key,
-          'base_price': price.value,
-        });
-      }
-    }
     for (final service in _services) {
       if (!_selected.contains(service.$1)) continue;
       final price = num.tryParse(
@@ -189,7 +146,7 @@ class _ServicesPageState extends State<ServicesPage> {
       if (price == null) return;
       rows.add({
         'service_type': service.$1,
-        'currency': currency,
+        'currency': 'CDF',
         'base_price': price,
       });
     }
@@ -279,7 +236,6 @@ class _ServicesPageState extends State<ServicesPage> {
                       currency: currency,
                       activeCount: _selected.length,
                       isDark: isDark,
-                      onChanged: _changeCurrency,
                     ),
                     if (hasMission) ...[
                       const SizedBox(height: 12),
@@ -358,13 +314,10 @@ class _CurrencyCard extends StatelessWidget {
   final String currency;
   final int activeCount;
   final bool isDark;
-  final ValueChanged<String> onChanged;
-
   const _CurrencyCard({
     required this.currency,
     required this.activeCount,
     required this.isDark,
-    required this.onChanged,
   });
 
   @override
@@ -383,17 +336,17 @@ class _CurrencyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (var i = 0; i < 2; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: _CurrencyOption(
-                    code: i == 0 ? 'CDF' : 'USD',
-                    selected: currency == (i == 0 ? 'CDF' : 'USD'),
-                    isDark: isDark,
-                    onTap: () => onChanged(i == 0 ? 'CDF' : 'USD'),
-                  ),
+              const Icon(Icons.payments_outlined, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                'CDF',
+                style: TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? ReaColors.white : ReaColors.black,
                 ),
-              ],
+              ),
             ],
           ),
           const SizedBox(height: 9),
@@ -408,49 +361,6 @@ class _CurrencyCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CurrencyOption extends StatelessWidget {
-  final String code;
-  final bool selected;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _CurrencyOption({
-    required this.code,
-    required this.selected,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(9),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected
-              ? ReaColors.yellow
-              : (isDark ? const Color(0xFF26262B) : ReaColors.grey),
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Text(
-          code,
-          style: TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            color: selected
-                ? ReaColors.black
-                : (isDark ? ReaColors.white : ReaColors.black),
-          ),
-        ),
       ),
     );
   }

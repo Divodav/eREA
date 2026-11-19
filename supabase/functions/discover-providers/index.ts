@@ -14,8 +14,8 @@ serve(async req => {
   if (!['coiffure_homme', 'nails', 'makeup'].includes(input.service_type)) {
     throw new HttpError(400, 'Service invalide.');
   }
-  if (!['USD', 'CDF'].includes(input.currency)) {
-    throw new HttpError(400, 'Devise invalide.');
+  if (input.currency !== 'CDF') {
+    throw new HttpError(400, 'Les prix sont en CDF.');
   }
 
   const lat = Number(input.lat);

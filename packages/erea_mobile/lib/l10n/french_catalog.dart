@@ -293,7 +293,6 @@ const frenchMessages = <String, String>{
   "Type de pièce": "Type de pièce",
   "Téléphone": "Téléphone",
   "Téléphone WhatsApp (+243)": "Téléphone WhatsApp (+243)",
-  "USD": "USD",
   "Un changement de nom nécessite une nouvelle validation de votre identité.": "Un changement de nom nécessite une nouvelle validation de votre identité.",
   "Une annulation après le délai de grâce entraîne une pénalité sur votre wallet et une baisse de votre score système.": "Une annulation après le délai de grâce entraîne une pénalité sur votre wallet et une baisse de votre score système.",
   "Utiliser ma position": "Utiliser ma position",

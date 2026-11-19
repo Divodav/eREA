@@ -15,7 +15,7 @@ import { db } from '../backend.js';
 import { canEditSettings, canRead } from '../capabilities.js';
 import { useAuth } from '../auth.jsx';
 import { actionLabels } from '../backend.js';
-import { date } from '../format.js';
+import { date, sanitizeCurrencyHistory } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
 import {
   Badge,
@@ -440,7 +440,7 @@ export function Settings() {
               ) : (
                 <div className="stack" style={{ gap: 10 }}>
                   {history.data.map((entry) => {
-                    const details = entry.details ?? {};
+                    const details = sanitizeCurrencyHistory(entry.details ?? {});
                     const changedKeys = Object.keys(details.after ?? {});
                     return (
                       <div key={entry.id} className="note">
@@ -451,7 +451,7 @@ export function Settings() {
                           <span className="mono">{String(entry.actor_id ?? '').slice(0, 8)}…</span>
                         </div>
                         <p style={{ fontSize: 12 }}>
-                          {entry.justification || 'Sans justification.'}
+                          {sanitizeCurrencyHistory(entry.justification) || 'Sans justification.'}
                         </p>
                         {changedKeys.length ? (
                           <p className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>

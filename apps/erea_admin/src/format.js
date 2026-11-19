@@ -2,16 +2,52 @@ import { can, canRead } from './capabilities.js';
 
 export { can, canRead };
 
+const hasForeignCurrency = (value) => {
+  const patterns = [
+    /(?:currency|active_currency)["'\s:=]+["']?([A-Z]{3})/i,
+    /\b([A-Z]{3})\b\s*[-+]?\d/,
+    /\d[\d\s.,]*\s*\b([A-Z]{3})\b/,
+  ];
+  if (patterns.some((pattern) => {
+    const code = value.match(pattern)?.[1];
+    return code && code !== 'CDF';
+  })) return true;
+  return /(?:[$€£]|\b[A-Z]{2}\$)\s*[-+]?\d/.test(value);
+};
+
 const DAY = 86400;
 const HOUR = 3600;
 const MINUTE = 60;
 
-export const money = (value, currency = 'CDF') =>
-  new Intl.NumberFormat('fr-CD', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: currency === 'CDF' ? 0 : 2,
+export const money = (value, currency = 'CDF') => {
+  if (currency !== 'CDF') return 'À rapprocher';
+  const amount = new Intl.NumberFormat('fr-CD', {
+    maximumFractionDigits: 0,
   }).format(Number(value ?? 0));
+  return `${amount} CDF`;
+};
+
+export function sanitizeCurrencyHistory(value) {
+  if (Array.isArray(value)) return value.map(sanitizeCurrencyHistory);
+  if (value && typeof value === 'object') {
+    const currency = value.currency ?? value.active_currency;
+    if (currency != null && currency !== 'CDF') {
+      return { note: 'Opération antérieure à rapprocher' };
+    }
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => {
+          const code = key.match(/_([a-z]{3})$/i)?.[1]?.toUpperCase();
+          return !code || code === 'CDF';
+        })
+        .map(([key, entry]) => [key, sanitizeCurrencyHistory(entry)])
+    );
+  }
+  if (typeof value === 'string') {
+    return hasForeignCurrency(value) ? 'devise antérieure' : value;
+  }
+  return value;
+}
 
 export const number = (value) =>
   new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(value ?? 0));

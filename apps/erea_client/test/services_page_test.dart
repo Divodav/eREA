@@ -87,7 +87,7 @@ void main() {
       },
       {
         'service_type': 'makeup',
-        'currency': 'USD',
+        'currency': 'XXX',
         'base_price': 15,
         'is_active': true,
       },
@@ -106,7 +106,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('change de devise et charge les tarifs USD', (tester) async {
+  testWidgets('ignore un ancien tarif dans une autre devise', (tester) async {
     final repo = _ServicesRepository([
       {
         'service_type': 'coiffure_homme',
@@ -116,19 +116,17 @@ void main() {
       },
       {
         'service_type': 'makeup',
-        'currency': 'USD',
+        'currency': 'XXX',
         'base_price': 15,
         'is_active': true,
       },
     ]);
     await _pump(tester, _page(repo: repo));
 
-    await tester.tap(find.text('USD'));
-    await tester.pump();
-
-    expect(find.text('1 service actif · USD'), findsOneWidget);
-    expect(find.text('15'), findsOneWidget);
-    expect(find.text('15000'), findsNothing);
+    expect(find.text('1 service actif · CDF'), findsOneWidget);
+    expect(find.text('15'), findsNothing);
+    expect(find.text('15000'), findsOneWidget);
+    expect(find.text('XXX'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

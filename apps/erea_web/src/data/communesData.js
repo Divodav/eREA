@@ -14,7 +14,7 @@ export const KINSHASA_COMMUNES = [
 ];
 
 export const PAYMENT_METHODS = [
-  { name: 'M-Pesa (Vodacom)', icon: 'phone', description: 'Paiement instantané en CDF ou USD sans frais cachés.' },
+  { name: 'M-Pesa (Vodacom)', icon: 'phone', description: 'Recharge instantanée en CDF, sans frais cachés.' },
   { name: 'Orange Money', icon: 'zap', description: 'Recharge rapide et validation par code secret USSD.' },
   { name: 'Airtel Money', icon: 'shield-check', description: 'Sécurité renforcée et réception instantanée.' },
   { name: 'Cash à la Prestation', icon: 'banknote', description: 'Réglez directement en mains propres à l’artisan après le soin.' }

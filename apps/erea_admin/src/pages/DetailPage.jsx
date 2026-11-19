@@ -33,6 +33,7 @@ import {
   maskPhone,
   money,
   relativeTime,
+  sanitizeCurrencyHistory,
   slaInfo,
   timeOnly,
 } from '../format.js';
@@ -807,7 +808,7 @@ export function DetailPage({ kind }) {
     );
   }
 
-  if (kind === 'recharges' && canAct(role, 'reconcile_recharge')) {
+  if (kind === 'recharges' && row.currency === 'CDF' && canAct(role, 'reconcile_recharge')) {
     actions.push(
       <Button
         key="reconcile"
@@ -1010,7 +1011,7 @@ export function DetailPage({ kind }) {
                   { label: 'Mode Live', value: <StatusBadge value={row.is_live ? 'live' : 'inactive'} /> },
                   { label: 'En prestation', value: row.is_in_service ? 'Oui' : 'Non' },
                   { label: 'Score système', value: <ScoreBadge value={row.system_score} /> },
-                  { label: 'Devise active', value: row.active_currency },
+                  { label: 'Devise active', value: row.active_currency === 'CDF' ? 'CDF' : 'À rapprocher' },
                   {
                     label: 'Dernière position',
                     value: row.heartbeat_at ? `${relativeTime(row.heartbeat_at)} · ${date(row.heartbeat_at)}` : 'Jamais',
@@ -1038,9 +1039,9 @@ export function DetailPage({ kind }) {
           <div className="stack">
             {finance ? (
               <Card title="Wallet" icon={Wallet}>
-                {data.wallets?.length ? (
+                {data.wallets?.some((wallet) => wallet.currency === 'CDF') ? (
                   <div className="stack" style={{ gap: 10 }}>
-                    {data.wallets.map((wallet) => (
+                    {data.wallets.filter((wallet) => wallet.currency === 'CDF').map((wallet) => (
                       <div
                         key={wallet.currency}
                         className="inline between"
@@ -1052,7 +1053,7 @@ export function DetailPage({ kind }) {
                       >
                         <span className="inline" style={{ gap: 8 }}>
                           <Badge tone="gold" dot={false}>
-                            {wallet.currency}
+                            CDF
                           </Badge>
                           <span className="muted" style={{ fontSize: 11 }}>
                             {relativeTime(wallet.updated_at)}
@@ -1065,15 +1066,20 @@ export function DetailPage({ kind }) {
                     ))}
                   </div>
                 ) : (
-                  <Empty title="Aucun wallet" message="Ce professionnel n’a pas de compte wallet." />
+                  <Empty title="Wallet CDF indisponible" message="Aucun solde CDF n’est disponible pour ce professionnel." />
                 )}
+                {data.wallets?.some((wallet) => wallet.currency !== 'CDF') ? (
+                  <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+                    Un solde antérieur est conservé et doit être rapproché manuellement.
+                  </p>
+                ) : null}
               </Card>
             ) : null}
 
             <Card title="Services et tarifs" icon={Banknote}>
-              {data.services?.length ? (
+              {data.services?.some((service) => service.currency === 'CDF') ? (
                 <div className="stack" style={{ gap: 8 }}>
-                  {data.services.map((service) => (
+                  {data.services.filter((service) => service.currency === 'CDF').map((service) => (
                     <div key={service.id} className="inline between">
                       <span>
                         {labels[service.service_type] ?? service.service_type}
@@ -1088,6 +1094,11 @@ export function DetailPage({ kind }) {
                   Aucun tarif renseigné.
                 </p>
               )}
+              {data.services?.some((service) => service.currency !== 'CDF') ? (
+                <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+                  Un ancien tarif est masqué jusqu’à son rapprochement.
+                </p>
+              ) : null}
             </Card>
 
             <Card title="Salon" icon={UserRound}>
@@ -1336,10 +1347,17 @@ export function DetailPage({ kind }) {
                   { label: 'Professionnel', value: data.pro ? <Link to={`/pros/${data.pro.id}`}>{masked ? maskName(data.pro.full_name) : data.pro.full_name}</Link> : '—' },
                   { label: 'Créée', value: date(row.created_at) },
                   { label: 'Dernière mise à jour', value: date(row.updated_at) },
-                  { label: 'Message', value: row.message },
+                  { label: 'Message', value: row.currency === 'CDF' ? sanitizeCurrencyHistory(row.message) : 'Opération antérieure à rapprocher manuellement.' },
                 ]}
               />
             </Card>
+
+            {row.currency !== 'CDF' ? (
+              <div className="callout warn">
+                <ShieldAlert size={14} aria-hidden="true" />
+                <span>Cette opération antérieure reste conservée. Vérifiez-la manuellement auprès du support avant toute action.</span>
+              </div>
+            ) : null}
 
             <Card title="Événements de paiement" icon={RefreshCw}>
               {data.events?.length ? (
@@ -1347,7 +1365,7 @@ export function DetailPage({ kind }) {
                   {data.events.map((event) => (
                     <div key={event.id} className="note">
                       <div className="note-head">
-                        <span className="mono">{event.event_key}</span>
+                        <span className="mono">{sanitizeCurrencyHistory(event.event_key)}</span>
                         <span>{date(event.created_at)}</span>
                       </div>
                       <pre
@@ -1363,7 +1381,7 @@ export function DetailPage({ kind }) {
                           color: 'var(--text-2)',
                         }}
                       >
-                        {JSON.stringify(event.payload, null, 2)}
+                        {JSON.stringify(sanitizeCurrencyHistory(event.payload), null, 2)}
                       </pre>
                     </div>
                   ))}
@@ -1396,7 +1414,7 @@ export function DetailPage({ kind }) {
                   { label: 'Identifiant', value: <span className="mono">{row.id}</span> },
                   { label: 'Initiée', value: row.initiated_at ? date(row.initiated_at) : 'Jamais' },
                   { label: 'Opérateur', value: labels[row.operator] ?? row.operator },
-                  { label: 'Devise', value: row.currency },
+                  { label: 'Devise', value: row.currency === 'CDF' ? 'CDF' : 'À rapprocher' },
                 ]}
               />
             </Card>

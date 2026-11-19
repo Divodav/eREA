@@ -320,8 +320,8 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = notificationUnread(notification);
-    final title = '${notification['title'] ?? tr('Notification')}';
-    final body = '${notification['body'] ?? ''}'.trim();
+    final title = safeCurrencyMessage(notification['title'] ?? tr('Notification'));
+    final body = safeCurrencyMessage(notification['body'] ?? '');
     final target = '${notification['target'] ?? ''}';
 
     return Padding(

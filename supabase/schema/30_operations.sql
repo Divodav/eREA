@@ -63,7 +63,8 @@ begin
   if amount is null or amount=0 or abs(amount)>10000000 or nullif(p_data->>'idempotency_key','') is null then raise exception 'Montant ou référence invalide.'; end if;
   perform 1 from pro_profiles where id=p_target for update;
   b:=app_private.post_wallet(p_target,cur,amount,'admin_adjustment','admin:'||(p_data->>'idempotency_key'),null,p_reason);
-  if b<(select case when cur='USD' then minimum_usd else minimum_cdf end from app_settings) then update pro_profiles set is_live=false where id=p_target and active_currency=cur; end if;
+  if cur<>'CDF' then raise exception 'Les ajustements wallet sont enregistrés en CDF.'; end if;
+  if b<(select minimum_cdf from app_settings) then update pro_profiles set is_live=false where id=p_target and active_currency=cur; end if;
  elsif p_action='assign_dispute' then
   update disputes set assigned_to=auth.uid(),status='in_progress' where id=p_target and status in ('open','in_progress');
   if not found then raise exception 'Litige introuvable ou clos.'; end if;
@@ -77,10 +78,18 @@ begin
   if not found then raise exception 'Avis introuvable.'; end if;
  elsif p_action='settings' then
   select to_jsonb(s) into old_settings from app_settings s for update;
-  if exists(select 1 from jsonb_object_keys(p_data) k where k not in ('commission_rate','minimum_usd','minimum_cdf','km_usd','km_cdf','penalty_usd','penalty_cdf','night_multiplier','night_start','night_end','radius_km','offer_seconds','search_seconds','grace_seconds','presence_seconds','support_phone','maintenance_message')) then raise exception 'Paramètre inconnu.'; end if;
+  if exists(select 1 from jsonb_object_keys(p_data) k where k not in ('commission_rate','minimum_cdf','km_cdf','penalty_cdf','night_multiplier','night_start','night_end','radius_km','offer_seconds','search_seconds','grace_seconds','presence_seconds','support_phone','maintenance_message')) then raise exception 'Paramètre inconnu.'; end if;
   next_settings:=jsonb_populate_record(null::app_settings,old_settings||p_data);
-  update app_settings set commission_rate=next_settings.commission_rate,minimum_usd=next_settings.minimum_usd,minimum_cdf=next_settings.minimum_cdf,km_usd=next_settings.km_usd,km_cdf=next_settings.km_cdf,penalty_usd=next_settings.penalty_usd,penalty_cdf=next_settings.penalty_cdf,night_multiplier=next_settings.night_multiplier,night_start=next_settings.night_start,night_end=next_settings.night_end,radius_km=next_settings.radius_km,offer_seconds=next_settings.offer_seconds,search_seconds=next_settings.search_seconds,grace_seconds=next_settings.grace_seconds,presence_seconds=next_settings.presence_seconds,support_phone=next_settings.support_phone,maintenance_message=next_settings.maintenance_message,updated_at=now() where id;
+  update app_settings set commission_rate=next_settings.commission_rate,minimum_cdf=next_settings.minimum_cdf,km_cdf=next_settings.km_cdf,penalty_cdf=next_settings.penalty_cdf,night_multiplier=next_settings.night_multiplier,night_start=next_settings.night_start,night_end=next_settings.night_end,radius_km=next_settings.radius_km,offer_seconds=next_settings.offer_seconds,search_seconds=next_settings.search_seconds,grace_seconds=next_settings.grace_seconds,presence_seconds=next_settings.presence_seconds,support_phone=next_settings.support_phone,maintenance_message=next_settings.maintenance_message,updated_at=now() where id;
   p_data:=jsonb_build_object('before',old_settings,'after',to_jsonb(next_settings));
+ elsif p_action='promo_live' then
+  if p_data->>'enabled' is null then raise exception 'Le champ enabled est requis.'; end if;
+  select to_jsonb(s) into old_settings from app_settings s for update;
+  update app_settings set promo_live_enabled=(p_data->>'enabled')::boolean,updated_at=now();
+  p_data:=jsonb_build_object(
+   'before',jsonb_build_object('promo_live_enabled',(old_settings->>'promo_live_enabled')::boolean),
+   'after',jsonb_build_object('promo_live_enabled',(p_data->>'enabled')::boolean)
+  );
  elsif p_action='membership' then
   target_role:=p_data->>'admin_role';
   if p_target=auth.uid() then raise exception 'Vous ne pouvez pas modifier votre propre rôle.'; end if;

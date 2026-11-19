@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain.dart';
@@ -152,7 +152,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
             eyebrow: 'VOTRE ACTIVITÉ',
             title: 'Un suivi clair, un wallet maîtrisé',
             body: 'Suivez vos courses, vos commissions et rechargez votre wallet via Mobile Money.',
-            feature: 'Mobile Money · CDF / USD',
+            feature: 'Mobile Money · CDF',
             icon: Icons.account_balance_wallet_rounded,
           ),
         ]
@@ -174,7 +174,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           _Slide(
             eyebrow: 'PRIX TRANSPARENT',
             title: 'Un prix clair, sans surprise',
-            body: 'Votre devis est calculé avant la commande. Vous réglez en espèces, en CDF ou en USD.',
+            body: 'Votre devis est calculé avant la commande. Vous réglez en espèces, en CDF.',
             feature: 'Paiement à la fin',
             icon: Icons.payments_rounded,
           ),

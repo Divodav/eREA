@@ -46,10 +46,10 @@ Widget _page({
         'is_live': live,
         'verification_status': 'approved',
       },
-      settings: {'minimum_cdf': minimum, 'minimum_usd': 5},
+      settings: {'minimum_cdf': minimum, 'minimum_xxx': 5},
       wallets: [
         {'currency': 'CDF', 'balance': balance},
-        const {'currency': 'USD', 'balance': 0},
+        const {'currency': 'XXX', 'balance': 0},
       ],
     ),
   );
@@ -75,7 +75,7 @@ Future<void> _pump(WidgetTester tester, Widget widget) async {
 }
 
 void main() {
-  testWidgets('affiche le wallet actif et les deux devises', (tester) async {
+  testWidgets('affiche le wallet actif en CDF uniquement', (tester) async {
     await _pump(
       tester,
       _page(
@@ -99,7 +99,8 @@ void main() {
     expect(find.text('WALLET ACTIF'), findsOneWidget);
     expect(find.text('12 000 CDF'), findsWidgets);
     expect(find.text('Minimum Live atteint · 10 000 CDF'), findsOneWidget);
-    expect(find.text('DEVISES'), findsOneWidget);
+    expect(find.text('DEVISE'), findsOneWidget);
+    expect(find.text('XXX'), findsNothing);
     expect(find.text('DERNIERS MOUVEMENTS'), findsOneWidget);
     expect(find.text('Recharge'), findsOneWidget);
     expect(find.text('Commission eREA'), findsOneWidget);

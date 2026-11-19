@@ -1,5 +1,6 @@
 import { db } from './backend.js';
 import { canRead } from './capabilities.js';
+import { money } from './format.js';
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -121,7 +122,7 @@ const LOADERS = {
       items: (data ?? []).map((row) => ({
         id: row.id,
         title: `Commande ${String(row.id).slice(0, 8)}`,
-        subtitle: `${row.service_type} · ${row.travel_option} · ${row.estimated_price} ${row.currency}`,
+        subtitle: `${row.service_type} · ${row.travel_option} · ${money(row.estimated_price, row.currency)}`,
         createdAt: row.created_at,
         badge: 'pending',
       })),
@@ -161,7 +162,7 @@ const LOADERS = {
       count: count ?? 0,
       items: (data ?? []).map((row) => ({
         id: row.id,
-        title: `${row.amount} ${row.currency} · ${names.get(row.pro_id) ?? 'Pro'}`,
+        title: `${row.currency === 'CDF' ? money(row.amount) : 'Opération antérieure à rapprocher'} · ${names.get(row.pro_id) ?? 'Pro'}`,
         subtitle: `${row.reference} · ${row.operator}`,
         createdAt: row.created_at,
         badge: row.status,

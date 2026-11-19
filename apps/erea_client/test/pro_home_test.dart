@@ -39,10 +39,10 @@ Widget _page({
         'verification_reason': 'Complétez votre pièce d’identité.',
         'active_currency': 'CDF',
       },
-      settings: {'minimum_cdf': minimum, 'minimum_usd': 5},
+      settings: {'minimum_cdf': minimum, 'minimum_xxx': 5},
       wallets: [
         {'currency': 'CDF', 'balance': balance},
-        const {'currency': 'USD', 'balance': 0},
+        const {'currency': 'XXX', 'balance': 0},
       ],
       orders: orders,
     ),
@@ -75,6 +75,7 @@ void main() {
     expect(find.text('Passez en ligne'), findsOneWidget);
     expect(find.text('WALLET'), findsOneWidget);
     expect(find.text('12 000 CDF'), findsOneWidget);
+    expect(find.text('XXX'), findsNothing);
     expect(find.text('Recharger'), findsWidgets);
 
     final switchWidget = tester.widget<Switch>(find.byType(Switch));

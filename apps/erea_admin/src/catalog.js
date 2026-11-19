@@ -73,7 +73,7 @@ export const catalog = {
       'id,created_at,service_type,travel_option,estimated_price,currency,status,client_id,pro_id,commission_amount,cancel_reason',
     orderBy: 'created_at',
     searchMode: 'uuid',
-    filters: ['search', 'status', 'date', 'currency'],
+    filters: ['search', 'status', 'date'],
     status: ['pending', 'accepted', 'in_progress', 'completed', 'cancelled'],
     columns: [
       c('id', 'Référence', 'reference'),
@@ -112,7 +112,7 @@ export const catalog = {
     names: true,
     nameField: 'pro_id',
     searchMode: 'profiles',
-    filters: ['search', 'date', 'currency', 'transaction'],
+    filters: ['search', 'date', 'transaction'],
     transactionTypes: ['recharge', 'commission_deduction', 'penalty', 'admin_adjustment'],
     columns: [
       c('created_at', 'Date', 'date'),
@@ -134,7 +134,7 @@ export const catalog = {
     nameField: 'pro_id',
     searchMode: 'profiles',
     searchFields: ['reference', 'flexpaie_reference'],
-    filters: ['search', 'status', 'date', 'currency', 'operator'],
+    filters: ['search', 'status', 'date', 'operator'],
     status: ['pending', 'unknown', 'success', 'failed'],
     operators: ['mpesa', 'orange', 'airtel', 'afrimoney'],
     columns: [
@@ -159,7 +159,7 @@ export const catalog = {
     nameField: 'pro_id',
     idField: 'pro_id',
     searchMode: 'profiles',
-    filters: ['search', 'currency'],
+    filters: ['search'],
     columns: [
       c('full_name', 'Professionnel', 'name', { mask: 'name' }),
       c('balance', 'Solde débiteur', 'money'),

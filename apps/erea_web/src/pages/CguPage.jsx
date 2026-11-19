@@ -72,14 +72,13 @@ const SECTIONS = [
   },
   {
     id: 'tarifs',
-    title: 'Tarifs, double monnaie (CDF / USD) et commission',
+    title: 'Tarifs en francs congolais (CDF) et commission',
     content: (
       <>
         <p>
           Les prix des prestations sont fixés de manière claire avant la confirmation de la
-          commande. Conformément aux usages monétaires de la République Démocratique du
-          Congo, les prix peuvent être affichés et réglés en{' '}
-          <strong>Francs Congolais (CDF)</strong> ou en <strong>Dollars Américains (USD)</strong>.
+          commande. Tous les prix, frais, pénalités et commissions eREA sont établis et
+          affichés exclusivement en <strong>Francs Congolais (CDF)</strong>.
         </p>
         <p>
           Le taux de commission eREA est configurable par l’équipe et s’applique aux nouveaux

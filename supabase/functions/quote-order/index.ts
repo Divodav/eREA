@@ -1,7 +1,7 @@
 import { admin, HttpError, json, request, rpc, serve, user } from '../_shared/server.ts';
 serve(async req => {
   const { id } = await user(req); const input = await json(req);
-  if (!['coiffure_homme','nails','makeup'].includes(input.service_type) || !['pro_moves','client_moves'].includes(input.travel_option) || !['USD','CDF'].includes(input.currency)) throw new HttpError(400, 'Choisissez le service, la modalité et la devise.');
+  if (!['coiffure_homme','nails','makeup'].includes(input.service_type) || !['pro_moves','client_moves'].includes(input.travel_option) || input.currency !== 'CDF') throw new HttpError(400, 'Choisissez un service et une modalité valides. Les prix sont en CDF.');
   const lat = Number(input.lat), lng = Number(input.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new HttpError(400, 'Position invalide.');
   const recent = await admin.from('order_quotes').select('id').eq('client_id',id).gte('created_at',new Date(Date.now()-60000).toISOString());

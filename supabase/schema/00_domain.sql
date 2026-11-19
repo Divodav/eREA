@@ -9,7 +9,7 @@ create type public.user_role as enum ('client','pro','admin');
 create type public.order_status as enum ('pending','accepted','in_progress','completed','cancelled');
 create type public.service_type as enum ('coiffure_homme','nails','makeup');
 create type public.travel_option as enum ('pro_moves','client_moves');
-create type public.currency_code as enum ('USD','CDF');
+create type public.currency_code as enum ('CDF');
 
 create table public.profiles (
  id uuid primary key references auth.users(id) on delete cascade,
@@ -28,11 +28,9 @@ create table public.admin_memberships (
 create table public.app_settings (
  id boolean primary key default true check(id),
  commission_rate numeric(5,4) not null default .20 check(commission_rate between 0 and 1),
- minimum_usd numeric(12,2) not null default 5 check(minimum_usd>=0),
+ promo_live_enabled boolean not null default false,
  minimum_cdf numeric(12,2) not null default 15000 check(minimum_cdf>=0),
- km_usd numeric(12,2) not null default .50 check(km_usd>=0),
  km_cdf numeric(12,2) not null default 2000 check(km_cdf>=0),
- penalty_usd numeric(12,2) not null default 1.40 check(penalty_usd>=0),
  penalty_cdf numeric(12,2) not null default 4000 check(penalty_cdf>=0),
  night_multiplier numeric(5,2) not null default 1.25 check(night_multiplier between 1 and 5),
  night_start integer not null default 22 check(night_start between 0 and 23),
@@ -51,7 +49,7 @@ create table public.pro_profiles (
  verification_status text not null default 'draft' check(verification_status in ('draft','pending','approved','rejected')),
  verification_reason text, document_type text,
  is_live boolean not null default false, is_in_service boolean not null default false,
- active_currency public.currency_code not null default 'USD',
+ active_currency public.currency_code not null default 'CDF',
  current_lat double precision check(current_lat between -90 and 90),
  current_lng double precision check(current_lng between -180 and 180),
  location extensions.geography(point,4326), heartbeat_at timestamptz,

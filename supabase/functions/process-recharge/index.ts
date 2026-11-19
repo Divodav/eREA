@@ -4,7 +4,7 @@ serve(async req => {
   const { id } = await user(req); const input = await json(req);
   const { token, merchant } = credentials();
   const phone = String(input.phone ?? '').replace(/^\+/,'');
-  if (!/^243[0-9]{9}$/.test(phone) || !['USD','CDF'].includes(input.currency) || !['mpesa','orange','airtel','afrimoney'].includes(input.operator) || !Number.isFinite(Number(input.amount)) || Number(input.amount)<=0) throw new HttpError(400,'Vérifiez le montant, la devise et le numéro.');
+  if (!/^243[0-9]{9}$/.test(phone) || input.currency !== 'CDF' || !['mpesa','orange','airtel','afrimoney'].includes(input.operator) || !Number.isFinite(Number(input.amount)) || Number(input.amount)<=0) throw new HttpError(400,'Vérifiez le montant en CDF et le numéro.');
   const intent = await rpc('begin_recharge',{p_pro:id,p_amount:input.amount,p_currency:input.currency,p_phone:phone,p_operator:input.operator,p_key:input.idempotency_key});
   if (!await rpc('claim_recharge',{p_id:intent.id})) return intent;
   try {

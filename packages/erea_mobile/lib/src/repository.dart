@@ -19,8 +19,14 @@ class EreaRepository {
     dynamic value,
     int limit = 100,
   }) async {
-    dynamic query = db.from(table).select();
+    final columns = table == 'app_settings'
+        ? 'id,commission_rate,minimum_cdf,km_cdf,penalty_cdf,night_multiplier,night_start,night_end,radius_km,offer_seconds,search_seconds,grace_seconds,presence_seconds,support_phone,maintenance_message,promo_live_enabled,updated_at'
+        : '*';
+    dynamic query = db.from(table).select(columns);
     if (field != null) query = query.eq(field, value);
+    if (table == 'wallet_accounts' || table == 'pro_services') {
+      query = query.eq('currency', 'CDF');
+    }
     if ([
       'wallet_transactions',
       'recharge_requests',

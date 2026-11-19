@@ -7,7 +7,7 @@ export const FAQS = [
   {
     category: 'Clients',
     question: 'Quels sont les moyens de paiement acceptés à Kinshasa ?',
-    answer: 'eREA fonctionne en double devise (Franc Congolais CDF et Dollar Américain USD) avec un tarif garanti fixé avant la commande. Le client règle 100 % du montant directement en espèces (Cash) au prestataire à la fin du soin.'
+    answer: 'Tous les tarifs eREA sont établis en francs congolais (CDF) et garantis avant la commande. Le client règle 100 % du montant directement en espèces au prestataire à la fin du soin.'
   },
   {
     category: 'Clients',

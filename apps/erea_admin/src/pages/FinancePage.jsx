@@ -40,13 +40,17 @@ const OPERATORS = [
 ];
 
 function aggregate(rows) {
+  const cdfRows = rows.filter((row) => row.currency === 'CDF');
   const byStatus = {};
   const byOperator = {};
   const byCurrency = {};
   STATUSES.forEach((status) => {
     byStatus[status.value] = { count: 0, amount: {} };
   });
-  rows.forEach((row) => {
+  const legacyPending = rows.filter(
+    (row) => row.currency !== 'CDF' && ['pending', 'unknown'].includes(row.status)
+  ).length;
+  cdfRows.forEach((row) => {
     const status = row.status ?? 'unknown';
     if (!byStatus[status]) byStatus[status] = { count: 0, amount: {} };
     byStatus[status].count += 1;
@@ -65,7 +69,7 @@ function aggregate(rows) {
     };
     byCurrency[row.currency][status] = (byCurrency[row.currency][status] ?? 0) + Number(row.amount ?? 0);
   });
-  return { byStatus, byOperator, byCurrency };
+  return { byStatus, byOperator, byCurrency, legacyPending };
 }
 
 export function Finance() {
@@ -113,8 +117,8 @@ export function Finance() {
     if (!data) return;
     setExporting(true);
     try {
-      const rows = (data.summary.finance ?? []).map((row) => ({
-        devise: row.currency,
+      const rows = (data.summary.finance ?? []).filter((row) => row.currency === 'CDF').map((row) => ({
+        devise: 'CDF',
         commissions: row.commissions,
         recharges: row.recharges,
         penalites: row.penalties,
@@ -135,7 +139,7 @@ export function Finance() {
         ],
         `erea-cloture-${new Date().toISOString().slice(0, 10)}.csv`
       );
-      push({ title: 'Clôture exportée', message: `${rows.length} devise(s) exportée(s).` });
+      push({ title: 'Clôture exportée', message: `${rows.length} ligne(s) CDF exportée(s).` });
     } catch (error) {
       push({ title: 'Export impossible', message: error.message, tone: 'bad' });
     } finally {
@@ -147,7 +151,7 @@ export function Finance() {
     <>
       <PageHead
         title="Synthèse finance"
-        subtitle="Suivi par devise, rapprochement Flexpaie et clôture journalière. Les montants USD et CDF ne sont jamais additionnés."
+        subtitle="Suivi des montants en CDF, rapprochement Flexpaie et clôture journalière."
         actions={
           <>
             <select
@@ -178,12 +182,12 @@ export function Finance() {
       ) : (
         <>
           <div className="stats">
-            {(data.summary.finance ?? []).map((row) => (
+            {(data.summary.finance ?? []).filter((row) => row.currency === 'CDF').map((row) => (
               <StatCard
-                key={row.currency}
-                label={`Commissions · ${row.currency}`}
-                value={money(row.commissions, row.currency)}
-                meta={`recharges créditées ${money(row.recharges, row.currency)}`}
+                key="CDF"
+                label="Commissions · CDF"
+                value={money(row.commissions)}
+                meta={`recharges créditées ${money(row.recharges)}`}
                 icon={Wallet}
               />
             ))}
@@ -199,6 +203,14 @@ export function Finance() {
               meta="initiées, sans confirmation"
               icon={Smartphone}
             />
+            {stats.legacyPending > 0 ? (
+              <StatCard
+                label="Opérations antérieures à rapprocher"
+                value={stats.legacyPending}
+                meta="Le montant est conservé jusqu’à vérification."
+                icon={ShieldAlert}
+              />
+            ) : null}
           </div>
 
           <div className="grid grid-2">
@@ -270,8 +282,8 @@ export function Finance() {
           </div>
 
           <Card
-            title="Clôture par devise"
-            subtitle="Rapprochement des totaux ledger et des recharges reçues sur la période."
+            title="Clôture en CDF"
+            subtitle="Rapprochement des totaux ledger et des recharges reçues en CDF sur la période."
             actions={
               <span className="muted" style={{ fontSize: 11 }}>
                 Généré le {date(new Date().toISOString())}
@@ -293,7 +305,7 @@ export function Finance() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(data.summary.finance ?? []).map((row) => {
+                  {(data.summary.finance ?? []).filter((row) => row.currency === 'CDF').map((row) => {
                     const currency = stats.byCurrency[row.currency] ?? {
                       success: 0,
                       pending: 0,
@@ -302,17 +314,15 @@ export function Finance() {
                     return (
                       <tr key={row.currency}>
                         <td>
-                          <Badge tone="gold" dot={false}>
-                            {row.currency}
-                          </Badge>
+                          <Badge tone="gold" dot={false}>CDF</Badge>
                         </td>
-                        <td className="num tnum">{money(row.commissions, row.currency)}</td>
-                        <td className="num tnum">{money(row.recharges, row.currency)}</td>
-                        <td className="num tnum">{money(row.penalties, row.currency)}</td>
-                        <td className="num tnum">{money(currency.success, row.currency)}</td>
-                        <td className="num tnum">{money(currency.pending, row.currency)}</td>
+                        <td className="num tnum">{money(row.commissions)}</td>
+                        <td className="num tnum">{money(row.recharges)}</td>
+                        <td className="num tnum">{money(row.penalties)}</td>
+                        <td className="num tnum">{money(currency.success)}</td>
+                        <td className="num tnum">{money(currency.pending)}</td>
                         <td className="num tnum" style={{ color: currency.unknown ? 'var(--red)' : undefined }}>
-                          {money(currency.unknown, row.currency)}
+                          {money(currency.unknown)}
                         </td>
                       </tr>
                     );

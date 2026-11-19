@@ -17,7 +17,7 @@ begin
  update pro_profiles p set is_in_service=false,is_live=(p.verification_status='approved'
   and p.heartbeat_at>now()-make_interval(secs=>s.presence_seconds)
   and not a.is_suspended and a.deleted_at is null
-  and w.balance>=case when p.active_currency='USD' then s.minimum_usd else s.minimum_cdf end)
+  and w.balance>=s.minimum_cdf)
  from profiles a,wallet_accounts w,app_settings s where p.id=p_pro and a.id=p.id and w.pro_id=p.id and w.currency=p.active_currency;
 end $$;
 create function app_private.order_event(p_order uuid,p_status order_status,p_detail text default null) returns void language sql security definer set search_path=public,pg_temp as $$
@@ -38,7 +38,7 @@ begin
  where p.is_live and not p.is_in_service and p.verification_status='approved' and not a.is_suspended and a.deleted_at is null
  and ps.is_active and ps.service_type=p_service and ps.currency=p_currency and p.active_currency=p_currency
  and p.heartbeat_at>now()-make_interval(secs=>cfg.presence_seconds)
- and w.balance>=case when p_currency='USD' then cfg.minimum_usd else cfg.minimum_cdf end
+ and w.balance>=cfg.minimum_cdf
  and st_dwithin(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,cfg.radius_km*1000)
  and (p_travel='pro_moves' or s.id=p_salon)
  order by p.location <-> st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,p.system_score desc limit 6
@@ -60,12 +60,12 @@ begin
  end loop;
  h:=extract(hour from now() at time zone 'Africa/Kinshasa');
  is_night:=case when cfg.night_start>cfg.night_end then h>=cfg.night_start or h<cfg.night_end else h>=cfg.night_start and h<cfg.night_end end;
- rate:=case when p_currency='USD' then cfg.km_usd else cfg.km_cdf end;
- fee:=round(km*rate,case when p_currency='CDF' then 0 else 2 end);
- surcharge:=case when is_night then round(fee*(cfg.night_multiplier-1),case when p_currency='CDF' then 0 else 2 end) else 0 end;
+ rate:=cfg.km_cdf;
+ fee:=round(km*rate,0);
+ surcharge:=case when is_night then round(fee*(cfg.night_multiplier-1),0) else 0 end;
  total:=base+fee+surcharge;
  insert into order_quotes(client_id,service_type,travel_option,currency,base_price,distance_km,travel_price,night_surcharge,total,commission_rate,commission_amount,settings_snapshot,candidates,origin_lat,origin_lng,address,landmark,salon_id)
- values(p_client,p_service,p_travel,p_currency,base,km,fee,surcharge,total,cfg.commission_rate,round(total*cfg.commission_rate,case when p_currency='CDF' then 0 else 2 end),to_jsonb(cfg),candidates,p_lat,p_lng,trim(p_address),p_landmark,p_salon) returning * into q;
+ values(p_client,p_service,p_travel,p_currency,base,km,fee,surcharge,total,cfg.commission_rate,round(total*cfg.commission_rate,0),to_jsonb(cfg),candidates,p_lat,p_lng,trim(p_address),p_landmark,p_salon) returning * into q;
  return q;
 end $$;
 
@@ -85,7 +85,7 @@ begin
  join wallet_accounts w on w.pro_id=p.id and w.currency=o.currency cross join app_settings s
  where d.order_id=p_order and d.status='queued' and p.is_live and not p.is_in_service and p.verification_status='approved'
  and not a.is_suspended and a.deleted_at is null and p.heartbeat_at>now()-make_interval(secs=>s.presence_seconds)
- and w.balance>=case when o.currency='USD' then s.minimum_usd else s.minimum_cdf end order by d.rank limit 1;
+ and w.balance>=s.minimum_cdf order by d.rank limit 1;
  if not found then
   update orders set status='cancelled',cancel_reason='Aucun prestataire disponible',cancelled_at=now() where id=p_order;
   update dispatch_offers set status='cancelled' where order_id=p_order and status='queued';
@@ -138,7 +138,7 @@ begin
  select * into p from pro_profiles where id=u for update;
  select * into s from app_settings;
  select balance into b from wallet_accounts where pro_id=u and currency=o.currency for update;
- if not p.is_live or p.is_in_service or p.verification_status<>'approved' or p.heartbeat_at<now()-make_interval(secs=>s.presence_seconds) or b<(case when o.currency='USD' then s.minimum_usd else s.minimum_cdf end) then raise exception 'Votre disponibilité ou votre solde a changé.'; end if;
+ if not p.is_live or p.is_in_service or p.verification_status<>'approved' or p.heartbeat_at<now()-make_interval(secs=>s.presence_seconds) or b<s.minimum_cdf then raise exception 'Votre disponibilité ou votre solde a changé.'; end if;
  update orders set pro_id=u,status='accepted',accepted_at=now() where id=o.id;
  update pro_profiles set is_live=false,is_in_service=true where id=u;
  update dispatch_offers set status=case when id=p_offer then 'accepted' else 'cancelled' end where order_id=o.id and status in ('offered','queued');
@@ -181,7 +181,7 @@ begin
   if length(trim(p_reason))<3 then raise exception 'Indiquez le motif de votre annulation.'; end if;
   perform 1 from pro_profiles where id=u for update;
   if now()>o.accepted_at+make_interval(secs=>(o.settings_snapshot->>'grace_seconds')::int) then
-   penalty:=(o.settings_snapshot->>case when o.currency='USD' then 'penalty_usd' else 'penalty_cdf' end)::numeric;
+   penalty:=(o.settings_snapshot->>'penalty_cdf')::numeric;
    if penalty>0 then perform app_private.post_wallet(u,o.currency,-penalty,'penalty','cancel:'||o.id,o.id,p_reason); end if;
    update pro_profiles set system_score=greatest(0,system_score-5) where id=u;
   end if;

@@ -3,7 +3,7 @@ import { Download, Eye, History, RefreshCw, ShieldAlert } from 'lucide-react';
 import { actionLabels, db, fetchAll, csv } from '../backend.js';
 import { useAuth } from '../auth.jsx';
 import { canRead } from '../capabilities.js';
-import { date, relativeTime } from '../format.js';
+import { date, relativeTime, sanitizeCurrencyHistory } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
 import {
   Badge,
@@ -113,7 +113,7 @@ export function Audit() {
         return query.order('created_at', { ascending: false }).range(rangeFrom, rangeTo);
       });
       csv(
-        all.map((row) => ({ ...row, details: JSON.stringify(row.details ?? {}) })),
+        all.map((row) => ({ ...row, details: JSON.stringify(sanitizeCurrencyHistory(row.details ?? {})) })),
         [
           { key: 'id', label: 'Identifiant' },
           { key: 'created_at', label: 'Horodatage' },
@@ -236,8 +236,8 @@ export function Audit() {
                     </td>
                     <td className="mono">{row.target_id ? `${String(row.target_id).slice(0, 8)}…` : '—'}</td>
                     <td>
-                      <span className="clamp-2" title={row.justification ?? ''}>
-                        {row.justification || '—'}
+                      <span className="clamp-2" title={sanitizeCurrencyHistory(row.justification ?? '')}>
+                        {sanitizeCurrencyHistory(row.justification) || '—'}
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
@@ -317,7 +317,7 @@ export function Audit() {
                 color: 'var(--text-2)',
               }}
             >
-              {JSON.stringify(selected.details, null, 2)}
+              {JSON.stringify(sanitizeCurrencyHistory(selected.details), null, 2)}
             </pre>
           </div>
         </Modal>

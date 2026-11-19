@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -53,50 +53,6 @@ class _WalletPageState extends State<WalletPage> {
     await _loadRecent();
   }
 
-  Future<void> _selectCurrency(
-    BuildContext context,
-    String currency, {
-    required bool live,
-    required String active,
-  }) async {
-    if (currency == active) return;
-    final state = app(context).state;
-    if (state.currentOrder != null) {
-      _message(context, 'Terminez votre mission avant de changer de devise.');
-      return;
-    }
-
-    if (live) {
-      final confirmed = await confirm(
-        context,
-        'Changer de devise ?',
-        'Votre statut Live sera désactivé pour utiliser $currency. Vous pourrez le réactiver ensuite.',
-        action: 'Changer de devise',
-      );
-      if (!confirmed || !context.mounted) return;
-    }
-
-    final controller = app(context);
-    final result = await controller.perform(() async {
-      await controller.repository.rpc('set_live', {
-        'p_live': false,
-        'p_currency': currency,
-      });
-      if (live) await controller.stopPosition();
-      return true;
-    });
-    if (result == true && context.mounted) {
-      await _loadRecent();
-      _message(context, 'Devise active : $currency');
-    }
-  }
-
-  void _message(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(behavior: SnackBarBehavior.floating, content: Text(tr(message))),
-    );
-  }
-
   static double _number(dynamic value) {
     if (value is num) return value.toDouble();
     return double.tryParse('$value') ?? 0;
@@ -107,14 +63,14 @@ class _WalletPageState extends State<WalletPage> {
     builder: (context, state) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final professional = state.professional;
-      final active = professional?['active_currency']?.toString() ?? 'CDF';
+      const active = 'CDF';
       final live = professional?['is_live'] == true;
       final wallet = state.wallets
           .where((w) => w['currency'] == active)
           .firstOrNull;
       final balance = _number(wallet?['balance']);
       final minimum = _number(
-        state.settings?[active == 'USD' ? 'minimum_usd' : 'minimum_cdf'],
+        state.settings?['minimum_cdf'],
       );
       final enough = balance >= minimum;
       final progress = minimum <= 0 ? 1.0 : (balance / minimum).clamp(0, 1);
@@ -180,39 +136,23 @@ class _WalletPageState extends State<WalletPage> {
               enough: enough,
               progress: progress.toDouble(),
               isDark: isDark,
-              onRecharge: () => open(context, RechargePage(currency: active)),
+              onRecharge: () => open(context, const RechargePage()),
               onTransactions: () => open(context, const TransactionsPage()),
             ),
             const SizedBox(height: 22),
-            _sectionTitle('DEVISES', isDark),
+            _sectionTitle('DEVISE', isDark),
             const SizedBox(height: 9),
-            Row(
-              children: [
-                for (var i = 0; i < 2; i++) ...[
-                  if (i > 0) const SizedBox(width: 9),
-                  Expanded(
-                    child: _CurrencyTile(
-                      currency: i == 0 ? 'CDF' : 'USD',
-                      balance: _number(
-                        state.wallets
-                            .where(
-                              (w) => w['currency'] == (i == 0 ? 'CDF' : 'USD'),
-                            )
-                            .firstOrNull?['balance'],
-                      ),
-                      active: active == (i == 0 ? 'CDF' : 'USD'),
-                      isDark: isDark,
-                      disabled: state.busy || state.currentOrder != null,
-                      onTap: () => _selectCurrency(
-                        context,
-                        i == 0 ? 'CDF' : 'USD',
-                        live: live,
-                        active: active,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+            _CurrencyTile(
+              currency: 'CDF',
+              balance: _number(
+                state.wallets
+                    .where((w) => w['currency'] == 'CDF')
+                    .firstOrNull?['balance'],
+              ),
+              active: true,
+              isDark: isDark,
+              disabled: false,
+              onTap: () {},
             ),
             const SizedBox(height: 22),
             _sectionTitle('DERNIERS MOUVEMENTS', isDark),

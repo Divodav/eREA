@@ -35,6 +35,9 @@ export function Value({ label, value }) {
 
 export function cell(value, column, row = {}) {
   if (column.format === 'money') return money(value, row.currency);
+  if (column.key === 'currency' || column.key === 'active_currency') {
+    return value === 'CDF' ? 'CDF' : 'À rapprocher';
+  }
   if (column.format === 'date') return date(value);
   if (column.format === 'status') return <Badge value={value} />;
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non';

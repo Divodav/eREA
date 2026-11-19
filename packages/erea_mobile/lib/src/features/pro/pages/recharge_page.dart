@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -10,10 +10,11 @@ import '../../../ui.dart';
 const _rechargeHairline = Color(0xFFE8E4DA);
 
 class RechargePage extends StatefulWidget {
-  final String currency;
   final double? minimum;
 
-  const RechargePage({super.key, this.currency = 'USD', this.minimum});
+  const RechargePage({super.key, this.minimum});
+
+  String get currency => 'CDF';
 
   @override
   State<RechargePage> createState() => _RechargePageState();
@@ -37,7 +38,7 @@ class _RechargePageState extends State<RechargePage> {
   @override
   void initState() {
     super.initState();
-    final initial = widget.minimum ?? (widget.currency == 'USD' ? 5 : 15000);
+    final initial = widget.minimum ?? 15000;
     amount.text = initial == initial.roundToDouble()
         ? initial.toInt().toString()
         : initial.toString();
@@ -64,9 +65,7 @@ class _RechargePageState extends State<RechargePage> {
     return value == null ? null : value.toDouble();
   }
 
-  List<String> get _presets => widget.currency == 'USD'
-      ? ['5', '10', '20', '50']
-      : ['15000', '25000', '50000', '100000'];
+  List<String> get _presets => ['15000', '25000', '50000', '100000'];
 
   double get _balance {
     final wallet = app(context).state.wallets
@@ -756,6 +755,7 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final status = '${request['status']}';
+          final isCdf = request['currency'] == 'CDF';
           final success = status == 'success';
           final failed = status == 'failed';
           final unknown = status == 'unknown';
@@ -815,13 +815,17 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            success
-                                ? 'Votre wallet a été crédité.'
-                                : '${request['message'] ?? (failed
+                            !isCdf
+                                ? (success
+                                      ? 'Cette demande antérieure a été traitée. Contactez le support pour son rapprochement.'
+                                      : 'Cette demande antérieure doit être vérifiée par le support. Ne relancez pas le paiement.')
+                                : success
+                                ? 'Votre wallet a été crédité en CDF.'
+                                : safeCurrencyMessage(request['message'] ?? (failed
                                           ? 'Le paiement n’a pas abouti.'
                                           : unknown
                                           ? 'Nous vérifions votre paiement.'
-                                          : 'Confirmez le paiement sur votre téléphone.')}',
+                                          : 'Confirmez le paiement sur votre téléphone.')),
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
@@ -851,7 +855,9 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
                   children: [
                     _ResultRow(
                       label: 'Montant',
-                      value: money(request['amount'], request['currency']),
+                      value: isCdf
+                          ? money(request['amount'], 'CDF')
+                          : 'À vérifier par le support',
                       isDark: isDark,
                     ),
                     _ResultRow(
@@ -884,16 +890,20 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
                   icon: Icons.account_balance_wallet_outlined,
                   onPressed: () => Navigator.of(context).pop(),
                 )
-              else if (failed) ...[
+              else if (!isCdf) ...[
+                TextButton.icon(
+                  onPressed: _support,
+                  icon: const Icon(Icons.support_agent_rounded, size: 17),
+                  label: Text(tr('Contacter le support')),
+                ),
+              ] else if (failed) ...[
                 ReaButton(
                   label: tr('Réessayer'),
                   icon: Icons.refresh_rounded,
                   onPressed: () {
                     Navigator.of(context).pushReplacement(
                       MaterialPageRoute(
-                        builder: (_) => RechargePage(
-                          currency: '${request['currency'] ?? 'CDF'}',
-                        ),
+                        builder: (_) => const RechargePage(),
                       ),
                     );
                   },

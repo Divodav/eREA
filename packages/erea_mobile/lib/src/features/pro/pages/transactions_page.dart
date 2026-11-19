@@ -485,9 +485,11 @@ class _TransactionCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        positive
-                            ? '+${money(amount, row['currency'])}'
-                            : money(amount, row['currency']),
+                        row['currency'] == 'CDF'
+                            ? positive
+                                  ? '+${money(amount)}'
+                                  : money(amount)
+                            : 'À rapprocher',
                         textAlign: TextAlign.right,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -647,9 +649,11 @@ class _TransactionDetail extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              positive
-                  ? '+${money(amount, row['currency'])}'
-                  : money(amount, row['currency']),
+              row['currency'] == 'CDF'
+                  ? positive
+                        ? '+${money(amount)}'
+                        : money(amount)
+                  : 'À rapprocher',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Montserrat',
@@ -992,7 +996,9 @@ class _RechargeHistoryCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            money(request['amount'], request['currency']),
+                            request['currency'] == 'CDF'
+                                ? money(request['amount'])
+                                : 'Opération antérieure · à rapprocher',
                             style: TextStyle(
                               fontFamily: 'Montserrat',
                               fontSize: 14,

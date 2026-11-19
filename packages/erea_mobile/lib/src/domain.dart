@@ -4,19 +4,33 @@ typedef Json = Map<String, dynamic>;
 
 enum Product { client, pro }
 
-String money(dynamic amount, [String currency = 'USD']) {
+String money(dynamic amount, [String currency = 'CDF']) {
+  if (currency != 'CDF') return 'À rapprocher';
   final value = amount is num
       ? amount.toDouble()
       : double.tryParse('$amount') ?? 0;
-  final fixed = value.toStringAsFixed(currency == 'CDF' ? 0 : 2);
-  final parts = fixed.split('.');
-  final grouped = parts.first.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => ' ',
+  final grouped = value
+      .toStringAsFixed(0)
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
+  return '$grouped CDF';
+}
+
+String safeCurrencyMessage(dynamic value) {
+  final message = '$value'.trim();
+  final codePatterns = [
+    RegExp(r'\b([A-Z]{3})\b\s*[-+]?\d'),
+    RegExp(r'\d[\d\s.,]*\s*\b([A-Z]{3})\b'),
+  ];
+  final hasForeignCurrency = codePatterns.any(
+    (pattern) =>
+        pattern.allMatches(message).any((match) => match.group(1) != 'CDF'),
   );
-  return parts.length > 1
-      ? '$grouped.${parts[1]} $currency'
-      : '$grouped $currency';
+  final hasForeignSymbol = RegExp(r'(?:[$€£]|\b[A-Z]{2}\$)\s*\d')
+      .hasMatch(message);
+  if (hasForeignCurrency || hasForeignSymbol) {
+    return 'Une opération antérieure est à rapprocher. Contactez le support.';
+  }
+  return message;
 }
 
 String phone(String input) {

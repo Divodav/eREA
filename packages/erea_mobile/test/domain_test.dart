@@ -15,9 +15,13 @@ void main() {
     for (final input in ['+33123456789', '123', '24381123456700', ''])
       expect(() => phone(input), throwsFormatException);
   });
-  test('currency display does not convert or merge separate wallets', () {
-    expect(money('10.25', 'USD'), '10.25 USD');
+  test('currency display uses CDF and masks legacy currencies', () {
+    expect(money('10.25', 'XXX'), 'À rapprocher');
     expect(money(15000, 'CDF'), '15 000 CDF');
+    expect(
+      safeCurrencyMessage('Wallet 15 XXX crédité'),
+      'Une opération antérieure est à rapprocher. Contactez le support.',
+    );
   });
   test('only nonterminal orders resume a running service', () {
     for (final status in ['pending', 'accepted', 'in_progress'])

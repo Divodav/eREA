@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../domain.dart';
 import '../../ui.dart';
@@ -52,13 +52,13 @@ class _CancelPageState extends State<CancelPage> {
     final settings = rawSettings is Map
         ? Map<String, dynamic>.from(rawSettings)
         : <String, dynamic>{};
-    final currency = '${widget.order['currency'] ?? 'USD'}';
+    final currency = '${widget.order['currency'] ?? 'CDF'}';
     final graceSeconds =
         int.tryParse('${settings['grace_seconds']}') ?? 180;
-    final penaltyKey = currency == 'USD' ? 'penalty_usd' : 'penalty_cdf';
+    const penaltyKey = 'penalty_cdf';
     final penalty =
         double.tryParse('${settings[penaltyKey]}') ??
-        (currency == 'USD' ? 1.4 : 4000.0);
+        4000.0;
     final graceCondition = graceSeconds == 0
         ? 'dès l’acceptation'
         : 'après le délai de grâce de $graceSeconds secondes suivant l’acceptation';

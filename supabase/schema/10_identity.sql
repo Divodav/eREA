@@ -40,7 +40,7 @@ begin
  on conflict(id) do update set full_name=coalesce(nullif(excluded.full_name,''),public.profiles.full_name),phone_number=coalesce(excluded.phone_number,public.profiles.phone_number);
  if r='pro' then
   insert into public.pro_profiles(id) values(new.id) on conflict(id) do nothing;
-  insert into public.wallet_accounts(pro_id,currency) values(new.id,'USD'),(new.id,'CDF') on conflict(pro_id,currency) do nothing;
+  insert into public.wallet_accounts(pro_id,currency) values(new.id,'CDF') on conflict(pro_id,currency) do nothing;
  end if;
  return new;
 end $$;
@@ -61,7 +61,7 @@ begin
   if exists(select 1 from orders where client_id=u) then raise exception 'Ce compte possède déjà une activité client.'; end if;
   update profiles set role='pro' where id=u;
   insert into pro_profiles(id) values(u) on conflict do nothing;
-  insert into wallet_accounts(pro_id,currency) values(u,'USD'),(u,'CDF') on conflict do nothing;
+  insert into wallet_accounts(pro_id,currency) values(u,'CDF') on conflict do nothing;
  end if;
  if p_avatar is not null and split_part(p_avatar,'/',1)<>u::text then raise exception 'Photo invalide.'; end if;
  update profiles set full_name=trim(p_name),phone_number=p_phone,avatar_path=coalesce(p_avatar,avatar_path) where id=u returning * into p;
@@ -138,18 +138,18 @@ declare u uuid:=app_private.active_user(); p pro_profiles; s app_settings; b num
 begin
  select * into p from pro_profiles where id=u for update;
  if not found then raise exception 'Compte professionnel requis.'; end if;
- p_currency:=coalesce(p_currency,p.active_currency);
+ p_currency:='CDF';
  if p.is_in_service and p_currency<>p.active_currency then raise exception 'Terminez votre prestation avant de changer de devise.'; end if;
  if not p_live then update pro_profiles set is_live=false,active_currency=p_currency where id=u; return jsonb_build_object('is_live',false); end if;
  select * into s from app_settings;
- minimum:=case when p_currency='USD' then s.minimum_usd else s.minimum_cdf end;
+ minimum:=s.minimum_cdf;
  select balance into b from wallet_accounts where pro_id=u and currency=p_currency;
  if p.verification_status<>'approved' then raise exception 'Votre identité doit être validée avant de passer en Live.'; end if;
  if p.is_in_service then raise exception 'Une prestation est déjà en cours.'; end if;
- if b<minimum then return jsonb_build_object('is_live',false,'reason','insufficient_balance','balance',b,'minimum',minimum,'missing',minimum-b); end if;
+ if not s.promo_live_enabled and b<minimum then return jsonb_build_object('is_live',false,'reason','insufficient_balance','balance',b,'minimum',minimum,'missing',minimum-b); end if;
  if p_lat is null or p_lng is null or p_lat not between -5 and -3 or p_lng not between 14 and 17 then raise exception 'Activez votre position dans la zone de Kinshasa.'; end if;
  update pro_profiles set is_live=true,active_currency=p_currency,current_lat=p_lat,current_lng=p_lng,location=st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,heartbeat_at=now(),updated_at=now() where id=u;
- return jsonb_build_object('is_live',true,'balance',b,'minimum',minimum);
+ return jsonb_build_object('is_live',true,'balance',b,'minimum',minimum,'promo_active',s.promo_live_enabled);
 end $$;
 create function public.heartbeat(p_lat float8,p_lng float8,p_share_client boolean default false) returns void language plpgsql security definer set search_path=public,extensions,pg_temp as $$
 declare u uuid:=app_private.active_user();

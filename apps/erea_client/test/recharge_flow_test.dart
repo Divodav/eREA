@@ -46,10 +46,10 @@ AppController _controller({List<Json> requests = const []}) {
         'active_currency': 'CDF',
         'verification_status': 'approved',
       },
-      settings: {'minimum_cdf': 10000, 'minimum_usd': 5},
+      settings: {'minimum_cdf': 10000, 'minimum_xxx': 5},
       wallets: [
         {'currency': 'CDF', 'balance': 12000},
-        {'currency': 'USD', 'balance': 0},
+        {'currency': 'XXX', 'balance': 0},
       ],
     ),
   );
@@ -71,11 +71,11 @@ Widget _wrap(AppController controller, Widget page, {TextScaler? textScaler}) =>
       ),
     );
 
-Json _request({String status = 'pending'}) => {
+Json _request({String status = 'pending', String currency = 'CDF'}) => {
   'id': 'recharge-1',
   'status': status,
   'amount': 15000,
-  'currency': 'CDF',
+  'currency': currency,
   'operator': 'mpesa',
   'phone': '243810000000',
   'reference': 'EREA_RECHARGE_1',
@@ -100,7 +100,7 @@ void main() {
     final controller = _controller();
     await _pump(
       tester,
-      _wrap(controller, const RechargePage(currency: 'CDF', minimum: 10000)),
+      _wrap(controller, const RechargePage(minimum: 10000)),
     );
 
     expect(find.text('Recharger le wallet'), findsOneWidget);
@@ -137,6 +137,24 @@ void main() {
     expect(find.text('Vérifier maintenant'), findsOneWidget);
     expect(find.text('Contacter le support'), findsOneWidget);
     expect(find.text('15 000 CDF'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('historique antérieur masque le montant et renvoie au support', (
+    tester,
+  ) async {
+    final controller = _controller(requests: [_request(currency: 'XXX')]);
+    await _pump(
+      tester,
+      _wrap(controller, const RechargeResultPage('recharge-1')),
+    );
+
+    expect(find.text('À vérifier par le support'), findsOneWidget);
+    expect(find.text('15 000 CDF'), findsNothing);
+    expect(find.text('XXX'), findsNothing);
+    expect(find.text('Vérifier maintenant'), findsNothing);
+    expect(find.text('Contacter le support'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -185,7 +203,7 @@ void main() {
       tester,
       _wrap(
         controller,
-        const RechargePage(currency: 'CDF', minimum: 10000),
+        const RechargePage(minimum: 10000),
         textScaler: const TextScaler.linear(1.8),
       ),
     );

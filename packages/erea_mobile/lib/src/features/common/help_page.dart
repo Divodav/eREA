@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../domain.dart';
 import '../../ui.dart';
@@ -181,7 +181,7 @@ class HelpPage extends StatelessWidget {
                 : const [
                     (
                       'Comment se passe le paiement ?',
-                      'Vous réglez directement le professionnel en espèces, en CDF ou en USD, à la fin de la prestation. Aucun paiement n’est débité dans l’application.',
+                      'Vous réglez directement le professionnel en espèces et en CDF, à la fin de la prestation. Aucun paiement n’est débité dans l’application.',
                     ),
                     (
                       'Le prix peut-il changer ?',

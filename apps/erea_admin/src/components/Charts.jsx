@@ -73,9 +73,10 @@ export function ServiceMix({ rows = [] }) {
   );
 }
 
-/** Répartition par devise, sans jamais additionner USD et CDF. */
+/** Synthèse financière exclusivement en CDF. */
 export function FinanceSplit({ rows = [] }) {
-  if (!rows.length) {
+  const cdfRows = rows.filter((row) => row.currency === 'CDF');
+  if (!cdfRows.length) {
     return (
       <Empty
         title="Données financières masquées"
@@ -85,25 +86,25 @@ export function FinanceSplit({ rows = [] }) {
   }
   return (
     <div className="finance-split">
-      {rows.map((row) => (
+      {cdfRows.map((row) => (
         <div key={row.currency} className="finance-card">
           <div className="finance-head">
             <span className="badge gold" style={{ textTransform: 'uppercase' }}>
-              {row.currency}
+              CDF
             </span>
           </div>
           <dl>
             <div>
               <dt>Commissions</dt>
-              <dd className="tnum">{formatAmount(row.commissions, row.currency)}</dd>
+              <dd className="tnum">{formatAmount(row.commissions)}</dd>
             </div>
             <div>
               <dt>Recharges</dt>
-              <dd className="tnum">{formatAmount(row.recharges, row.currency)}</dd>
+              <dd className="tnum">{formatAmount(row.recharges)}</dd>
             </div>
             <div>
               <dt>Pénalités</dt>
-              <dd className="tnum">{formatAmount(row.penalties, row.currency)}</dd>
+              <dd className="tnum">{formatAmount(row.penalties)}</dd>
             </div>
           </dl>
         </div>
@@ -112,14 +113,9 @@ export function FinanceSplit({ rows = [] }) {
   );
 }
 
-function formatAmount(value, currency) {
-  try {
-    return new Intl.NumberFormat('fr-CD', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: currency === 'CDF' ? 0 : 2,
-    }).format(Number(value ?? 0));
-  } catch {
-    return `${value} ${currency}`;
-  }
+function formatAmount(value) {
+  const amount = new Intl.NumberFormat('fr-CD', {
+    maximumFractionDigits: 0,
+  }).format(Number(value ?? 0));
+  return `${amount} CDF`;
 }

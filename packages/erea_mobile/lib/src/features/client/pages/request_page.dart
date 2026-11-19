@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../../domain.dart';
 import '../../../ui.dart';
@@ -98,39 +98,6 @@ class _RequestPageState extends State<RequestPage> {
                 },
               ),
               const SizedBox(height: 26),
-              const Text(
-                'DEVISE DE RÈGLEMENT',
-                style: TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: ReaColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 3),
-              const Text(
-                'Le montant sera réglé en espèces à la fin.',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: ReaColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _CurrencyCard(
-                code: 'CDF',
-                label: 'Franc congolais',
-                selected: currency == 'CDF',
-                onTap: () => setState(() => currency = 'CDF'),
-              ),
-              const SizedBox(height: 8),
-              _CurrencyCard(
-                code: 'USD',
-                label: 'Dollar américain',
-                selected: currency == 'USD',
-                onTap: () => setState(() => currency = 'USD'),
-              ),
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(14),
@@ -248,70 +215,6 @@ class _ModeCard extends StatelessWidget {
               Icon(
                 selected ? Icons.radio_button_checked : Icons.radio_button_off,
                 size: 20,
-                color: selected ? ReaColors.black : ReaColors.textSubtle,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CurrencyCard extends StatelessWidget {
-  final String code;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _CurrencyCard({
-    required this.code,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? const Color(0xFFF7F4EC) : Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? ReaColors.yellow : const Color(0xFFE5E7EB),
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Text(
-                code,
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: ReaColors.textMuted,
-                  ),
-                ),
-              ),
-              Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                size: 19,
                 color: selected ? ReaColors.black : ReaColors.textSubtle,
               ),
             ],
