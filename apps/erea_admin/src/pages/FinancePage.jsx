@@ -107,7 +107,7 @@ export function Finance() {
         <PageHead title="Finance" subtitle="Accès restreint." />
         <Empty
           title="Accès refusé"
-          message="La synthèse financière est réservée aux rôles Finance, Super administrateur et Lecture seule."
+          message="La synthèse financière est réservée aux rôles Finance et Super administrateur."
         />
       </>
     );

@@ -22,9 +22,38 @@ import { catalog } from './catalog.js';
 export default function App() {
   return (
     <AuthProvider>
-      <Gate />
+      <AdminErrorBoundary>
+        <Gate />
+      </AdminErrorBoundary>
     </AuthProvider>
   );
+}
+
+class AdminErrorBoundary extends React.Component {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <main className="auth">
+        <section className="auth-card" role="alert">
+          <Logo />
+          <h1>La page n’a pas pu s’afficher</h1>
+          <p className="auth-sub">
+            Vos données n’ont pas été modifiées. Rechargez la console; si le problème
+            revient, transmettez l’heure et la rubrique concernée au support.
+          </p>
+          <Button variant="primary" size="lg" block onClick={() => window.location.reload()}>
+            Recharger la console
+          </Button>
+        </section>
+      </main>
+    );
+  }
 }
 
 function Gate() {

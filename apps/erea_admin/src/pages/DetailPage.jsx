@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -696,7 +696,15 @@ export function DetailPage({ kind }) {
             warning:
               'Montant signé : positif pour créditer, négatif pour débiter. Vérifiez la devise et la référence du dossier.',
             fields: [
-              { key: 'amount', label: 'Montant signé', type: 'number' },
+              {
+                key: 'amount',
+                label: 'Montant signé',
+                type: 'number',
+                min: -10000000,
+                max: 10000000,
+                step: 0.01,
+                validate: (amount) => amount === 0 ? 'Le montant doit être différent de zéro.' : null,
+              },
               { key: 'currency', label: 'Devise', options: ['CDF'] },
               {
                 key: 'reference',
@@ -738,12 +746,16 @@ export function DetailPage({ kind }) {
           variant="secondary"
           loading={busyAction === 'assign_dispute'}
           onClick={async () => {
+            if (busyAction) return;
+            setBusyAction('assign_dispute');
             try {
               await action('assign_dispute', id, {}, null);
               await remote.reload();
               push({ title: 'Litige assigné', message: 'Le dossier vous est désormais attribué.' });
             } catch (exception) {
               push({ title: 'Assignation impossible', message: exception.message, tone: 'bad' });
+            } finally {
+              setBusyAction('');
             }
           }}
         >
@@ -923,7 +935,7 @@ export function DetailPage({ kind }) {
       <ErrorBanner message={documentError} />
 
       {actions.length ? (
-        <div className="page-actions">{actions}</div>
+        <div className="dossier-actions">{actions}</div>
       ) : null}
 
       {kind === 'clients' ? (

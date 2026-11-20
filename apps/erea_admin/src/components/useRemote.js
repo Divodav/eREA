@@ -18,20 +18,24 @@ export function useRemote(load, deps = [], options = {}) {
   const [updatedAt, setUpdatedAt] = useState(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const loadRef = useRef(load);
+  const requestSequence = useRef(0);
   loadRef.current = load;
   const realtimeKey = Array.isArray(realtime) ? realtime.join(',') : '';
 
   const run = useCallback(async () => {
+    const requestId = ++requestSequence.current;
     setLoading(true);
     try {
       const result = await loadRef.current();
+      if (requestId !== requestSequence.current) return;
       setData(result);
       setError('');
       setUpdatedAt(new Date());
     } catch (exception) {
+      if (requestId !== requestSequence.current) return;
       setError(exception?.message ?? 'Chargement impossible.');
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -75,6 +79,7 @@ export function useRemote(load, deps = [], options = {}) {
 
     return () => {
       disposed = true;
+      requestSequence.current += 1;
       window.clearTimeout(debounce);
       if (poll) window.clearInterval(poll);
       document.removeEventListener('visibilitychange', refreshVisible);

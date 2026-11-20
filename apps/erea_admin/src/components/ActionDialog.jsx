@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { labels, rpc } from '../backend.js';
+import { validateActionDialog } from '../actionValidation.js';
 import { Button, ErrorBanner, Field, Modal, Select, useToast } from './ui.jsx';
 
 /**
@@ -29,8 +30,18 @@ export function ActionDialog({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const validation = useMemo(
+    () => validateActionDialog(fields, data, reasonRequired, reason),
+    [fields, data, reasonRequired, reason]
+  );
 
   async function submit() {
+    setAttempted(true);
+    if (Object.keys(validation).length) {
+      setError('Vérifiez les champs signalés avant de confirmer.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -44,8 +55,6 @@ export function ActionDialog({
       setBusy(false);
     }
   }
-
-  const ready = !reasonRequired || reason.trim().length >= 3;
 
   return (
     <Modal
@@ -61,7 +70,7 @@ export function ActionDialog({
             variant={danger ? 'danger' : 'primary'}
             onClick={submit}
             loading={busy}
-            disabled={!ready}
+            disabled={busy}
           >
             {submitLabel}
           </Button>
@@ -86,7 +95,7 @@ export function ActionDialog({
                 value={data[field.key] ?? ''}
                 onChange={(event) => setData({ ...data, [field.key]: event.target.value })}
                 options={field.options}
-                required
+                required={field.required !== false}
               />
             ) : field.type === 'textarea' ? (
               <textarea
@@ -94,22 +103,25 @@ export function ActionDialog({
                 className="textarea"
                 value={data[field.key] ?? ''}
                 onChange={(event) => setData({ ...data, [field.key]: event.target.value })}
-                required
+                required={field.required !== false}
               />
             ) : (
               <input
                 id={`field-${field.key}`}
                 className="input"
                 type={field.type ?? 'text'}
-                step={field.type === 'number' ? '0.01' : undefined}
+                step={field.step ?? (field.type === 'number' ? 'any' : undefined)}
                 min={field.min}
                 max={field.max}
                 autoFocus={field === fields[0]}
                 value={data[field.key] ?? ''}
                 onChange={(event) => setData({ ...data, [field.key]: event.target.value })}
-                required
+                required={field.required !== false}
               />
             )}
+            {attempted && validation[field.key] ? (
+              <span className="field-error" role="alert">{validation[field.key]}</span>
+            ) : null}
           </Field>
         ))}
 
@@ -125,6 +137,9 @@ export function ActionDialog({
               autoFocus={!fields.length}
               placeholder="Décrivez le motif de façon compréhensible pour un auditeur."
             />
+            {attempted && validation.reason ? (
+              <span className="field-error" role="alert">{validation.reason}</span>
+            ) : null}
           </Field>
         ) : null}
       </div>

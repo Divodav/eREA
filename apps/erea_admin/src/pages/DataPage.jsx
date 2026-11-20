@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -544,9 +544,11 @@ function InviteDialog({ onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const formRef = useRef(null);
 
   async function submit(event) {
     event.preventDefault();
+    if (!formRef.current?.reportValidity()) return;
     setBusy(true);
     setError('');
     try {
@@ -618,7 +620,7 @@ function InviteDialog({ onClose }) {
       }
     >
       <ErrorBanner message={error} />
-      <form className="modal-form" onSubmit={submit}>
+      <form ref={formRef} className="modal-form" onSubmit={submit}>
         <Field label="Email professionnel" hint="Le compte doit être nominatif, jamais partagé.">
           <input
             className="input"

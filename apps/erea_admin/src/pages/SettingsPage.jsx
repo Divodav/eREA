@@ -432,7 +432,7 @@ export function Settings() {
             <Card
               title="Historique des publications"
               icon={History}
-              subtitle="Journal immuable, accessible aux rôles Super admin et Lecture seule."
+              subtitle="Journal immuable, accessible au rôle Super administrateur."
             >
               {!canRead(role, 'audit') ? (
                 <p className="muted" style={{ fontSize: 12 }}>

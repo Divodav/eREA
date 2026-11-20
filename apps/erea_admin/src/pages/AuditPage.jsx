@@ -94,7 +94,7 @@ export function Audit() {
         <PageHead title="Journal d’audit" subtitle="Accès restreint." />
         <Empty
           title="Accès refusé"
-          message="Le journal d’audit est réservé aux rôles Super administrateur et Lecture seule."
+          message="Le journal d’audit est réservé au rôle Super administrateur."
         />
       </>
     );

@@ -74,7 +74,7 @@ function QueuePreview({ queues, loading, role }) {
                 {queue.error
                   ? queue.error
                   : queue.count === 0
-                    ? 'File vide'
+                    ? 'Aucun dossier en attente'
                     : `Plus ancien dossier : ${sla?.label ?? '—'}`}
               </span>
             </div>
@@ -250,6 +250,7 @@ export function Dashboard() {
 
           <div className="grid grid-main">
             <Card
+              className="card-fill"
               title="Activité des prestations"
               subtitle="Demandes créées et commandes terminées par jour."
               actions={
@@ -258,7 +259,7 @@ export function Dashboard() {
                 </span>
               }
             >
-              <BarsChart rows={data.daily ?? []} height={180} />
+              <BarsChart rows={data.daily ?? []} />
             </Card>
 
             {canRead(role, 'queues') && (

@@ -1,0 +1,20 @@
+# Keep mobile projects and local build caches out of web deployments.
+apps/erea_client/
+apps/erea_pro/
+legacy_flutter/
+packages
+supabase
+docs
+Eléments Graphiques
+.agents
+.dart_tool
+.local
+dist_apk
+release
+
+# Never upload workstation credentials or private key material.
+.env
+.env.*
+AuthKey_*.p8
+Connexions.md
+motdepasse.md

@@ -4,11 +4,14 @@ import { Empty } from './ui.jsx';
 
 /** Histogramme simple, sans dépendance externe. */
 export function BarsChart({ rows = [], height = 150, emptyLabel = 'Aucune donnée sur la période.' }) {
-  if (!rows.length) return <Empty title="Pas encore d’activité" message={emptyLabel} />;
+  const hasActivity = rows.some((row) => Number(row.total ?? 0) > 0);
+  if (!rows.length || !hasActivity) {
+    return <Empty title="Pas encore d’activité" message={emptyLabel} />;
+  }
 
   const max = Math.max(1, ...rows.map((row) => Number(row.total ?? 0)));
   return (
-    <div>
+    <div className="chart-shell">
       <div
         className="chart"
         style={height ? { height } : undefined}
@@ -79,8 +82,8 @@ export function FinanceSplit({ rows = [] }) {
   if (!cdfRows.length) {
     return (
       <Empty
-        title="Données financières masquées"
-        message="Votre rôle ne permet pas de consulter les mouvements de wallet."
+        title="Aucun mouvement financier"
+        message="Les commissions, recharges et pénalités s’afficheront ici dès les premières transactions de la période."
       />
     );
   }

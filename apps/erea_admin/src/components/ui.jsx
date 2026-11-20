@@ -173,7 +173,7 @@ export function Card({ title, subtitle, icon: Icon, actions, footer, flush, clas
             </h2>
             {subtitle ? <p className="card-sub">{subtitle}</p> : null}
           </div>
-          {actions ? <div className="page-actions">{actions}</div> : null}
+          {actions ? <div className="card-actions">{actions}</div> : null}
         </header>
       ) : null}
       <div className={`card-body ${flush ? 'flush' : ''}`.trim()}>{children}</div>
