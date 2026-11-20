@@ -5,6 +5,7 @@ export 'erea_map.dart';
 export 'form_field.dart';
 export 'info_view.dart';
 export 'panel.dart';
+export 'pro_avatar_marker.dart';
 export 'remote_list.dart';
 export 'screen.dart';
 export 'status_badge.dart';

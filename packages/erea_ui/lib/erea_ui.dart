@@ -9,5 +9,6 @@ export 'src/widgets/google_logo.dart';
 export 'src/widgets/rea_buttons.dart';
 export 'src/widgets/rea_cards.dart';
 export 'src/widgets/rea_badge.dart';
+export 'src/widgets/rea_skeleton.dart';
 export 'src/widgets/rea_radar.dart';
 export 'src/widgets/rea_splash.dart';

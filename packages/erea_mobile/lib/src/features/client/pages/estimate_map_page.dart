@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -113,6 +112,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ── Marqueurs custom ──────────────────────────────────────────────────────
   final Map<String, BitmapDescriptor> _customMarkers = {};
 
+  // Timers de la cascade d'apparition (annulés au dispose).
+  final List<Timer> _staggerTimers = [];
+
   // ── Animation d'entrée des cartes pro ─────────────────────────────────────
   late final AnimationController _proCardsAnim;
 
@@ -150,6 +152,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     _mapController?.dispose();
     _dispatchPollTimer?.cancel();
     _countdownTicker?.cancel();
+    for (final timer in _staggerTimers) {
+      timer.cancel();
+    }
     _proCardsAnim.dispose();
     super.dispose();
   }
@@ -239,6 +244,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       _address = null;
       _providerCount = 0;
       _providerMarkers = const [];
+      _customMarkers.clear();
       _minPrice = 0;
       _maxPrice = 0;
       _salons = const [];
@@ -664,81 +670,29 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     for (var i = 0; i < markers.length; i++) {
       final marker = markers[i];
       final initial = marker['initial']?.toString() ?? '?';
-      final key = 'pro-$i-$initial';
+      final avatarUrl = marker['avatar_url']?.toString();
+      final key = 'pro-$i-$initial-$avatarUrl';
       if (_customMarkers.containsKey(key)) continue;
       try {
-        final descriptor = await _buildAvatarBitmap(initial: initial);
+        final descriptor = await buildProAvatarMarker(
+          avatarUrl: avatarUrl,
+          fallbackInitial: initial,
+          // discover-providers ne retourne que des pros en ligne (is_live).
+          isOnline: true,
+          size: 60,
+        );
         if (mounted) {
           setState(() => _customMarkers[key] = descriptor);
         }
       } catch (_) {}
-      // Délai staggeré : effet pop progressif
-      await Future.delayed(const Duration(milliseconds: 120));
+      // Délai staggeré : effet pop progressif (timer tracé, annulé au dispose).
+      if (!mounted) break;
+      final wait = Completer<void>();
+      _staggerTimers.add(
+        Timer(const Duration(milliseconds: 120), wait.complete),
+      );
+      await wait.future;
     }
-  }
-
-  /// Dessine un avatar circulaire en off-screen et retourne un BitmapDescriptor.
-  Future<BitmapDescriptor> _buildAvatarBitmap({
-    required String initial,
-    double size = 60,
-  }) async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    const color = ReaColors.yellow;
-
-    // Ombre portée
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawCircle(Offset(size / 2, size / 2 + 2), size / 2, shadowPaint);
-
-    // Cercle de fond blanc (bordure)
-    canvas.drawCircle(
-      Offset(size / 2, size / 2),
-      size / 2,
-      Paint()..color = Colors.white,
-    );
-
-    // Cercle intérieur couleur eREA
-    canvas.drawCircle(
-      Offset(size / 2, size / 2),
-      size / 2 - 2.5,
-      Paint()..color = color,
-    );
-
-    // Initiale centrée
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: initial,
-        style: TextStyle(
-          color: ReaColors.black,
-          fontSize: size * 0.36,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas,
-      Offset(
-        (size - textPainter.width) / 2,
-        (size - textPainter.height) / 2,
-      ),
-    );
-
-    // Pastille verte "online"
-    final greenPaint = Paint()..color = ReaColors.success;
-    final borderPaint = Paint()..color = Colors.white;
-    final dotX = size * 0.76;
-    final dotY = size * 0.76;
-    canvas.drawCircle(Offset(dotX, dotY), 7.5, borderPaint);
-    canvas.drawCircle(Offset(dotX, dotY), 5.5, greenPaint);
-
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(size.toInt(), size.toInt());
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List());
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -773,7 +727,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
               (_providerMarkers[i]['lat'] as num?)?.toDouble() ?? 0,
               (_providerMarkers[i]['lng'] as num?)?.toDouble() ?? 0,
             ),
-            icon: _customMarkers['pro-$i-${_providerMarkers[i]['initial'] ?? '?'}'] ??
+            icon: _customMarkers[
+                    'pro-$i-${_providerMarkers[i]['initial'] ?? '?'}-${_providerMarkers[i]['avatar_url'] ?? ''}'] ??
                 BitmapDescriptor.defaultMarkerWithHue(
                   BitmapDescriptor.hueYellow,
                 ),
@@ -1170,11 +1125,7 @@ class _SearchView extends StatelessWidget {
               ),
             ),
             if (searching || quoteLoading)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              const ReaSkeleton(width: 16, height: 16, circle: true),
           ],
         ),
         const SizedBox(height: 8),
@@ -1397,6 +1348,7 @@ class _ProCardsRow extends StatelessWidget {
 
           return _ProCard(
             initial: initial,
+            avatarUrl: m['avatar_url']?.toString(),
             firstName: firstName,
             rating: rating,
             distKm: distKm,
@@ -1412,6 +1364,7 @@ class _ProCardsRow extends StatelessWidget {
 
 class _ProCard extends StatefulWidget {
   final String initial;
+  final String? avatarUrl;
   final String firstName;
   final double? rating;
   final double distKm;
@@ -1421,6 +1374,7 @@ class _ProCard extends StatefulWidget {
 
   const _ProCard({
     required this.initial,
+    required this.avatarUrl,
     required this.firstName,
     required this.rating,
     required this.distKm,
@@ -1438,6 +1392,7 @@ class _ProCardState extends State<_ProCard>
   late final AnimationController _ctrl;
   late final Animation<double> _scale;
   late final Animation<double> _fade;
+  Timer? _entrance;
 
   @override
   void initState() {
@@ -1452,14 +1407,15 @@ class _ProCardState extends State<_ProCard>
     _fade = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
     );
-    // Démarrer l'animation après le délai staggeré
-    Future.delayed(Duration(milliseconds: widget.delay), () {
+    // Démarrer l'animation après le délai staggeré (timer annulable).
+    _entrance = Timer(Duration(milliseconds: widget.delay), () {
       if (mounted) _ctrl.forward();
     });
   }
 
   @override
   void dispose() {
+    _entrance?.cancel();
     _ctrl.dispose();
     super.dispose();
   }
@@ -1483,12 +1439,9 @@ class _ProCardState extends State<_ProCard>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Avatar circulaire
-              Container(
-                width: 38,
-                height: 38,
+              // Avatar circulaire (photo du pro, repli sur l'initiale)
+              DecoratedBox(
                 decoration: BoxDecoration(
-                  color: ReaColors.yellow,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
@@ -1497,16 +1450,11 @@ class _ProCardState extends State<_ProCard>
                     ),
                   ],
                 ),
-                child: Center(
-                  child: Text(
-                    widget.initial,
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: ReaColors.black,
-                    ),
-                  ),
+                child: ProAvatar(
+                  avatarUrl: widget.avatarUrl,
+                  initial: widget.initial,
+                  size: 38,
+                  showOnlineBadge: true,
                 ),
               ),
               const SizedBox(height: 5),
@@ -1590,24 +1538,26 @@ class _PriceRangeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (quoteLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Row(
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F4EC),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
+            Row(
+              children: [
+                ReaSkeleton(width: 84, height: 9),
+                Spacer(),
+                ReaSkeleton(width: 28, height: 9),
+              ],
             ),
-            SizedBox(width: 10),
-            Text(
-              'Calcul de l\'estimation…',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                color: ReaColors.textMuted,
-              ),
-            ),
+            SizedBox(height: 12),
+            ReaSkeleton(height: 20),
+            SizedBox(height: 10),
+            ReaSkeleton(width: 190, height: 9),
           ],
         ),
       );
@@ -1808,21 +1758,20 @@ class _SalonEstimateSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (quoteLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Row(
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F4EC),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: 10),
-            Text('Calcul de l\'estimation…',
-                style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: ReaColors.textMuted)),
+            ReaSkeleton(width: 84, height: 9),
+            SizedBox(height: 12),
+            ReaSkeleton(height: 20),
+            SizedBox(height: 10),
+            ReaSkeleton(width: 190, height: 9),
           ],
         ),
       );
@@ -2122,23 +2071,44 @@ class _CountdownRing extends StatefulWidget {
   State<_CountdownRing> createState() => _CountdownRingState();
 }
 
-class _CountdownRingState extends State<_CountdownRing> {
+class _CountdownRingState extends State<_CountdownRing>
+    with WidgetsBindingObserver {
   Timer? _timer;
   int _remaining = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _remaining = _calc();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      final r = _calc();
-      setState(() => _remaining = r);
+      if (!mounted || _remaining <= 0) return;
+      // Décompte local fluide : la resynchronisation serveur se fait via
+      // `didUpdateWidget` (polling de la commande) et au retour au premier plan.
+      setState(() => _remaining -= 1);
       // Son tick pour les 10 dernières secondes
-      if (r <= 10 && r > 0 && r % 2 == 0) {
+      if (_remaining <= 10 && _remaining > 0 && _remaining % 2 == 0) {
         unawaited(EreaAudioService.play(EreaSound.countdown));
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant _CountdownRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // `search_expires_at` est la source de vérité : à chaque rafraîchissement
+    // de la commande, on recale l'affichage sur l'échéance serveur.
+    if (oldWidget.expiresAt != widget.expiresAt ||
+        oldWidget.totalSeconds != widget.totalSeconds) {
+      setState(() => _remaining = _calc());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() => _remaining = _calc());
+    }
   }
 
   int _calc() {
@@ -2148,6 +2118,7 @@ class _CountdownRingState extends State<_CountdownRing> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -2419,26 +2390,56 @@ class _Searching extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 18),
-      child: Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Ligne de statut squelettée
+        const Row(
+          children: [
+            ReaSkeleton(width: 16, height: 16, circle: true),
+            SizedBox(width: 10),
+            Expanded(child: ReaSkeleton(height: 11)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Aperçu des cartes professionnels à venir (effet shimmer)
+        SizedBox(
+          height: 100,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 3,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, __) => const _ProCardSkeleton(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Squelette d'une carte professionnel pendant la recherche.
+class _ProCardSkeleton extends StatelessWidget {
+  const _ProCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 82,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8E1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ReaColors.yellow.withValues(alpha: 0.35)),
+      ),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Recherche des disponibilités autour de vous…',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12.5,
-                color: ReaColors.textMuted,
-              ),
-            ),
-          ),
+          ReaSkeleton(width: 38, height: 38, circle: true),
+          SizedBox(height: 7),
+          ReaSkeleton(width: 48, height: 9),
+          SizedBox(height: 5),
+          ReaSkeleton(width: 34, height: 8),
         ],
       ),
     );
