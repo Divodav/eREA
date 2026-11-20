@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   ClipboardList,
+  Info,
   MapPin,
   MessageSquare,
   RefreshCw,
@@ -26,7 +27,6 @@ import {
   PageHead,
   Segmented,
   StatCard,
-  Tabs,
 } from '../components/ui.jsx';
 
 const ICONS = {
@@ -112,29 +112,33 @@ export function Queues() {
       </div>
 
       <Card flush>
-        <div style={{ padding: '10px 14px 0' }}>
-          <Tabs
-            value={active}
-            onChange={(value) => {
-              const next = new URLSearchParams(params);
-              if (value === 'all') next.delete('q');
-              else next.set('q', value);
-              setParams(next, { replace: true });
-            }}
-            tabs={[
-              { value: 'all', label: 'Toutes', count: totals.total },
-              ...queues.map((queue) => ({
-                value: queue.id,
-                label: queue.label,
-                count: queue.count,
-              })),
-            ]}
-          />
-        </div>
+        {/* Barre de files : un seul rang, plus d'onglets qui débordent. */}
+        <div className="toolbar" style={{ alignItems: 'center', gap: 16 }}>
+          <div className="filter" style={{ flex: '0 1 260px', minWidth: 200 }}>
+            <span>File</span>
+            <select
+              className="select"
+              value={active}
+              aria-label="Choisir une file de traitement"
+              onChange={(event) => {
+                const value = event.target.value;
+                const next = new URLSearchParams(params);
+                if (value === 'all') next.delete('q');
+                else next.set('q', value);
+                setParams(next, { replace: true });
+              }}
+            >
+              <option value="all">Toutes les files ({totals.total})</option>
+              {queues.map((queue) => (
+                <option key={queue.id} value={queue.id}>
+                  {queue.label} ({queue.count})
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="toolbar">
-          <div className="filter" style={{ maxWidth: 320 }}>
-            <span>Filtrer par ancienneté</span>
+          <div className="filter" style={{ flex: '0 0 250px' }}>
+            <span>Ancienneté</span>
             <Segmented
               label="Filtrer par ancienneté"
               value={slaFilter}
@@ -146,10 +150,27 @@ export function Queues() {
               ]}
             />
           </div>
+
           <span className="spacer" />
-          <span className="muted" style={{ fontSize: 11 }}>
-            Le délai est calculé depuis la création ou la dernière mise à jour du dossier.
-          </span>
+
+          <div className="chips-row" style={{ paddingBottom: 3 }}>
+            <span className="badge bad">
+              <span className="dot" aria-hidden="true" />
+              {totals.late} en retard
+            </span>
+            <span className="badge warn">
+              <span className="dot" aria-hidden="true" />
+              {totals.warn} à surveiller
+            </span>
+            <span
+              className="muted inline"
+              title="Le délai est calculé depuis la création ou la dernière mise à jour du dossier."
+              style={{ fontSize: 11 }}
+            >
+              <Info size={13} aria-hidden="true" />
+              Délai depuis la création
+            </span>
+          </div>
         </div>
 
         {remote.loading && !remote.data ? (
@@ -162,6 +183,7 @@ export function Queues() {
         ) : (
           visible.map((queue) => {
             const Icon = ICONS[queue.id] ?? ClipboardList;
+            const showListLink = active === 'all';
             return (
               <section key={queue.id} style={{ borderTop: '1px solid var(--line)' }}>
                 <header
@@ -176,10 +198,12 @@ export function Queues() {
                     </h2>
                     <p className="card-sub">{queue.description}</p>
                   </div>
-                  <Link to={`/${queue.section}`} className="btn btn-ghost btn-sm">
-                    Ouvrir la liste
-                    <ArrowRight size={13} aria-hidden="true" />
-                  </Link>
+                  {showListLink ? (
+                    <Link to={`/${queue.section}`} className="btn btn-ghost btn-sm">
+                      Ouvrir la liste
+                      <ArrowRight size={13} aria-hidden="true" />
+                    </Link>
+                  ) : null}
                 </header>
 
                 {queue.error ? (
@@ -187,18 +211,15 @@ export function Queues() {
                     Lecture impossible : {queue.error}
                   </p>
                 ) : queue.items.length === 0 ? (
-                  <div className="queue-row" style={{ opacity: 0.8 }}>
+                  <div className="queue-row" style={{ opacity: 0.9 }}>
                     <span className="queue-glyph">
                       <CheckCircle2 size={15} aria-hidden="true" />
                     </span>
                     <div className="queue-main">
-                      <span className="queue-title">Aucun dossier en attente</span>
-                      <span className="queue-sub">
+                      <span className="queue-title">
                         {queue.count > 0
-                          ? `Aucun dossier ne correspond au filtre « ${
-                              slaFilter === 'warn' ? 'À surveiller' : 'En retard'
-                            } » sur cette file.`
-                          : 'Cette file est à jour.'}
+                          ? 'Aucun dossier ne correspond au filtre'
+                          : 'Aucun dossier en attente'}
                       </span>
                     </div>
                     <Badge tone={queue.count > 0 ? 'neutral' : 'good'}>
@@ -235,16 +256,16 @@ export function Queues() {
             );
           })
         )}
-      </Card>
 
-      <div className="callout" style={{ marginTop: 16 }}>
-        <ShieldCheck size={14} aria-hidden="true" />
-        <span>
-          Les délais affichés (KYC 24 h, litiges 4 h, recharges 15 min, commandes 10 min)
-          sont des valeurs d’exploitation à confirmer avec le responsable métier. Une fois
-          validés, ils peuvent être ajustés dans <code>src/queues.js</code>.
-        </span>
-      </div>
+        {/* Note SLA : une ligne discrète en pied de carte. */}
+        <footer className="card-foot" style={{ justifyContent: 'flex-start', gap: 8 }}>
+          <Info size={13} aria-hidden="true" />
+          <span>
+            Délais d’exploitation : KYC 24 h · litiges 4 h · recharges 15 min · commandes 10 min
+            — valeurs à confirmer avec l’équipe métier.
+          </span>
+        </footer>
+      </Card>
     </>
   );
 }
