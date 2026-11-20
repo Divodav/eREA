@@ -1,0 +1,24 @@
+{
+  "environment": "REA DEV",
+  "date": "2026-09-29T14:21:42.037Z",
+  "checks": [
+    "Admin AAL1 denied",
+    "Admin AAL2 admitted",
+    "KYC drafts survive a separate request",
+    "Approved funded Live salon discoverable",
+    "Missing Routes key produces explicit service unavailability",
+    "Deployed quote Edge Function returns a salon quote",
+    "Salon quote has no travel fee or leaked dispatch candidates",
+    "Unrelated client cannot read order",
+    "Pro cannot read exact client coordinates before acceptance",
+    "Incoming offer has no client phone/name",
+    "Concurrent acceptance retries return the same order",
+    "Contact unlocked only after acceptance",
+    "Concurrent completion posts exactly one 20 percent commission",
+    "Client cannot read internal dispute notes",
+    "Pro returns Live after completion when funded",
+    "Client cancellation is free even on retry"
+  ],
+  "order_id": "b800a5bc-ff1e-478d-9def-1d1548c4069f",
+  "real_payment_initiated": false
+}
