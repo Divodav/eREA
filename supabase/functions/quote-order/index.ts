@@ -1,4 +1,14 @@
 import { admin, HttpError, json, request, rpc, serve, user } from '../_shared/server.ts';
+
+function estimatedRoute(candidate: Record<string, unknown>) {
+  const raw = candidate.straight_km;
+  const rawStraightKm = raw === null || raw === undefined || raw === '' ? Number.NaN : Number(raw);
+  const straightKm = Number.isFinite(rawStraightKm) && rawStraightKm >= 0 ? rawStraightKm : 1;
+  const distanceKm = Math.round(straightKm * 1.3 * 100) / 100;
+  const durationSeconds = Math.max(180, Math.round((distanceKm / 20) * 3600));
+  return { ...candidate, distance_km: distanceKm, duration: `${durationSeconds}s` };
+}
+
 serve(async req => {
   const { id } = await user(req); const input = await json(req);
   if (!['coiffure_homme','nails','makeup'].includes(input.service_type) || !['pro_moves','client_moves'].includes(input.travel_option) || input.currency !== 'CDF') throw new HttpError(400, 'Choisissez un service et une modalité valides. Les prix sont en CDF.');
@@ -12,23 +22,87 @@ serve(async req => {
   if (input.travel_option === 'client_moves') routes = candidates.map((c: Record<string, unknown>) => ({...c,distance_km:0}));
   else {
     const key = Deno.env.get('GOOGLE_ROUTES_API_KEY');
+    const fallbackRoutes = () => candidates.map((c: Record<string, unknown>) => estimatedRoute(c));
     if (!key) {
-      // Repli estimatif géodésique PostGIS avec facteur de sinuosité kinois (1.3x) en l'absence de clé Google Routes
-      routes = candidates.map((c: Record<string, any>) => {
-        const straight = typeof c.straight_km === 'number' ? c.straight_km : 1.0;
-        const estKm = Math.round(straight * 1.3 * 100) / 100;
-        const estSec = Math.max(180, Math.round((estKm / 20) * 3600));
-        return { ...c, distance_km: estKm, duration: `${estSec}s` };
-      }).sort((a: Record<string, number>, b: Record<string, number>) => a.distance_km - b.distance_km);
+      routes = fallbackRoutes();
     } else {
-      const matrix = await request('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
-        method:'POST', headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'originIndex,destinationIndex,status,condition,distanceMeters,duration'},
-        body:JSON.stringify({origins:candidates.map((c: Record<string, unknown>) => ({waypoint:{location:{latLng:{latitude:c.lat,longitude:c.lng}}}})),destinations:[{waypoint:{location:{latLng:{latitude:lat,longitude:lng}}}}],travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE'}) });
-      routes = matrix.filter((r: Record<string, any>) => (!r.status?.code) && r.condition === 'ROUTE_EXISTS').map((r: Record<string, any>) => ({...candidates[r.originIndex ?? 0],distance_km:r.distanceMeters/1000,duration:r.duration})).sort((a: Record<string,number>,b: Record<string,number>) => a.distance_km-b.distance_km);
-      if (!routes.length) throw new HttpError(409, 'Aucun trajet disponible. Vérifiez la position.');
+      let matrix: unknown;
+      try {
+        matrix = await request('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': key,
+            'X-Goog-FieldMask': 'originIndex,destinationIndex,status,condition,distanceMeters,duration',
+          },
+          body: JSON.stringify({
+            origins: candidates.map((c: Record<string, unknown>) => ({
+              waypoint: { location: { latLng: { latitude: c.lat, longitude: c.lng } } },
+            })),
+            destinations: [{ waypoint: { location: { latLng: { latitude: lat, longitude: lng } } } }],
+            travelMode: 'DRIVE',
+            routingPreference: 'TRAFFIC_AWARE',
+          }),
+        });
+      } catch {
+        // Google Routes is an optional source for the road distance. Keep the
+        // existing Kinshasa geodesic estimate as a resilient fallback.
+        matrix = null;
+      }
+
+      const elements = Array.isArray(matrix) ? matrix as Record<string, any>[] : [];
+      const onlyExplicitlyUnreachable = elements.length > 0 && elements.every(
+        (element) => element.condition === 'ROUTE_NOT_FOUND' && !element.status?.code,
+      );
+      routes = elements.flatMap((element) => {
+        if (element.status?.code || element.condition !== 'ROUTE_EXISTS') return [];
+        const index = element.originIndex;
+        if (!Number.isInteger(index) || index < 0 || index >= candidates.length) return [];
+        const candidate = candidates[index];
+        const estimate = estimatedRoute(candidate);
+        const meters = element.distanceMeters;
+        const distanceKm = typeof meters === 'number' && Number.isFinite(meters) && meters >= 0
+          ? meters / 1000
+          : estimate.distance_km;
+        if (!Number.isFinite(distanceKm) || distanceKm < 0) return [];
+        return [{ ...candidate, distance_km: distanceKm, duration: element.duration ?? estimate.duration }];
+      });
+
+      if (!routes.length) {
+        if (onlyExplicitlyUnreachable) {
+          throw new HttpError(409, 'Aucun itinéraire routier n’a été trouvé. Vérifiez le point de prise en charge.');
+        }
+        routes = fallbackRoutes();
+      }
     }
   }
-  const quote = await rpc('store_quote',{p_client:id,p_service:input.service_type,p_travel:input.travel_option,p_currency:input.currency,p_lat:lat,p_lng:lng,p_address:input.address,p_landmark:input.landmark ?? '',p_routes:routes,p_salon:input.salon_id ?? null});
+
+  routes = routes.map((route: Record<string, unknown>) => {
+    const distanceKm = Number(route.distance_km);
+    if (Number.isFinite(distanceKm) && distanceKm >= 0) return { ...route, distance_km: distanceKm };
+    return estimatedRoute(route);
+  });
+
+  let quote;
+  try {
+    quote = await rpc('store_quote', {
+      p_client: id,
+      p_service: input.service_type,
+      p_travel: input.travel_option,
+      p_currency: input.currency,
+      p_lat: lat,
+      p_lng: lng,
+      p_address: input.address,
+      p_landmark: input.landmark ?? '',
+      p_routes: routes,
+      p_salon: input.salon_id ?? null,
+    });
+  } catch (error) {
+    if (error instanceof HttpError && /distance_km|null value|not-null constraint/i.test(error.message)) {
+      throw new HttpError(502, 'Le calcul du trajet a échoué. Vérifiez votre position puis réessayez.');
+    }
+    throw error;
+  }
   delete quote.candidates; delete quote.settings_snapshot;
   return quote;
 });

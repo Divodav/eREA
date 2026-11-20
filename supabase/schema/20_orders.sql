@@ -72,19 +72,80 @@ begin
 end;
 $$;
 
-create function public.store_quote(p_client uuid,p_service service_type,p_travel travel_option,p_currency currency_code,p_lat float8,p_lng float8,p_address text,p_landmark text,p_routes jsonb,p_salon uuid default null) returns public.order_quotes language plpgsql security definer set search_path=public,pg_temp as $$
-declare cfg app_settings; candidate jsonb; candidates jsonb:='[]'; route jsonb; q order_quotes; base numeric; km numeric; fee numeric; surcharge numeric; total numeric; is_night boolean; h integer; rate numeric;
+create or replace function public.store_quote(
+ p_client uuid,
+ p_service public.service_type,
+ p_travel public.travel_option,
+ p_currency public.currency_code,
+ p_lat float8,
+ p_lng float8,
+ p_address text,
+ p_landmark text,
+ p_routes jsonb,
+ p_salon uuid default null
+) returns public.order_quotes
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $$
+declare
+ cfg app_settings;
+ candidate jsonb;
+ candidates jsonb:='[]';
+ route jsonb;
+ q order_quotes;
+ base numeric;
+ km numeric;
+ route_base numeric;
+ route_km numeric;
+ fee numeric;
+ surcharge numeric;
+ total numeric;
+ is_night boolean;
+ h integer;
+ rate numeric;
 begin
  select * into cfg from app_settings;
- if length(trim(p_address)) not between 3 and 300 or length(p_landmark)>500 then raise exception 'Vérifiez votre adresse et vos indications.'; end if;
- if jsonb_typeof(p_routes)<>'array' or jsonb_array_length(p_routes)=0 then raise exception 'Aucun prestataire disponible.'; end if;
- candidate:=p_routes->0; base:=(candidate->>'base_price')::numeric;
- km:=case when p_travel='client_moves' then 0 else (candidate->>'distance_km')::numeric end;
+ if p_currency<>'CDF' then raise exception 'Les prix sont uniquement en CDF.'; end if;
+ if length(trim(coalesce(p_address,''))) not between 3 and 300 or length(coalesce(p_landmark,''))>500 then
+  raise exception 'Vérifiez votre adresse et vos indications.';
+ end if;
+ if jsonb_typeof(p_routes)<>'array' or jsonb_array_length(p_routes)=0 then
+  raise exception 'Aucun professionnel disponible.';
+ end if;
+
+ candidate:=p_routes->0;
+ base:=nullif(candidate->>'base_price','')::numeric;
+ if base is null or base<=0 then raise exception 'Le tarif du professionnel est invalide.'; end if;
+ km:=case
+  when p_travel='client_moves' then 0
+  else coalesce(
+   nullif(candidate->>'distance_km','')::numeric,
+   round(nullif(candidate->>'straight_km','')::numeric*1.3,2)
+  )
+ end;
+ if km is null then raise exception 'Le calcul du trajet a échoué. Vérifiez la position et réessayez.'; end if;
  if km<0 or km>150 then raise exception 'Distance routière invalide.'; end if;
- -- Every invited pro explicitly accepts the same locked price and has the same base tariff.
+
+ -- Snapshot each invitation with a non-null distance so order creation cannot fail later.
  for route in select value from jsonb_array_elements(p_routes) loop
-  if (route->>'base_price')::numeric=base and (route->>'distance_km')::numeric<=km+0.05 then candidates:=candidates||jsonb_build_array(route); end if;
+  route_base:=nullif(route->>'base_price','')::numeric;
+  route_km:=case
+   when p_travel='client_moves' then 0
+   else coalesce(
+    nullif(route->>'distance_km','')::numeric,
+    round(nullif(route->>'straight_km','')::numeric*1.3,2)
+   )
+  end;
+  if route_base=base and route_km is not null and route_km between 0 and 150 and route_km<=km+0.05 then
+   route:=route||jsonb_build_object('distance_km',route_km);
+   candidates:=candidates||jsonb_build_array(route);
+  end if;
  end loop;
+ if jsonb_array_length(candidates)=0 then
+  raise exception 'Aucun professionnel ne peut être invité à ce tarif. Relancez la recherche.';
+ end if;
+
  h:=extract(hour from now() at time zone 'Africa/Kinshasa');
  is_night:=case when cfg.night_start>cfg.night_end then h>=cfg.night_start or h<cfg.night_end else h>=cfg.night_start and h<cfg.night_end end;
  rate:=cfg.km_cdf;
@@ -92,35 +153,71 @@ begin
  surcharge:=case when is_night then round(fee*(cfg.night_multiplier-1),0) else 0 end;
  total:=base+fee+surcharge;
  insert into order_quotes(client_id,service_type,travel_option,currency,base_price,distance_km,travel_price,night_surcharge,total,commission_rate,commission_amount,settings_snapshot,candidates,origin_lat,origin_lng,address,landmark,salon_id)
- values(p_client,p_service,p_travel,p_currency,base,km,fee,surcharge,total,cfg.commission_rate,round(total*cfg.commission_rate,0),to_jsonb(cfg),candidates,p_lat,p_lng,trim(p_address),p_landmark,p_salon) returning * into q;
+ values(p_client,p_service,p_travel,p_currency,base,km,fee,surcharge,total,cfg.commission_rate,round(total*cfg.commission_rate,0),to_jsonb(cfg),candidates,p_lat,p_lng,trim(p_address),coalesce(p_landmark,''),p_salon) returning * into q;
  return q;
-end $$;
+end;
+$$;
 
-create function app_private.advance_dispatch(p_order uuid) returns void language plpgsql security definer set search_path=public,pg_temp as $$
-declare o orders; offer dispatch_offers;
+create or replace function app_private.advance_dispatch(p_order uuid)
+returns void
+language plpgsql
+security definer
+set search_path=public,app_private,pg_temp
+as $$
+declare
+ o orders;
+ offer dispatch_offers;
 begin
  select * into o from orders where id=p_order for update;
- if o.status<>'pending' then return; end if;
- update dispatch_offers set status='expired' where order_id=p_order and status='offered' and expires_at<=now();
+ if not found or o.status<>'pending' then return; end if;
+
+ update dispatch_offers
+ set status='expired'
+ where order_id=p_order and status='offered' and expires_at<=now();
+
  if o.search_expires_at<=now() then
-  update orders set status='cancelled',cancel_reason='Aucun prestataire disponible',cancelled_at=now() where id=p_order;
-  update dispatch_offers set status='cancelled' where order_id=p_order and status in ('queued','offered');
-  perform app_private.order_event(p_order,'cancelled','Recherche expirée'); return;
+  update orders
+  set status='cancelled',cancel_reason='Aucun professionnel n’a accepté la demande dans le délai imparti.',cancelled_at=now()
+  where id=p_order;
+  update dispatch_offers set status='cancelled'
+  where order_id=p_order and status in ('queued','offered');
+  perform app_private.order_event(p_order,'cancelled','Aucun professionnel n’a accepté dans le délai imparti.');
+  return;
  end if;
+
  if exists(select 1 from dispatch_offers where order_id=p_order and status='offered') then return; end if;
- select d.* into offer from dispatch_offers d join pro_profiles p on p.id=d.pro_id join profiles a on a.id=p.id
- join wallet_accounts w on w.pro_id=p.id and w.currency=o.currency cross join app_settings s
- where d.order_id=p_order and d.status='queued' and p.is_live and not p.is_in_service and p.verification_status='approved'
- and not a.is_suspended and a.deleted_at is null and p.heartbeat_at>now()-make_interval(secs=>s.presence_seconds)
- and w.balance>=s.minimum_cdf order by d.rank limit 1;
+
+ select d.* into offer
+ from dispatch_offers d
+ join pro_profiles p on p.id=d.pro_id
+ join profiles a on a.id=p.id
+ left join wallet_accounts w on w.pro_id=p.id and w.currency=o.currency
+ cross join app_settings s
+ where d.order_id=p_order
+   and d.status='queued'
+   and p.is_live
+   and not p.is_in_service
+   and p.verification_status='approved'
+   and not a.is_suspended
+   and a.deleted_at is null
+   and p.heartbeat_at>now()-make_interval(secs=>s.presence_seconds)
+   and (s.promo_live_enabled or coalesce(w.balance,0)>=s.minimum_cdf)
+ order by d.rank
+ limit 1;
+
  if not found then
-  update orders set status='cancelled',cancel_reason='Aucun prestataire disponible',cancelled_at=now() where id=p_order;
+  update orders set status='cancelled',cancel_reason='Aucun professionnel disponible.',cancelled_at=now() where id=p_order;
   update dispatch_offers set status='cancelled' where order_id=p_order and status='queued';
-  perform app_private.order_event(p_order,'cancelled','Aucun prestataire disponible'); return;
+  perform app_private.order_event(p_order,'cancelled','Aucun professionnel disponible.');
+  return;
  end if;
- update dispatch_offers set status='offered',offered_at=now(),expires_at=least(o.search_expires_at,now()+make_interval(secs=>(o.settings_snapshot->>'offer_seconds')::int)) where id=offer.id;
+
+ update dispatch_offers
+ set status='offered',offered_at=now(),expires_at=least(o.search_expires_at,now()+make_interval(secs=>(o.settings_snapshot->>'offer_seconds')::int))
+ where id=offer.id;
  perform app_private.notify(offer.pro_id,'Nouvelle demande','Une demande proche de vous attend votre réponse.','offer',offer.id);
-end $$;
+end;
+$$;
 create function public.confirm_order(p_quote uuid) returns public.orders language plpgsql security definer set search_path=public,pg_temp as $$
 declare u uuid:=app_private.active_user(); q order_quotes; o orders; c jsonb; n integer:=0;
 begin
@@ -152,7 +249,7 @@ begin
  select * into o from orders where id=p_order;
  return o;
 end $$;
-create function public.respond_offer(p_offer uuid,p_accept boolean) returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
+create or replace function public.respond_offer(p_offer uuid,p_accept boolean) returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
 declare u uuid:=app_private.active_user(); d dispatch_offers; o orders; p pro_profiles; s app_settings; b numeric;
 begin
  select * into d from dispatch_offers where id=p_offer and pro_id=u;
@@ -165,7 +262,7 @@ begin
  select * into p from pro_profiles where id=u for update;
  select * into s from app_settings;
  select balance into b from wallet_accounts where pro_id=u and currency=o.currency for update;
- if not p.is_live or p.is_in_service or p.verification_status<>'approved' or p.heartbeat_at<now()-make_interval(secs=>s.presence_seconds) or b<s.minimum_cdf then raise exception 'Votre disponibilité ou votre solde a changé.'; end if;
+ if not p.is_live or p.is_in_service or p.verification_status<>'approved' or p.heartbeat_at<now()-make_interval(secs=>s.presence_seconds) or p.active_currency is distinct from o.currency or (not s.promo_live_enabled and coalesce(b,0)<s.minimum_cdf) then raise exception 'Votre disponibilité ou votre solde a changé.'; end if;
  update orders set pro_id=u,status='accepted',accepted_at=now() where id=o.id;
  update pro_profiles set is_live=false,is_in_service=true where id=u;
  update dispatch_offers set status=case when id=p_offer then 'accepted' else 'cancelled' end where order_id=o.id and status in ('offered','queued');
