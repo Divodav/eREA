@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -306,12 +308,18 @@ class _ActiveOrderCard extends StatelessWidget {
   }
 }
 
-class _ServiceList extends StatelessWidget {
+class _ServiceList extends StatefulWidget {
   final bool locked;
   final ValueChanged<String> onSelect;
 
   const _ServiceList({required this.locked, required this.onSelect});
 
+  @override
+  State<_ServiceList> createState() => _ServiceListState();
+}
+
+class _ServiceListState extends State<_ServiceList>
+    with TickerProviderStateMixin {
   static const _services = [
     _ServiceItem(
       id: 'coiffure_homme',
@@ -336,6 +344,51 @@ class _ServiceList extends StatelessWidget {
     ),
   ];
 
+  late final List<AnimationController> _controllers;
+  late final List<Animation<double>> _fades;
+  late final List<Animation<Offset>> _slides;
+  final List<Timer> _staggerTimers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _controllers = List.generate(_services.length, (i) {
+      return AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 420),
+      );
+    });
+    _fades = _controllers.map((c) {
+      return CurvedAnimation(parent: c, curve: Curves.easeOut);
+    }).toList();
+    _slides = _controllers.map((c) {
+      return Tween<Offset>(
+        begin: const Offset(0, 0.18),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: c, curve: Curves.easeOutCubic));
+    }).toList();
+
+    // Lancement échelonné (timers tracés pour annulation propre au dispose)
+    for (var i = 0; i < _controllers.length; i++) {
+      _staggerTimers.add(
+        Timer(Duration(milliseconds: 60 * i + 80), () {
+          if (mounted) _controllers[i].forward();
+        }),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final t in _staggerTimers) {
+      t.cancel();
+    }
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -351,9 +404,17 @@ class _ServiceList extends StatelessWidget {
               indent: largeText ? 76 : 102,
               color: ClientHome._hairline,
             ),
-          _ServiceRow(
-            item: _services[i],
-            onTap: locked ? null : () => onSelect(_services[i].id),
+          FadeTransition(
+            opacity: _fades[i],
+            child: SlideTransition(
+              position: _slides[i],
+              child: _ServiceRow(
+                item: _services[i],
+                onTap: widget.locked
+                    ? null
+                    : () => widget.onSelect(_services[i].id),
+              ),
+            ),
           ),
         ],
       ],

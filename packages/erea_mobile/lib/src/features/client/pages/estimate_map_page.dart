@@ -1,18 +1,42 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../controller.dart';
+import '../../../core/audio_service.dart';
 import '../../../domain.dart';
+import '../../../order_page.dart';
 import '../../../ui.dart';
-import 'quote_page.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase de l'écran carte (machine d'états simplifiée)
+// ─────────────────────────────────────────────────────────────────────────────
+enum _Phase {
+  /// Localisation GPS en cours ou recherche de prestataires.
+  searching,
+
+  /// Résultats disponibles — pro cards + fourchette de prix + bouton Confirmer.
+  results,
+
+  /// confirm_order en cours d'appel réseau.
+  confirming,
+
+  /// Commande en attente de dispatch (compte à rebours actif).
+  dispatch,
+
+  /// Pro accepté — suivi en temps réel sur la carte.
+  tracking,
+}
 
 /// Recherche carte-first : position GPS, découverte anonymisée des
-/// professionnels ou des salons, puis estimation.
+/// professionnels ou des salons, devis + confirmation, suivi en temps réel.
+/// Tout se passe sur UN SEUL écran — pas de navigation intermédiaire.
 class EstimateMapPage extends StatefulWidget {
   final String service;
   final String travel;
@@ -35,42 +59,77 @@ class EstimateMapPage extends StatefulWidget {
   State<EstimateMapPage> createState() => _EstimateMapPageState();
 }
 
-class _EstimateMapPageState extends State<EstimateMapPage> {
+class _EstimateMapPageState extends State<EstimateMapPage>
+    with TickerProviderStateMixin {
+  // ── Constantes visuelles ──────────────────────────────────────────────────
   static const _defaultCenter = LatLng(-4.325, 15.3222);
-  static const _accentInk = Color(0xFF7A5200);
-  static const _hairline = Color(0xFFE8E4DA);
-
+  // ── Google Maps ───────────────────────────────────────────────────────────
   final bool _mapsEnabled =
       const bool.fromEnvironment('GOOGLE_MAPS_ENABLED') &&
       (!Platform.isIOS ||
           const bool.fromEnvironment('GOOGLE_MAPS_IOS_ENABLED'));
 
   GoogleMapController? _mapController;
+
+  // ── GPS & carte ───────────────────────────────────────────────────────────
   LatLng? _center;
   LatLng? _lastSearched;
   Timer? _debounce;
   int _searchSerial = 0;
   bool _locating = true;
-  bool _searching = false;
-  bool _quoteLoading = false;
-  bool _manualPosition = false;
   bool _userMoved = false;
+  bool _manualPosition = false;
   String? _locationError;
-  String? _searchError;
-  String? _quoteError;
   String? _address;
+
+  // ── Résultats de recherche (mode pro_moves) ───────────────────────────────
+  bool _searching = false;
+  String? _searchError;
   int _providerCount = 0;
   double _radiusKm = 8;
   List<Json> _providerMarkers = const [];
+  double _minPrice = 0;
+  double _maxPrice = 0;
+
+  // ── Résultats de recherche (mode salon) ───────────────────────────────────
   List<Json> _salons = const [];
   Json? _selectedSalon;
+
+  // ── Devis ─────────────────────────────────────────────────────────────────
+  bool _quoteLoading = false;
+  String? _quoteError;
   Json? _quote;
 
+  // ── Dispatch (après confirmation) ─────────────────────────────────────────
+  _Phase _phase = _Phase.searching;
+  String? _confirmError;
+  String? _orderId;
+  Json? _dispatchOrder;
+  Json? _proLocation;
+  DateTime? _dispatchConfirmedAt;
+  Timer? _dispatchPollTimer;
+  Timer? _countdownTicker;
+
+  // ── Marqueurs custom ──────────────────────────────────────────────────────
+  final Map<String, BitmapDescriptor> _customMarkers = {};
+
+  // ── Animation d'entrée des cartes pro ─────────────────────────────────────
+  late final AnimationController _proCardsAnim;
+
   bool get _home => widget.travel == 'pro_moves';
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Cycle de vie
+  // ─────────────────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
+    _proCardsAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+
     if (widget.initialCenter != null) {
       _center = widget.initialCenter;
       _lastSearched = widget.initialCenter;
@@ -89,8 +148,15 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
   void dispose() {
     _debounce?.cancel();
     _mapController?.dispose();
+    _dispatchPollTimer?.cancel();
+    _countdownTicker?.cancel();
+    _proCardsAnim.dispose();
     super.dispose();
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Localisation GPS
+  // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> _locate() async {
     setState(() {
@@ -121,21 +187,32 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     }
   }
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // Mouvements de caméra
+  // ─────────────────────────────────────────────────────────────────────────
+
   void _onCameraMove(CameraPosition position) {
     _center = position.target;
   }
 
   void _onCameraIdle() {
+    // En mode dispatch ou tracking, on ne relance pas la recherche.
+    if (_phase == _Phase.dispatch || _phase == _Phase.tracking) return;
     final point = _center;
     if (point == null || _locating) return;
     if (_manualPosition && !_userMoved) return;
     _userMoved = false;
-    if (_lastSearched != null && _distance(_lastSearched!, point) < 0.12) {
+    if (_lastSearched != null && _distanceKm(_lastSearched!.latitude,
+        _lastSearched!.longitude, point.latitude, point.longitude) < 0.12) {
       return;
     }
     _lastSearched = point;
     _scheduleSearch();
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Recherche de prestataires / salons
+  // ─────────────────────────────────────────────────────────────────────────
 
   void _scheduleSearch({bool immediate = false}) {
     _debounce?.cancel();
@@ -153,6 +230,7 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     if (point == null) return;
     final serial = ++_searchSerial;
     setState(() {
+      _phase = _Phase.searching;
       _searching = true;
       _searchError = null;
       _quoteError = null;
@@ -161,6 +239,8 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
       _address = null;
       _providerCount = 0;
       _providerMarkers = const [];
+      _minPrice = 0;
+      _maxPrice = 0;
       _salons = const [];
       _selectedSalon = null;
     });
@@ -190,16 +270,26 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
           .map((e) => Json.from(e))
           .toList();
       final count = (data['count'] as num?)?.toInt() ?? markers.length;
+      final minP = (data['min_price'] as num?)?.toDouble() ?? 0;
+      final maxP = (data['max_price'] as num?)?.toDouble() ?? 0;
+
       setState(() {
         _providerMarkers = markers;
         _providerCount = count;
         _radiusKm = (data['radius_km'] as num?)?.toDouble() ?? 8;
+        _minPrice = minP;
+        _maxPrice = maxP;
         _searching = false;
       });
+
+      // Générer les marqueurs custom (avatars circulaires)
+      unawaited(_buildCustomMarkers(markers));
+
       if (count == 0) {
         setState(() {
           _searchError =
-              'Aucun professionnel disponible dans ce rayon pour cette devise.';
+              'Aucun professionnel disponible dans ce rayon pour le moment.';
+          _phase = _Phase.results;
         });
         return;
       }
@@ -209,6 +299,7 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
       setState(() {
         _searching = false;
         _searchError = friendlyError(error);
+        _phase = _Phase.results;
       });
     }
   }
@@ -247,15 +338,21 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
       setState(() {
         _salons = salons;
         _searching = false;
+        _phase = _Phase.results;
       });
     } catch (error) {
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _searching = false;
         _searchError = friendlyError(error);
+        _phase = _Phase.results;
       });
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Devis
+  // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> _fetchQuote(LatLng point, int serial, {Json? salon}) async {
     if (_quoteLoading) return;
@@ -265,9 +362,8 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     });
     try {
       final address = _displayAddress(point);
-      final safeAddress = address.length > 300
-          ? address.substring(0, 300)
-          : address;
+      final safeAddress =
+          address.length > 300 ? address.substring(0, 300) : address;
       final payload = {
         'service_type': widget.service,
         'travel_option': salon == null ? 'pro_moves' : 'client_moves',
@@ -278,23 +374,238 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
         'landmark': '',
         if (salon != null) 'salon_id': salon['id'],
       };
-      final result = await app(context).repository.edge('quote-order', payload);
+      final result =
+          await app(context).repository.edge('quote-order', payload);
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _quote = result is Map ? Json.from(result) : null;
         _quoteLoading = false;
+        _phase = _Phase.results;
         if (_quote == null) {
-          _quoteError = 'Impossible de calculer l’estimation.';
+          _quoteError = 'Impossible de calculer l\'estimation.';
         }
       });
+      if (!_home) _proCardsAnim.forward(from: 0);
     } catch (error) {
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _quoteLoading = false;
         _quoteError = friendlyError(error);
+        _phase = _Phase.results;
       });
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Confirmation de commande (reste sur la même page)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Future<void> _confirmOrder() async {
+    final quote = _quote;
+    if (quote == null || _phase == _Phase.confirming) return;
+
+    // Vérifier que le devis n'est pas expiré
+    final expiresAt = DateTime.tryParse('${quote['expires_at']}');
+    if (expiresAt != null && !expiresAt.isAfter(DateTime.now())) {
+      setState(() {
+        _confirmError = 'Ce devis a expiré. Revenez en arrière pour relancer la recherche.';
+      });
+      return;
+    }
+
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _phase = _Phase.confirming;
+      _confirmError = null;
+    });
+
+    try {
+      final result = await app(context).repository.rpc(
+        'confirm_order',
+        {'p_quote': quote['id']},
+      );
+      if (!mounted) return;
+
+      final orderId = result is Map
+          ? result['id']?.toString()
+          : result?.toString();
+
+      if (orderId == null || orderId.isEmpty) {
+        setState(() {
+          _phase = _Phase.results;
+          _confirmError = 'Impossible de confirmer la commande. Réessayez.';
+        });
+        return;
+      }
+
+      // Succès — rester sur la carte, passer en mode dispatch
+      unawaited(EreaAudioService.play(EreaSound.orderConfirmed));
+      setState(() {
+        _orderId = orderId;
+        _phase = _Phase.dispatch;
+        _dispatchConfirmedAt = DateTime.now().toUtc();
+        _confirmError = null;
+      });
+      _startDispatchPolling(orderId);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.results;
+        _confirmError = friendlyError(error);
+      });
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Polling de commande après dispatch
+  // ─────────────────────────────────────────────────────────────────────────
+
+  void _startDispatchPolling(String orderId) {
+    _dispatchPollTimer?.cancel();
+    // Chargement immédiat puis toutes les 5 secondes
+    unawaited(_loadOrder(orderId));
+    _dispatchPollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _loadOrder(orderId),
+    );
+  }
+
+  Future<void> _loadOrder(String orderId) async {
+    try {
+      var order = (await app(context).repository.rows(
+        'orders',
+        field: 'id',
+        value: orderId,
+        limit: 1,
+      )).first;
+
+      // Rafraîchissement si en attente
+      if (order['status'] == 'pending') {
+        order = Json.from(
+          await app(context).repository.rpc(
+            'refresh_order',
+            {'p_order': orderId},
+          ) as Map,
+        );
+      }
+
+      if (!mounted) return;
+
+      final previousStatus = _dispatchOrder?['status']?.toString();
+      final newStatus = order['status']?.toString();
+
+      // Transition pending → accepted : son + basculer en mode tracking
+      if (previousStatus == 'pending' && newStatus == 'accepted') {
+        unawaited(EreaAudioService.play(EreaSound.offerAccepted));
+        _dispatchPollTimer?.cancel();
+        // Polling moins fréquent pour la géolocalisation en temps réel
+        _dispatchPollTimer = Timer.periodic(
+          const Duration(seconds: 6),
+          (_) => _loadOrder(orderId),
+        );
+        setState(() => _phase = _Phase.tracking);
+      }
+
+      // Transition vers completed
+      if (newStatus == 'completed' &&
+          previousStatus != 'completed') {
+        unawaited(EreaAudioService.play(EreaSound.completed));
+        _dispatchPollTimer?.cancel();
+      }
+
+      // Commande annulée (délai dépassé ou aucun pro disponible) —
+      // arrêter le polling et prévenir le client.
+      if (newStatus == 'cancelled' && previousStatus != 'cancelled') {
+        unawaited(EreaAudioService.play(EreaSound.expired));
+        _dispatchPollTimer?.cancel();
+      }
+
+      // Commande expirée (search_expires_at dépassé)
+      if (newStatus == 'pending') {
+        final expiresAt =
+            DateTime.tryParse('${order['search_expires_at']}')?.toUtc();
+        if (expiresAt != null && !expiresAt.isAfter(DateTime.now().toUtc())) {
+          unawaited(EreaAudioService.play(EreaSound.expired));
+          _dispatchPollTimer?.cancel();
+        }
+      }
+
+      setState(() => _dispatchOrder = order);
+
+      // Charger la position du pro si commande acceptée
+      if (newStatus == 'accepted' || newStatus == 'in_progress') {
+        unawaited(_loadProLocation(orderId));
+      }
+    } catch (_) {
+      // Polling silencieux — ne pas bloquer l'UI
+    }
+  }
+
+  Future<void> _loadProLocation(String orderId) async {
+    try {
+      final locations = await app(context).repository.rows(
+        'order_locations',
+        field: 'order_id',
+        value: orderId,
+        limit: 1,
+      );
+      if (!mounted || locations.isEmpty) return;
+      setState(() => _proLocation = locations.first);
+
+      // Animer la caméra sur la position du pro
+      final proLat = (locations.first['pro_lat'] as num?)?.toDouble();
+      final proLng = (locations.first['pro_lng'] as num?)?.toDouble();
+      if (proLat != null && proLng != null) {
+        _mapController?.animateCamera(
+          CameraUpdate.newLatLngZoom(LatLng(proLat, proLng), 15),
+        );
+      }
+    } catch (_) {}
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Annulation depuis le mode dispatch
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Future<void> _cancelDispatch() async {
+    final orderId = _orderId;
+    if (orderId == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final ok = await confirm(
+      context,
+      'Annuler la recherche ?',
+      'Votre demande sera annulée. Aucun frais ne sera prélevé.',
+      action: 'Annuler la demande',
+    );
+    if (!ok || !mounted) return;
+    try {
+      await app(context).repository.rpc(
+        'progress_order',
+        {'p_order': orderId, 'p_action': 'cancel'},
+      );
+    } catch (_) {}
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Navigation vers OrderPage (tracking complet)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  void _openFullTracking() {
+    final orderId = _orderId;
+    if (orderId == null) return;
+    _dispatchPollTimer?.cancel();
+    Navigator.of(context).pop();
+    // La navigation s'effectue depuis la page parente (home), OrderPage sera
+    // ouvert par AppController lors de la prochaine synchro.
+    open(context, OrderPage(orderId));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Résolution d'adresse
+  // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> _resolveAddress(LatLng point) async {
     try {
@@ -313,9 +624,7 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
       if (label.isNotEmpty) {
         setState(() => _address = label);
       }
-    } catch (_) {
-      // Le libellé de coordonnées sert de repli.
-    }
+    } catch (_) {}
   }
 
   String _displayAddress(LatLng point) {
@@ -323,6 +632,10 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     return 'Position GPS · ${point.latitude.toStringAsFixed(4)}, '
         '${point.longitude.toStringAsFixed(4)}';
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Sélection d'un salon
+  // ─────────────────────────────────────────────────────────────────────────
 
   void _selectSalon(Json salon, LatLng point) {
     if (!_salonSelectable(salon)) return;
@@ -343,7 +656,114 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     unawaited(_fetchQuote(point, serial, salon: salon));
   }
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // Marqueurs custom (avatars circulaires des pros)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Future<void> _buildCustomMarkers(List<Json> markers) async {
+    for (var i = 0; i < markers.length; i++) {
+      final marker = markers[i];
+      final initial = marker['initial']?.toString() ?? '?';
+      final key = 'pro-$i-$initial';
+      if (_customMarkers.containsKey(key)) continue;
+      try {
+        final descriptor = await _buildAvatarBitmap(initial: initial);
+        if (mounted) {
+          setState(() => _customMarkers[key] = descriptor);
+        }
+      } catch (_) {}
+      // Délai staggeré : effet pop progressif
+      await Future.delayed(const Duration(milliseconds: 120));
+    }
+  }
+
+  /// Dessine un avatar circulaire en off-screen et retourne un BitmapDescriptor.
+  Future<BitmapDescriptor> _buildAvatarBitmap({
+    required String initial,
+    double size = 60,
+  }) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const color = ReaColors.yellow;
+
+    // Ombre portée
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawCircle(Offset(size / 2, size / 2 + 2), size / 2, shadowPaint);
+
+    // Cercle de fond blanc (bordure)
+    canvas.drawCircle(
+      Offset(size / 2, size / 2),
+      size / 2,
+      Paint()..color = Colors.white,
+    );
+
+    // Cercle intérieur couleur eREA
+    canvas.drawCircle(
+      Offset(size / 2, size / 2),
+      size / 2 - 2.5,
+      Paint()..color = color,
+    );
+
+    // Initiale centrée
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: initial,
+        style: TextStyle(
+          color: ReaColors.black,
+          fontSize: size * 0.36,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(
+        (size - textPainter.width) / 2,
+        (size - textPainter.height) / 2,
+      ),
+    );
+
+    // Pastille verte "online"
+    final greenPaint = Paint()..color = ReaColors.success;
+    final borderPaint = Paint()..color = Colors.white;
+    final dotX = size * 0.76;
+    final dotY = size * 0.76;
+    canvas.drawCircle(Offset(dotX, dotY), 7.5, borderPaint);
+    canvas.drawCircle(Offset(dotX, dotY), 5.5, greenPaint);
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size.toInt(), size.toInt());
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List());
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Marqueurs Google Maps
+  // ─────────────────────────────────────────────────────────────────────────
+
   Set<Marker> get _markers {
+    // Mode dispatch/tracking : afficher uniquement le marqueur du pro
+    if (_phase == _Phase.dispatch || _phase == _Phase.tracking) {
+      final proLat = (_proLocation?['pro_lat'] as num?)?.toDouble();
+      final proLng = (_proLocation?['pro_lng'] as num?)?.toDouble();
+      if (proLat != null && proLng != null) {
+        return {
+          Marker(
+            markerId: const MarkerId('pro-live'),
+            position: LatLng(proLat, proLng),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueAzure,
+            ),
+          ),
+        };
+      }
+      return {};
+    }
+
     if (_home) {
       return {
         for (var i = 0; i < _providerMarkers.length; i++)
@@ -353,13 +773,15 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
               (_providerMarkers[i]['lat'] as num?)?.toDouble() ?? 0,
               (_providerMarkers[i]['lng'] as num?)?.toDouble() ?? 0,
             ),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueYellow,
-            ),
-            alpha: 0.85,
+            icon: _customMarkers['pro-$i-${_providerMarkers[i]['initial'] ?? '?'}'] ??
+                BitmapDescriptor.defaultMarkerWithHue(
+                  BitmapDescriptor.hueYellow,
+                ),
+            alpha: 0.92,
           ),
       };
     }
+
     return {
       for (var i = 0; i < _salons.length; i++)
         Marker(
@@ -377,8 +799,10 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     };
   }
 
-  Set<Circle> get _circles => {
-    if (_center != null)
+  Set<Circle> get _circles {
+    if (_phase == _Phase.dispatch || _phase == _Phase.tracking) return {};
+    if (_center == null) return {};
+    return {
       Circle(
         circleId: const CircleId('search-radius'),
         center: _center!,
@@ -387,7 +811,12 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
         strokeColor: ReaColors.yellow.withValues(alpha: 0.7),
         strokeWidth: 2,
       ),
-  };
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Build principal
+  // ─────────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +826,7 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
       backgroundColor: const Color(0xFFE8EEF5),
       body: Stack(
         children: [
+          // ── Carte ──────────────────────────────────────────────────────
           Positioned.fill(
             child: _mapsEnabled
                 ? GoogleMap(
@@ -434,340 +864,121 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
                     },
                   ),
           ),
-          IgnorePointer(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 36),
-                child: Icon(
-                  Icons.location_on,
-                  size: 48,
-                  color: ReaColors.yellow,
-                  shadows: const [
-                    Shadow(color: Colors.black45, blurRadius: 10),
-                  ],
+
+          // ── Épingle centre (mode recherche seulement) ──────────────────
+          if (_phase != _Phase.dispatch && _phase != _Phase.tracking)
+            IgnorePointer(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 36),
+                  child: Icon(
+                    Icons.location_on,
+                    size: 48,
+                    color: ReaColors.yellow,
+                    shadows: const [
+                      Shadow(color: Colors.black45, blurRadius: 10),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+
+          // ── Barre supérieure ───────────────────────────────────────────
           _TopBar(
             service: serviceName(widget.service),
             mode: _home ? 'À domicile' : 'Au salon',
             onBack: () => Navigator.of(context).pop(),
           ),
-          Positioned(
-            right: 16,
-            top: MediaQuery.of(context).padding.top + 82,
-            child: _RoundButton(
-              icon: _locating ? Icons.my_location : Icons.gps_fixed,
-              tooltip: 'Ma position',
-              onPressed: _locating ? null : _locate,
+
+          // ── Bouton GPS (caché en dispatch/tracking) ────────────────────
+          if (_phase != _Phase.dispatch && _phase != _Phase.tracking)
+            Positioned(
+              right: 16,
+              top: MediaQuery.of(context).padding.top + 82,
+              child: _RoundButton(
+                icon: _locating ? Icons.my_location : Icons.gps_fixed,
+                tooltip: 'Ma position',
+                onPressed: _locating ? null : _locate,
+              ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: MediaQuery.sizeOf(context).height * 0.44,
-            child: _sheet(center),
+
+          // ── Bottom sheet draggable ─────────────────────────────────────
+          DraggableScrollableSheet(
+            initialChildSize: _phase == _Phase.dispatch ||
+                    _phase == _Phase.tracking
+                ? 0.36
+                : 0.44,
+            minChildSize: 0.14,
+            maxChildSize: 0.85,
+            snap: true,
+            snapSizes: const [0.14, 0.44, 0.75],
+            builder: (context, scrollController) {
+              return _BottomSheet(
+                scrollController: scrollController,
+                child: _sheetContent(center),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _sheet(LatLng center) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 24,
-            offset: Offset(0, -4),
-          ),
-        ],
-      ),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-        children: [
-          Center(
-            child: Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF7F4EC),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Text(
-                  widget.currency,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _home ? 'Recherche autour de vous' : 'Salons autour de vous',
-                  style: const TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (_searching || _quoteLoading)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.my_location, size: 14, color: _accentInk),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _locating
-                      ? 'Détection de votre position…'
-                      : _displayAddress(center),
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    height: 1.35,
-                    color: ReaColors.textMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (_locationError != null) ...[
-            const SizedBox(height: 10),
-            _Notice(
-              icon: Icons.location_off_outlined,
-              color: ReaColors.warning,
-              text: _locationError!,
-              action: 'Réessayer',
-              onAction: _locating ? null : _locate,
-            ),
-          ],
-          if (_manualPosition && _locationError == null) ...[
-            const SizedBox(height: 10),
-            const _Notice(
-              icon: Icons.touch_app_outlined,
-              color: ReaColors.info,
-              text: 'Déplacez la carte pour ajuster votre position. La recherche se met à jour automatiquement.',
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (_searchError != null)
-            _EmptyResult(
-              message: _searchError!,
-              onRetry: _locating ? null : _search,
-            )
-          else if (_searching)
-            const _Searching()
-          else if (_manualPosition && _lastSearched == null)
-            _EmptyResult(
-              message: 'Déplacez la carte pour choisir votre position, puis la recherche démarrera.',
-              onRetry: null,
-            )
-          else if (_home)
-            _homeResults(center)
-          else
-            _salonResults(center),
-          if (!_home && _salons.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _estimateSection(),
-          ],
-          const SizedBox(height: 8),
-          const Text(
-            'Paiement en espèces à la fin · Prix confirmé avant la commande',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              color: ReaColors.textSubtle,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // ─────────────────────────────────────────────────────────────────────────
+  // Contenu du bottom sheet selon la phase
+  // ─────────────────────────────────────────────────────────────────────────
 
-  Widget _homeResults(LatLng center) {
-    if (_providerCount == 0) {
-      return _EmptyResult(
-        message:
-            _searchError ??
-            'Aucun professionnel disponible dans cette zone pour le moment.',
-        onRetry: _search,
-      );
+  Widget _sheetContent(LatLng center) {
+    switch (_phase) {
+      case _Phase.dispatch:
+        return _DispatchView(
+          order: _dispatchOrder,
+          confirmedAt: _dispatchConfirmedAt,
+          onCancel: _cancelDispatch,
+          onViewOrder: _openFullTracking,
+        );
+      case _Phase.tracking:
+        return _TrackingView(
+          order: _dispatchOrder,
+          proLocation: _proLocation,
+          onViewOrder: _openFullTracking,
+        );
+      default:
+        return _SearchView(
+          center: center,
+          home: _home,
+          currency: widget.currency,
+          locating: _locating,
+          searching: _searching,
+          quoteLoading: _quoteLoading,
+          manualPosition: _manualPosition,
+          lastSearched: _lastSearched,
+          address: _displayAddress(center),
+          locationError: _locationError,
+          searchError: _searchError,
+          quoteError: _quoteError,
+          confirmError: _confirmError,
+          providerCount: _providerCount,
+          providerMarkers: _providerMarkers,
+          minPrice: _minPrice,
+          maxPrice: _maxPrice,
+          salons: _salons,
+          selectedSalon: _selectedSalon,
+          quote: _quote,
+          phase: _phase,
+          onLocate: _locating ? null : _locate,
+          onSearch: _search,
+          onSelectSalon: (salon) => _selectSalon(salon, center),
+          onConfirm: _phase == _Phase.results && _quote != null
+              ? _confirmOrder
+              : null,
+        );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          '$_providerCount professionnel${_providerCount > 1 ? 's' : ''} '
-          'disponible${_providerCount > 1 ? 's' : ''} autour de vous',
-          style: const TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: ReaColors.black,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Les artisans sont contactés automatiquement selon leur proximité.',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            height: 1.4,
-            color: ReaColors.textMuted,
-          ),
-        ),
-        const SizedBox(height: 14),
-        _estimateSection(),
-      ],
-    );
   }
 
-  Widget _salonResults(LatLng center) {
-    if (_salons.isEmpty) {
-      return _EmptyResult(
-        message:
-            'Aucun salon disponible pour cette prestation dans cette devise.',
-        onRetry: _search,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!_salons.any(_salonSelectable)) ...[
-          const _Notice(
-            icon: Icons.schedule_outlined,
-            color: ReaColors.warning,
-            text: 'Aucun salon ouvert et disponible à cette heure. Les salons proches restent visibles ci-dessous.',
-          ),
-          const SizedBox(height: 10),
-        ],
-        for (var i = 0; i < _salons.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          _SalonTile(
-            salon: _salons[i],
-            currency: widget.currency,
-            selected: _selectedSalon?['id'] == _salons[i]['id'],
-            onTap: () => _selectSalon(_salons[i], center),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _estimateSection() {
-    if (_quoteLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: 10),
-            Text(
-              'Calcul de l’estimation…',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                color: ReaColors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    if (_quoteError != null) {
-      return _EmptyResult(message: _quoteError!, onRetry: _search);
-    }
-    final quote = _quote;
-    if (quote == null) return const SizedBox.shrink();
-
-    final distance = (quote['distance_km'] as num?)?.toDouble() ?? 0;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F4EC),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'ESTIMATION',
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-              color: _accentInk,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            money(quote['total'], widget.currency),
-            style: const TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: ReaColors.black,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            distance > 0
-                ? '${distance.toStringAsFixed(1)} km · ${_home ? 'déplacement inclus' : 'salon sélectionné'}'
-                : 'Prix de la prestation au salon',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11.5,
-              color: ReaColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ReaButton(
-            label: tr('Continuer'),
-            icon: Icons.arrow_forward_rounded,
-            height: 48,
-            onPressed: () => open(context, QuotePage(quote)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  double _distance(LatLng a, LatLng b) =>
-      _distanceKm(a.latitude, a.longitude, b.latitude, b.longitude);
+  // ─────────────────────────────────────────────────────────────────────────
+  // Helpers géographiques
+  // ─────────────────────────────────────────────────────────────────────────
 
   double _distanceKm(double lat1, double lng1, double lat2, double lng2) {
     const earth = 6371.0;
@@ -814,6 +1025,1245 @@ class _EstimateMapPageState extends State<EstimateMapPage> {
     return _salonOpenNow(salon) != false;
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _BottomSheet — conteneur DraggableScrollableSheet stylisé
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _BottomSheet extends StatelessWidget {
+  final ScrollController scrollController;
+  final Widget child;
+
+  const _BottomSheet({
+    required this.scrollController,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black26,
+            blurRadius: 24,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      child: ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+        children: [
+          // Drag handle
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE5E7EB),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _SearchView — phase recherche + résultats + confirmation
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SearchView extends StatelessWidget {
+  final LatLng center;
+  final bool home;
+  final String currency;
+  final bool locating;
+  final bool searching;
+  final bool quoteLoading;
+  final bool manualPosition;
+  final LatLng? lastSearched;
+  final String address;
+  final String? locationError;
+  final String? searchError;
+  final String? quoteError;
+  final String? confirmError;
+  final int providerCount;
+  final List<Json> providerMarkers;
+  final double minPrice;
+  final double maxPrice;
+  final List<Json> salons;
+  final Json? selectedSalon;
+  final Json? quote;
+  final _Phase phase;
+  final VoidCallback? onLocate;
+  final Future<void> Function() onSearch;
+  final void Function(Json) onSelectSalon;
+  final VoidCallback? onConfirm;
+
+  const _SearchView({
+    required this.center,
+    required this.home,
+    required this.currency,
+    required this.locating,
+    required this.searching,
+    required this.quoteLoading,
+    required this.manualPosition,
+    required this.lastSearched,
+    required this.address,
+    required this.locationError,
+    required this.searchError,
+    required this.quoteError,
+    required this.confirmError,
+    required this.providerCount,
+    required this.providerMarkers,
+    required this.minPrice,
+    required this.maxPrice,
+    required this.salons,
+    required this.selectedSalon,
+    required this.quote,
+    required this.phase,
+    required this.onLocate,
+    required this.onSearch,
+    required this.onSelectSalon,
+    required this.onConfirm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // En-tête
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F4EC),
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                currency,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                home ? 'Professionnels autour de vous' : 'Salons autour de vous',
+                style: const TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (searching || quoteLoading)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Adresse
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.my_location, size: 14, color: Color(0xFF7A5200)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                locating ? 'Détection de votre position…' : address,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  height: 1.35,
+                  color: ReaColors.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
+        // Erreur GPS
+        if (locationError != null) ...[
+          const SizedBox(height: 10),
+          _Notice(
+            icon: Icons.location_off_outlined,
+            color: ReaColors.warning,
+            text: locationError!,
+            action: 'Réessayer',
+            onAction: onLocate,
+          ),
+        ],
+        // Position manuelle
+        if (manualPosition && locationError == null) ...[
+          const SizedBox(height: 10),
+          const _Notice(
+            icon: Icons.touch_app_outlined,
+            color: ReaColors.info,
+            text:
+                'Déplacez la carte pour ajuster votre position. La recherche se met à jour automatiquement.',
+          ),
+        ],
+        const SizedBox(height: 16),
+        // Contenu principal
+        if (searchError != null)
+          _EmptyResult(message: searchError!, onRetry: onSearch)
+        else if (searching)
+          const _Searching()
+        else if (manualPosition && lastSearched == null)
+          _EmptyResult(
+            message:
+                'Déplacez la carte pour choisir votre position, puis la recherche démarrera.',
+            onRetry: null,
+          )
+        else if (home)
+          _HomeResults(
+            providerCount: providerCount,
+            providerMarkers: providerMarkers,
+            minPrice: minPrice,
+            maxPrice: maxPrice,
+            currency: currency,
+            quote: quote,
+            quoteLoading: quoteLoading,
+            quoteError: quoteError,
+            confirmError: confirmError,
+            onConfirm: onConfirm,
+            onRetry: onSearch,
+            phase: phase,
+          )
+        else
+          _SalonResults(
+            salons: salons,
+            currency: currency,
+            selectedSalon: selectedSalon,
+            onSelectSalon: onSelectSalon,
+            onRetry: onSearch,
+          ),
+        // Résumé salon + confirmation
+        if (!home && salons.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _SalonEstimateSection(
+            quote: quote,
+            quoteLoading: quoteLoading,
+            quoteError: quoteError,
+            confirmError: confirmError,
+            currency: currency,
+            onConfirm: onConfirm,
+            onRetry: onSearch,
+            phase: phase,
+          ),
+        ],
+        const SizedBox(height: 10),
+        const Text(
+          'Paiement en espèces à la fin · Prix confirmé avant la commande',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 11,
+            color: ReaColors.textSubtle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HomeResults — résultats mode domicile avec fourchette + cartes pros
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _HomeResults extends StatelessWidget {
+  final int providerCount;
+  final List<Json> providerMarkers;
+  final double minPrice;
+  final double maxPrice;
+  final String currency;
+  final Json? quote;
+  final bool quoteLoading;
+  final String? quoteError;
+  final String? confirmError;
+  final VoidCallback? onConfirm;
+  final Future<void> Function() onRetry;
+  final _Phase phase;
+
+  const _HomeResults({
+    required this.providerCount,
+    required this.providerMarkers,
+    required this.minPrice,
+    required this.maxPrice,
+    required this.currency,
+    required this.quote,
+    required this.quoteLoading,
+    required this.quoteError,
+    required this.confirmError,
+    required this.onConfirm,
+    required this.onRetry,
+    required this.phase,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (providerCount == 0) {
+      return _EmptyResult(
+        message: 'Aucun professionnel disponible dans cette zone pour le moment.',
+        onRetry: onRetry,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '$providerCount professionnel${providerCount > 1 ? 's' : ''} '
+          'disponible${providerCount > 1 ? 's' : ''} autour de vous',
+          style: const TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: ReaColors.black,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Les artisans sont contactés automatiquement selon leur proximité.',
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12,
+            height: 1.4,
+            color: ReaColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Cartes de profil des pros en scroll horizontal
+        if (providerMarkers.isNotEmpty)
+          _ProCardsRow(markers: providerMarkers, currency: currency),
+        const SizedBox(height: 14),
+        // Fourchette de prix ou devis
+        _PriceRangeSection(
+          minPrice: minPrice,
+          maxPrice: maxPrice,
+          quote: quote,
+          quoteLoading: quoteLoading,
+          quoteError: quoteError,
+          confirmError: confirmError,
+          currency: currency,
+          onConfirm: onConfirm,
+          onRetry: onRetry,
+          phase: phase,
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _ProCardsRow — scroll horizontal des profils pros
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ProCardsRow extends StatelessWidget {
+  final List<Json> markers;
+  final String currency;
+
+  const _ProCardsRow({required this.markers, required this.currency});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 100,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: markers.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final m = markers[i];
+          final initial = m['initial']?.toString() ?? '?';
+          final firstName = m['first_name']?.toString() ?? 'Pro';
+          final rating = (m['rating'] as num?)?.toDouble();
+          final distKm = (m['distance_km'] as num?)?.toDouble() ?? 0;
+          final basePrice = (m['base_price'] as num?)?.toDouble() ?? 0;
+
+          return _ProCard(
+            initial: initial,
+            firstName: firstName,
+            rating: rating,
+            distKm: distKm,
+            basePrice: basePrice,
+            currency: currency,
+            delay: i * 80,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ProCard extends StatefulWidget {
+  final String initial;
+  final String firstName;
+  final double? rating;
+  final double distKm;
+  final double basePrice;
+  final String currency;
+  final int delay;
+
+  const _ProCard({
+    required this.initial,
+    required this.firstName,
+    required this.rating,
+    required this.distKm,
+    required this.basePrice,
+    required this.currency,
+    required this.delay,
+  });
+
+  @override
+  State<_ProCard> createState() => _ProCardState();
+}
+
+class _ProCardState extends State<_ProCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut),
+    );
+    _fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
+    );
+    // Démarrer l'animation après le délai staggeré
+    Future.delayed(Duration(milliseconds: widget.delay), () {
+      if (mounted) _ctrl.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fade,
+      child: ScaleTransition(
+        scale: _scale,
+        child: Container(
+          width: 82,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF8E1),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: ReaColors.yellow.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Avatar circulaire
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: ReaColors.yellow,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: ReaColors.yellow.withValues(alpha: 0.4),
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    widget.initial,
+                    style: const TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: ReaColors.black,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              // Prénom
+              Text(
+                widget.firstName.isNotEmpty ? widget.firstName : 'Pro',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: ReaColors.black,
+                ),
+              ),
+              const SizedBox(height: 2),
+              // Note ou distance
+              if (widget.rating != null)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.star_rounded, size: 10, color: Color(0xFFF59E0B)),
+                    const SizedBox(width: 2),
+                    Text(
+                      widget.rating!.toStringAsFixed(1),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: ReaColors.textMuted,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  '${widget.distKm.toStringAsFixed(1)} km',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 9.5,
+                    color: ReaColors.textMuted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _PriceRangeSection — fourchette de prix + bouton Confirmer
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _PriceRangeSection extends StatelessWidget {
+  final double minPrice;
+  final double maxPrice;
+  final Json? quote;
+  final bool quoteLoading;
+  final String? quoteError;
+  final String? confirmError;
+  final String currency;
+  final VoidCallback? onConfirm;
+  final Future<void> Function() onRetry;
+  final _Phase phase;
+
+  const _PriceRangeSection({
+    required this.minPrice,
+    required this.maxPrice,
+    required this.quote,
+    required this.quoteLoading,
+    required this.quoteError,
+    required this.confirmError,
+    required this.currency,
+    required this.onConfirm,
+    required this.onRetry,
+    required this.phase,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (quoteLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text(
+              'Calcul de l\'estimation…',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                color: ReaColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (quoteError != null) {
+      return _EmptyResult(message: quoteError!, onRetry: onRetry);
+    }
+    if (quote == null) return const SizedBox.shrink();
+
+    // Fourchette : si minPrice == maxPrice, montrer prix fixe ; sinon fourchette
+    final showRange = maxPrice > 0 && maxPrice != minPrice;
+    final rangeText = showRange
+        ? 'Entre ${money(minPrice, currency)} et ${money(maxPrice, currency)}'
+        : quote != null
+            ? money(quote!['total'], currency)
+            : '—';
+
+    final isConfirming = phase == _Phase.confirming;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F4EC),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'ESTIMATION',
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                    color: Color(0xFF7A5200),
+                  ),
+                ),
+              ),
+              if (showRange)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: ReaColors.yellow.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${(quote!['distance_km'] as num?)?.toStringAsFixed(1) ?? '0'} km',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF7A5200),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            rangeText,
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: showRange ? 18.0 : 26.0,
+              fontWeight: FontWeight.w800,
+              color: ReaColors.black,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            showRange
+                ? 'Prix selon le professionnel sélectionné + déplacement'
+                : 'Déplacement inclus · prestataire le plus proche',
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11.5,
+              color: ReaColors.textMuted,
+            ),
+          ),
+          if (confirmError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              confirmError!,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: ReaColors.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          ReaButton(
+            label: isConfirming
+                ? tr('Confirmation en cours…')
+                : tr('Confirmer la commande'),
+            icon: isConfirming ? null : Icons.check_circle_outline,
+            isLoading: isConfirming,
+            onPressed: isConfirming ? null : onConfirm,
+            height: 52,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Annulation gratuite · Paiement en espèces à la fin',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 10.5,
+              color: ReaColors.textSubtle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _SalonResults — liste des salons
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SalonResults extends StatelessWidget {
+  final List<Json> salons;
+  final String currency;
+  final Json? selectedSalon;
+  final void Function(Json) onSelectSalon;
+  final Future<void> Function() onRetry;
+
+  const _SalonResults({
+    required this.salons,
+    required this.currency,
+    required this.selectedSalon,
+    required this.onSelectSalon,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (salons.isEmpty) {
+      return _EmptyResult(
+        message: 'Aucun salon disponible pour cette prestation dans cette devise.',
+        onRetry: onRetry,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!salons.any((s) => s['available'] == true && s['_open_now'] != false)) ...[
+          const _Notice(
+            icon: Icons.schedule_outlined,
+            color: ReaColors.warning,
+            text:
+                'Aucun salon ouvert et disponible à cette heure. Les salons proches restent visibles ci-dessous.',
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (var i = 0; i < salons.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _SalonTile(
+            salon: salons[i],
+            currency: currency,
+            selected: selectedSalon?['id'] == salons[i]['id'],
+            onTap: () => onSelectSalon(salons[i]),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _SalonEstimateSection — devis salon + confirmation
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SalonEstimateSection extends StatelessWidget {
+  final Json? quote;
+  final bool quoteLoading;
+  final String? quoteError;
+  final String? confirmError;
+  final String currency;
+  final VoidCallback? onConfirm;
+  final Future<void> Function() onRetry;
+  final _Phase phase;
+
+  const _SalonEstimateSection({
+    required this.quote,
+    required this.quoteLoading,
+    required this.quoteError,
+    required this.confirmError,
+    required this.currency,
+    required this.onConfirm,
+    required this.onRetry,
+    required this.phase,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (quoteLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text('Calcul de l\'estimation…',
+                style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: ReaColors.textMuted)),
+          ],
+        ),
+      );
+    }
+    if (quoteError != null) {
+      return _EmptyResult(message: quoteError!, onRetry: onRetry);
+    }
+    if (quote == null) return const SizedBox.shrink();
+
+    final isConfirming = phase == _Phase.confirming;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F4EC),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'ESTIMATION',
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+              color: Color(0xFF7A5200),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            money(quote!['total'], currency),
+            style: const TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: ReaColors.black,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Prix de la prestation au salon',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11.5,
+              color: ReaColors.textMuted,
+            ),
+          ),
+          if (confirmError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              confirmError!,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: ReaColors.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          ReaButton(
+            label: isConfirming
+                ? tr('Confirmation en cours…')
+                : tr('Confirmer la commande'),
+            icon: isConfirming ? null : Icons.check_circle_outline,
+            isLoading: isConfirming,
+            onPressed: isConfirming ? null : onConfirm,
+            height: 52,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _DispatchView — compte à rebours actif après confirmation
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DispatchView extends StatelessWidget {
+  final Json? order;
+  final DateTime? confirmedAt;
+  final VoidCallback onCancel;
+  final VoidCallback onViewOrder;
+
+  const _DispatchView({
+    required this.order,
+    required this.confirmedAt,
+    required this.onCancel,
+    required this.onViewOrder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final expiresAt =
+        DateTime.tryParse('${order?['search_expires_at'] ?? ''}')?.toUtc();
+    final remaining = expiresAt != null
+        ? expiresAt.difference(DateTime.now().toUtc()).inSeconds.clamp(0, 600)
+        : 0;
+    final cancelled = order?['status']?.toString() == 'cancelled';
+    final expired = cancelled || (remaining <= 0 && expiresAt != null);
+    // Fenêtre totale du dispatch : dérivée de search_expires_at (source de
+    // vérité serveur), avec repli 90 s si l'instant de confirmation est
+    // inconnu (ex. reprise après redémarrage).
+    final confirmed = confirmedAt;
+    final totalSeconds = confirmed != null && expiresAt != null
+        ? expiresAt.difference(confirmed).inSeconds.clamp(1, 600).toInt()
+        : 90;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'RECHERCHE EN COURS',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.1,
+            color: Color(0xFF7A5200),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          expired
+              ? 'Aucun professionnel n\'a répondu dans le délai.'
+              : 'Votre demande est envoyée aux professionnels proches.',
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12.5,
+            height: 1.4,
+            color: ReaColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 20),
+        // Compte à rebours circulaire centré
+        if (expiresAt != null)
+          Center(
+            child: _CountdownRing(
+              expiresAt: expiresAt,
+              totalSeconds: totalSeconds,
+            ),
+          ),
+        const SizedBox(height: 16),
+        if (!expired) ...[
+          // Avatars en attente (pulsation)
+          _PulsingDots(),
+          const SizedBox(height: 20),
+        ],
+        if (!expired)
+          ReaButton(
+            label: tr('Annuler la recherche'),
+            isSecondary: true,
+            onPressed: onCancel,
+            height: 48,
+          )
+        else ...[
+          ReaButton(
+            label: tr('Voir la commande'),
+            icon: Icons.info_outline_rounded,
+            onPressed: onViewOrder,
+            height: 48,
+          ),
+          const SizedBox(height: 8),
+          ReaButton(
+            label: tr('Fermer'),
+            isSecondary: true,
+            onPressed: onCancel,
+            height: 44,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _TrackingView — le pro est en route
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _TrackingView extends StatelessWidget {
+  final Json? order;
+  final Json? proLocation;
+  final VoidCallback onViewOrder;
+
+  const _TrackingView({
+    required this.order,
+    required this.proLocation,
+    required this.onViewOrder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final status = order?['status']?.toString() ?? 'accepted';
+    final arrived = order?['arrived_at'] != null;
+
+    String title;
+    String subtitle;
+    IconData icon;
+    Color color;
+
+    if (arrived) {
+      title = 'Votre professionnel est arrivé !';
+      subtitle = 'Il vous attend sur place. Vous pouvez le contacter.';
+      icon = Icons.location_on_rounded;
+      color = ReaColors.success;
+    } else if (status == 'in_progress') {
+      title = 'Prestation en cours';
+      subtitle = 'Profitez de votre moment. Paiement en espèces à la fin.';
+      icon = Icons.auto_awesome_rounded;
+      color = ReaColors.black;
+    } else {
+      title = 'Votre professionnel est en route !';
+      subtitle = 'Suivez-le en direct sur la carte.';
+      icon = Icons.directions_car_filled_rounded;
+      color = ReaColors.info;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(title),
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: ReaColors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr(subtitle),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        height: 1.35,
+                        color: ReaColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        ReaButton(
+          label: tr('Voir le suivi complet'),
+          icon: Icons.open_in_new_rounded,
+          onPressed: onViewOrder,
+          height: 52,
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _CountdownRing — compte à rebours circulaire animé
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _CountdownRing extends StatefulWidget {
+  final DateTime expiresAt;
+  final int totalSeconds;
+
+  const _CountdownRing({
+    required this.expiresAt,
+    required this.totalSeconds,
+  });
+
+  @override
+  State<_CountdownRing> createState() => _CountdownRingState();
+}
+
+class _CountdownRingState extends State<_CountdownRing> {
+  Timer? _timer;
+  int _remaining = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _remaining = _calc();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final r = _calc();
+      setState(() => _remaining = r);
+      // Son tick pour les 10 dernières secondes
+      if (r <= 10 && r > 0 && r % 2 == 0) {
+        unawaited(EreaAudioService.play(EreaSound.countdown));
+      }
+    });
+  }
+
+  int _calc() {
+    final diff = widget.expiresAt.difference(DateTime.now().toUtc()).inSeconds;
+    return diff.clamp(0, widget.totalSeconds);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = widget.totalSeconds > 0
+        ? _remaining / widget.totalSeconds
+        : 0.0;
+    final isUrgent = _remaining <= 10;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: progress + 0.001, end: progress),
+      duration: const Duration(milliseconds: 900),
+      builder: (context, value, _) {
+        return SizedBox(
+          width: 100,
+          height: 100,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: value.clamp(0.0, 1.0),
+                  strokeWidth: 6,
+                  backgroundColor: const Color(0xFFE5E7EB),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    isUrgent ? ReaColors.error : ReaColors.yellow,
+                  ),
+                  strokeCap: StrokeCap.round,
+                ),
+              ),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${_remaining ~/ 60}:${(_remaining % 60).toString().padLeft(2, '0')}',
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: isUrgent ? ReaColors.error : ReaColors.black,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _PulsingDots — trois points animés (attente)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _PulsingDots extends StatefulWidget {
+  @override
+  State<_PulsingDots> createState() => _PulsingDotsState();
+}
+
+class _PulsingDotsState extends State<_PulsingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(3, (i) {
+        return AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) {
+            final phase = (_ctrl.value - i * 0.15).clamp(0.0, 1.0);
+            final scale = 0.6 + 0.4 * math.sin(phase * math.pi);
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Transform.scale(
+                scale: scale,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(
+                    color: ReaColors.yellow,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      }),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Widgets privés existants (conservés intacts)
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _TopBar extends StatelessWidget {
   final String service;
@@ -935,7 +2385,7 @@ class _Notice extends StatelessWidget {
           Expanded(
             child: Text(
               tr(text),
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
                 height: 1.35,
@@ -997,7 +2447,7 @@ class _Searching extends StatelessWidget {
 
 class _EmptyResult extends StatelessWidget {
   final String message;
-  final VoidCallback? onRetry;
+  final dynamic onRetry; // VoidCallback | Future<void> Function()
 
   const _EmptyResult({required this.message, required this.onRetry});
 
@@ -1030,7 +2480,11 @@ class _EmptyResult extends StatelessWidget {
           if (onRetry != null) ...[
             const SizedBox(height: 6),
             TextButton(
-              onPressed: onRetry,
+              onPressed: () {
+                final r = onRetry;
+                if (r is VoidCallback) r();
+                if (r is Future<void> Function()) unawaited(r());
+              },
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(0, 36),
@@ -1081,9 +2535,7 @@ class _SalonTile extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected
-                    ? ReaColors.yellow
-                    : _EstimateMapPageState._hairline,
+                color: selected ? ReaColors.yellow : const Color(0xFFE8E4DA),
                 width: selected ? 1.5 : 1,
               ),
             ),
@@ -1099,7 +2551,7 @@ class _SalonTile extends StatelessWidget {
                   child: const Icon(
                     Icons.storefront_outlined,
                     size: 21,
-                    color: _EstimateMapPageState._accentInk,
+                    color: Color(0xFF7A5200),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1134,16 +2586,17 @@ class _SalonTile extends StatelessWidget {
                             label: open == null
                                 ? 'Horaires inconnus'
                                 : open
-                                ? 'Ouvert'
-                                : 'Fermé',
+                                    ? 'Ouvert'
+                                    : 'Fermé',
                             color: open == null
                                 ? ReaColors.textMuted
                                 : open
-                                ? ReaColors.success
-                                : ReaColors.error,
+                                    ? ReaColors.success
+                                    : ReaColors.error,
                           ),
                           _MiniBadge(
-                            label: available ? 'Disponible' : 'Indisponible',
+                            label:
+                                available ? 'Disponible' : 'Indisponible',
                             color: available
                                 ? ReaColors.success
                                 : ReaColors.textMuted,

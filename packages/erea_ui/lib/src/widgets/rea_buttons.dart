@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/rea_colors.dart';
 import '../theme/rea_text_styles.dart';
@@ -63,6 +64,7 @@ class _ReaButtonState extends State<ReaButton>
   void _onTapDown(TapDownDetails _) {
     if (widget.onPressed != null && !widget.isLoading) {
       _controller.forward();
+      HapticFeedback.lightImpact();
     }
   }
 

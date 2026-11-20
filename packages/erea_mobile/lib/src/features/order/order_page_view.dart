@@ -1,11 +1,13 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../client_pages.dart';
 import '../../common_pages.dart';
+import '../../core/audio_service.dart';
 import '../../domain.dart';
 import '../../ui.dart';
 import 'cancel_page.dart';
@@ -27,6 +29,7 @@ class _OrderPageState extends State<OrderPage> {
 
   late final OrderController controller;
   Timer? _ticker;
+  String? _lastStatus; // pour détecter les changements et jouer les sons
 
   @override
   void initState() {
@@ -95,6 +98,19 @@ class _OrderPageState extends State<OrderPage> {
         }
 
         final status = '${order['status']}';
+
+        // ── Détection changement de statut → sons + haptic ─────────────────
+        if (_lastStatus != null && _lastStatus != status) {
+          if (_lastStatus == 'pending' && status == 'accepted') {
+            unawaited(EreaAudioService.play(EreaSound.offerAccepted));
+            HapticFeedback.heavyImpact();
+          } else if (status == 'completed') {
+            unawaited(EreaAudioService.play(EreaSound.completed));
+            HapticFeedback.mediumImpact();
+          }
+        }
+        // ignore: prefer_conditional_assignment
+        _lastStatus = status;
         final expiresAt = DateTime.tryParse('${order['search_expires_at']}')
             ?.toUtc();
         final searchExpired =
@@ -706,7 +722,7 @@ class _ContactCard extends StatelessWidget {
   }
 }
 
-class _LiveMap extends StatelessWidget {
+class _LiveMap extends StatefulWidget {
   final Json order;
   final Json? location;
   final Json? salon;
@@ -722,23 +738,75 @@ class _LiveMap extends StatelessWidget {
   });
 
   @override
+  State<_LiveMap> createState() => _LiveMapState();
+}
+
+class _LiveMapState extends State<_LiveMap> {
+  double? _prevProLat;
+  double? _prevProLng;
+
+  @override
+  void didUpdateWidget(covariant _LiveMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldLat = (oldWidget.location?['pro_lat'] as num?)?.toDouble();
+    final oldLng = (oldWidget.location?['pro_lng'] as num?)?.toDouble();
+    if (oldLat != null && oldLng != null) {
+      _prevProLat = oldLat;
+      _prevProLng = oldLng;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final clientMoves = order['travel_option'] == 'client_moves';
-    final completed = status == 'completed';
+    final clientMoves = widget.order['travel_option'] == 'client_moves';
+    final completed = widget.status == 'completed';
     final lat = clientMoves
-        ? (salon?['lat'] as num?)?.toDouble()
-        : (location?['origin_lat'] as num?)?.toDouble();
+        ? (widget.salon?['lat'] as num?)?.toDouble()
+        : (widget.location?['origin_lat'] as num?)?.toDouble();
     final lng = clientMoves
-        ? (salon?['lng'] as num?)?.toDouble()
-        : (location?['origin_lng'] as num?)?.toDouble();
+        ? (widget.salon?['lng'] as num?)?.toDouble()
+        : (widget.location?['origin_lng'] as num?)?.toDouble();
     final proLat = completed
         ? null
-        : (location?['pro_lat'] as num?)?.toDouble();
+        : (widget.location?['pro_lat'] as num?)?.toDouble();
     final proLng = completed
         ? null
-        : (location?['pro_lng'] as num?)?.toDouble();
-    final destination = salon?['name']?.toString();
+        : (widget.location?['pro_lng'] as num?)?.toDouble();
+    final destination = widget.salon?['name']?.toString();
 
+    if (_prevProLat != null && proLat != null && _prevProLat != proLat) {
+      final startLat = _prevProLat!;
+      final startLng = _prevProLng ?? proLng ?? 0.0;
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeInOut,
+        builder: (_, t, __) {
+          final animLat = startLat + (proLat - startLat) * t;
+          final animLng = proLng != null
+              ? startLng + (proLng - startLng) * t
+              : proLng;
+          return _buildMap(
+            lat: lat, lng: lng, proLat: animLat, proLng: animLng,
+            destination: destination, completed: completed,
+            clientMoves: clientMoves,
+          );
+        },
+      );
+    }
+
+    return _buildMap(
+      lat: lat, lng: lng, proLat: proLat, proLng: proLng,
+      destination: destination, completed: completed, clientMoves: clientMoves,
+    );
+  }
+
+  Widget _buildMap({
+    required double? lat, required double? lng,
+    required double? proLat, required double? proLng,
+    required String? destination,
+    required bool completed, required bool clientMoves,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -749,7 +817,7 @@ class _LiveMap extends StatelessWidget {
                 tr(
                   completed
                       ? 'Lieu de la prestation'
-                      : professional
+                      : widget.professional
                       ? 'Lieu de la prestation'
                       : 'Suivi en direct',
                 ),
@@ -780,19 +848,15 @@ class _LiveMap extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         EreaMap(
-          lat: lat,
-          lng: lng,
-          otherLat: proLat,
-          otherLng: proLng,
+          lat: lat, lng: lng,
+          otherLat: proLat, otherLng: proLng,
           height: 210,
           showOpenMaps: false,
           label: completed
               ? tr('Lieu de la prestation')
               : clientMoves
-              ? tr('Salon · destination')
-              : tr(
-                  professional ? 'Position du client' : 'Lieu de la prestation',
-                ),
+              ? tr('Salon - destination')
+              : tr(widget.professional ? 'Position du client' : 'Lieu de la prestation'),
         ),
         if (lat != null && lng != null) ...[
           const SizedBox(height: 6),
@@ -801,7 +865,7 @@ class _LiveMap extends StatelessWidget {
             child: TextButton.icon(
               onPressed: () => _openItinerary(lat, lng),
               icon: const Icon(Icons.navigation_outlined, size: 16),
-              label: Text(tr('Ouvrir l’itinéraire')),
+              label: const Text('Ouvrir l\u2019itin\u00e9raire'),
             ),
           ),
         ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/audio_service.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
 import '../../../order_page.dart';
@@ -24,6 +25,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
   void initState() {
     super.initState();
     _startTimer();
+    EreaAudioService.play(EreaSound.newOffer);
   }
 
   @override
@@ -50,6 +52,9 @@ class _OfferOverlayState extends State<OfferOverlay> {
       if (!mounted) return;
       final left = _secondsLeft();
       setState(() => _remaining = left);
+      if (left <= 10 && left > 0 && left % 2 == 0) {
+        EreaAudioService.play(EreaSound.countdown);
+      }
       if (left <= 0) _timer?.cancel();
     });
   }
@@ -392,45 +397,51 @@ class _TimerPill extends StatelessWidget {
   final int remaining;
   final bool expired;
 
+  /// Durée totale de l'offre (défaut 90 secondes).
+  static const int _totalSeconds = 90;
+
   const _TimerPill({required this.remaining, required this.expired});
 
   @override
   Widget build(BuildContext context) {
-    final minutes = remaining ~/ 60;
-    final seconds = (remaining % 60).toString().padLeft(2, '0');
-    final color = expired
+    final color = expired || remaining <= 10
         ? ReaColors.error
-        : remaining <= 10
-        ? ReaColors.warning
         : ReaColors.yellow;
+    final progress = expired
+        ? 0.0
+        : (remaining / _totalSeconds).clamp(0.0, 1.0);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            expired ? Icons.timer_off_outlined : Icons.timer_outlined,
-            size: 13,
-            color: color,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: progress, end: progress),
+      duration: const Duration(milliseconds: 400),
+      builder: (context, value, _) {
+        return SizedBox(
+          width: 72,
+          height: 72,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CircularProgressIndicator(
+                value: value,
+                strokeWidth: 5,
+                backgroundColor: color.withValues(alpha: 0.15),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+              Center(
+                child: Text(
+                  '$remaining',
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
-          Text(
-            expired ? '0:00' : '$minutes:$seconds',
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

@@ -23,10 +23,36 @@ class _MapRepository extends EreaRepository {
       return {
         'count': 3,
         'radius_km': 8,
+        'min_price': 8000,
+        'max_price': 15000,
         'markers': [
-          {'lat': -4.316, 'lng': 15.306, 'distance_km': 1.2},
-          {'lat': -4.328, 'lng': 15.318, 'distance_km': 2.4},
-          {'lat': -4.334, 'lng': 15.301, 'distance_km': 3.1},
+          {
+            'lat': -4.316,
+            'lng': 15.306,
+            'distance_km': 1.2,
+            'base_price': 8000,
+            'first_name': 'Jean',
+            'initial': 'J',
+            'rating': 4.9,
+          },
+          {
+            'lat': -4.328,
+            'lng': 15.318,
+            'distance_km': 2.4,
+            'base_price': 12000,
+            'first_name': 'Marie',
+            'initial': 'M',
+            'rating': 4.7,
+          },
+          {
+            'lat': -4.334,
+            'lng': 15.301,
+            'distance_km': 3.1,
+            'base_price': 15000,
+            'first_name': 'Paul',
+            'initial': 'P',
+            'rating': 4.8,
+          },
         ],
       };
     }
@@ -107,8 +133,8 @@ void main() {
       find.text('3 professionnels disponibles autour de vous'),
       findsOneWidget,
     );
-    expect(find.text('13 200 CDF'), findsOneWidget);
-    expect(find.text('Continuer'), findsOneWidget);
+    expect(find.text('Entre 8 000 CDF et 15 000 CDF'), findsOneWidget);
+    expect(find.text('Confirmer la commande'), findsOneWidget);
   });
 
   testWidgets('la carte salon affiche les salons et leurs statuts', (
