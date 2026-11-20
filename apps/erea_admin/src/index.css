@@ -19,28 +19,48 @@
 }
 
 :root {
-  /* Primaires */
-  --gold: #ffcc00;
-  --gold-hover: #ffd83d;
-  --gold-dim: #c9a200;
+  /* Couleurs primitives puis tokens sémantiques et composants */
+  --erea-yellow: #ffcc00;
+  --erea-yellow-hover: #e6b800;
+  --erea-ink: #0f0f11;
+  --erea-white: #ffffff;
+
+  --brand-primary: var(--erea-yellow);
+  --brand-primary-hover: var(--erea-yellow-hover);
+  --on-brand-primary: var(--erea-ink);
+  --bg-canvas: #08090b;
+  --bg-surface: #101114;
+  --text-strong: #f4f5f7;
+  --text-body: #a8adb8;
+  --border-default: rgba(255, 255, 255, 0.07);
+
+  --btn-primary-bg: var(--brand-primary);
+  --btn-primary-text: var(--on-brand-primary);
+  --btn-primary-hover-bg: var(--brand-primary-hover);
+  --card-radius: 16px;
+
+  /* Alias conservés pour les composants existants. */
+  --gold: var(--brand-primary);
+  --gold-hover: var(--brand-primary-hover);
+  --gold-dim: var(--erea-yellow-hover);
   --gold-soft: rgba(255, 204, 0, 0.12);
   --gold-line: rgba(255, 204, 0, 0.28);
 
   /* Fond */
-  --canvas: #08090b;
-  --surface: #101114;
+  --canvas: var(--bg-canvas);
+  --surface: var(--bg-surface);
   --surface-2: #15171c;
   --surface-3: #1b1e24;
   --surface-4: #22262e;
 
   /* Lignes */
-  --line: rgba(255, 255, 255, 0.07);
+  --line: var(--border-default);
   --line-strong: rgba(255, 255, 255, 0.13);
   --line-soft: rgba(255, 255, 255, 0.045);
 
   /* Texte */
-  --text: #f4f5f7;
-  --text-2: #a8adb8;
+  --text: var(--text-strong);
+  --text-2: var(--text-body);
   --text-3: #737a87;
   --text-4: #4d5461;
 
@@ -53,6 +73,9 @@
   --red-soft: rgba(248, 113, 113, 0.12);
   --blue: #60a5fa;
   --blue-soft: rgba(96, 165, 250, 0.12);
+
+  /* Séries du graphique d'activité */
+  --chart-total: #4b5a72;
 
   /* Géométrie */
   --r-sm: 8px;
@@ -1384,6 +1407,8 @@ table.data td.num .sort {
 
 .queue-row:hover {
   background: rgba(255, 255, 255, 0.03);
+  /* Le lien ne doit pas passer en ambre au survol de la ligne. */
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -2250,6 +2275,9 @@ table.data td.num .sort {
   display: flex;
   align-items: flex-end;
   gap: 6px;
+  /* Grille horizontale discrète : aide à lire les hauteurs. */
+  background-image: linear-gradient(to top, var(--line-soft) 1px, transparent 1px);
+  background-size: 100% 25%;
 }
 
 .chart-col {
@@ -2284,8 +2312,12 @@ table.data td.num .sort {
   min-height: 3px;
   overflow: hidden;
   border-radius: 4px 4px 2px 2px;
-  background: rgba(255, 204, 0, 0.32);
+  background: var(--chart-total);
   transition: filter var(--speed);
+}
+
+.chart-col.is-zero .chart-bar {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .chart-col:hover .chart-bar {
@@ -2306,6 +2338,7 @@ table.data td.num .sort {
 
 .chart-legend {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   margin-top: 10px;
   font-size: 10.5px;
@@ -2316,6 +2349,12 @@ table.data td.num .sort {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.chart-note {
+  margin-left: auto;
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
 }
 
 .chart-legend i {
@@ -2340,7 +2379,7 @@ table.data td.num .sort {
 }
 
 .legend-total {
-  background: rgba(255, 204, 0, 0.32);
+  background: var(--chart-total);
 }
 
 .legend-done {
@@ -2384,7 +2423,8 @@ table.data td.num .sort {
 
 .finance-split {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Une seule devise → pleine largeur ; plusieurs devises → colonnes auto. */
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -2405,6 +2445,20 @@ table.data td.num .sort {
   display: grid;
   gap: 6px;
   margin: 0;
+}
+
+/* Carte pleine largeur : les trois postes s'affichent en bandeau compact. */
+@media (min-width: 720px) {
+  .finance-card dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .finance-card dl > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
 }
 
 .finance-card dl > div {
@@ -2946,6 +3000,7 @@ th.tnum {
 }
 .queue-row:hover {
   background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
 }
 
 /* ---- Note (avis, historique) améliorée ---- */

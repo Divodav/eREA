@@ -252,7 +252,7 @@ export function AppShell({ role, session, children }) {
                   minute: '2-digit',
                   timeZone: 'Africa/Kinshasa',
                 })}{' '}
-                · Kin
+                · Kinshasa
               </span>
             </span>
             <span className="badge gold" title="Niveau d’assurance de la session">

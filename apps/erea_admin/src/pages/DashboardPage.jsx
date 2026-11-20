@@ -128,7 +128,9 @@ export function Dashboard() {
         label: 'Pros en ligne',
         value: `${data.live ?? 0}`,
         unit: `/ ${data.pros ?? 0}`,
-        meta: 'position actualisée < 2 min',
+        meta: (data.live ?? 0) > 0
+          ? 'position actualisée < 2 min'
+          : 'aucun pro en ligne pour l’instant',
         section: 'live',
         to: '/live',
         icon: MapPin,
@@ -180,6 +182,10 @@ export function Dashboard() {
   }, [data, days, queueList, role]);
 
   const lastUpdate = summary.updatedAt;
+  const serviceTotal = (data?.services ?? []).reduce(
+    (sum, row) => sum + (Number(row.total) || 0),
+    0,
+  );
   const lateQueues = queueList.filter((queue) => {
     const oldest = queue.items[0];
     return oldest && slaInfo(oldest.createdAt, queue.sla).state === 'breach';
@@ -259,7 +265,7 @@ export function Dashboard() {
                 </span>
               }
             >
-              <BarsChart rows={data.daily ?? []} />
+              <BarsChart rows={data.daily ?? []} days={days} />
             </Card>
 
             {canRead(role, 'queues') && (
@@ -282,7 +288,15 @@ export function Dashboard() {
           </div>
 
           <div className="grid grid-2">
-            <Card title="Répartition par service" subtitle="Volume de commandes sur la période.">
+            <Card
+              title="Répartition par service"
+              subtitle="Volume de commandes sur la période."
+              actions={
+                <span className="muted" style={{ fontSize: 11 }}>
+                  {serviceTotal} commande{serviceTotal > 1 ? 's' : ''}
+                </span>
+              }
+            >
               <ServiceMix rows={data.services ?? []} />
             </Card>
             {canRead(role, 'finance') && (

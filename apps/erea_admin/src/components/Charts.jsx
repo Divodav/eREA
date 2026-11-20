@@ -1,41 +1,62 @@
 import React from 'react';
 import { labels } from '../backend.js';
+import { buildTimeline } from '../chartTimeline.js';
 import { Empty } from './ui.jsx';
 
 /** Histogramme simple, sans dépendance externe. */
-export function BarsChart({ rows = [], height = 150, emptyLabel = 'Aucune donnée sur la période.' }) {
-  const hasActivity = rows.some((row) => Number(row.total ?? 0) > 0);
+export function BarsChart({
+  rows = [],
+  days = 7,
+  height = 150,
+  emptyLabel = 'Aucune donnée sur la période.',
+}) {
+  const timeline = buildTimeline(rows, days);
+  const hasActivity = timeline.some((row) => row.total > 0);
   if (!rows.length || !hasActivity) {
     return <Empty title="Pas encore d’activité" message={emptyLabel} />;
   }
 
-  const max = Math.max(1, ...rows.map((row) => Number(row.total ?? 0)));
+  const max = Math.max(1, ...timeline.map((row) => row.total));
+  const activeDays = timeline.filter((row) => row.total > 0).length;
+  // Sur 30 jours, on n'affiche qu'une date sur trois pour rester lisible.
+  const dense = timeline.length > 14;
+  // Peu de colonnes : on élargit la barre pour ne pas la laisser isolée.
+  const barWidth = timeline.length <= 3 ? 56 : 26;
   return (
     <div className="chart-shell">
       <div
         className="chart"
         style={height ? { height } : undefined}
         role="img"
-        aria-label="Prestations par jour"
+        aria-label={`Prestations par jour sur ${timeline.length} jours`}
       >
-        {rows.map((row) => {
-          const total = Number(row.total ?? 0);
-          const completed = Number(row.completed ?? 0);
+        {timeline.map((row, index) => {
+          const isZero = row.total <= 0;
+          const showLabel = !dense || index % 3 === 0 || index === timeline.length - 1;
           return (
-            <div className="chart-col" key={row.day} title={`${row.day} · ${total} demandes · ${completed} terminées`}>
-              <span className="chart-value">{total || ''}</span>
+            <div
+              className={`chart-col ${isZero ? 'is-zero' : ''}`.trim()}
+              key={row.day}
+              title={`${row.day} · ${row.total} demandes · ${row.completed} terminées`}
+            >
+              <span className="chart-value">{row.total || ''}</span>
               <div className="chart-bar-wrap">
                 <div
                   className="chart-bar"
-                  style={{ height: `${Math.max(3, (total / max) * 100)}%` }}
+                  style={{
+                    height: `${Math.max(2, (row.total / max) * 100)}%`,
+                    width: barWidth,
+                  }}
                 >
                   <div
                     className="chart-bar-done"
-                    style={{ height: total ? `${(completed / total) * 100}%` : '0%' }}
+                    style={{
+                      height: row.total ? `${(row.completed / row.total) * 100}%` : '0%',
+                    }}
                   />
                 </div>
               </div>
-              <span className="chart-x">{String(row.day ?? '').slice(5)}</span>
+              <span className="chart-x">{showLabel ? String(row.day ?? '').slice(5) : ''}</span>
             </div>
           );
         })}
@@ -46,6 +67,9 @@ export function BarsChart({ rows = [], height = 150, emptyLabel = 'Aucune donné
         </span>
         <span>
           <i className="legend-done" /> Terminées
+        </span>
+        <span className="chart-note">
+          {activeDays} jour{activeDays > 1 ? 's' : ''} d’activité sur {timeline.length}
         </span>
       </div>
     </div>
