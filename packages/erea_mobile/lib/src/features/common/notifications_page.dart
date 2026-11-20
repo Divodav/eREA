@@ -6,6 +6,7 @@ import '../../domain.dart';
 import '../../order_page.dart';
 import '../../pro_pages.dart';
 import '../../ui.dart';
+import '../client/pages/estimate_map_page.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -177,7 +178,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
     switch (target) {
       case 'order':
         if (targetId.isNotEmpty && targetId != 'null') {
-          open(context, OrderPage(targetId));
+          if (pro) {
+            open(context, OrderPage(targetId));
+          } else {
+            // Côté client, le suivi reste sur la carte.
+            final rows = await app(context).repository.rows(
+              'orders',
+              field: 'id',
+              value: targetId,
+              limit: 1,
+            );
+            if (!context.mounted || rows.isEmpty) break;
+            final order = rows.first;
+            open(
+              context,
+              EstimateMapPage(
+                service: '${order['service_type'] ?? 'coiffure_homme'}',
+                travel: '${order['travel_option'] ?? 'pro_moves'}',
+                currency: '${order['currency'] ?? 'CDF'}',
+                orderId: targetId,
+              ),
+            );
+          }
         }
       case 'reviews':
         if (pro) open(context, const ReviewsPage());

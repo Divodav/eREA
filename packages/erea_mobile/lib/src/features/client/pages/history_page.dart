@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain.dart';
 import '../../../ui.dart';
-import '../../../order_page.dart';
+import 'estimate_map_page.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -127,7 +127,20 @@ class _HistoryPageState extends State<HistoryPage> {
             item: (context, order) => _HistoryCard(
               order: order,
               isDark: isDark,
-              onTap: () => open(context, OrderPage('${order['id']}')),
+              // Seules les commandes en cours mènent au suivi sur la carte.
+              onTap: activeOrder(order)
+                  ? () => open(
+                        context,
+                        EstimateMapPage(
+                          service:
+                              '${order['service_type'] ?? 'coiffure_homme'}',
+                          travel:
+                              '${order['travel_option'] ?? 'pro_moves'}',
+                          currency: '${order['currency'] ?? 'CDF'}',
+                          orderId: '${order['id']}',
+                        ),
+                      )
+                  : null,
             ),
           ),
         ),
@@ -385,12 +398,12 @@ class _HistoryEmpty extends StatelessWidget {
 class _HistoryCard extends StatelessWidget {
   final Json order;
   final bool isDark;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _HistoryCard({
     required this.order,
     required this.isDark,
-    required this.onTap,
+    this.onTap,
   });
 
   @override

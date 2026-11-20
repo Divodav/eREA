@@ -235,6 +235,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Côté client, le suivi reste sur la carte : aucun écran de commande
+      // ne s'ouvre automatiquement. Seul le parcours Pro l'utilise encore.
+      if (app(context).product != Product.pro) return;
       final o = app(context).state.currentOrder;
       if (o != null && mounted) open(context, OrderPage(o['id']));
     });

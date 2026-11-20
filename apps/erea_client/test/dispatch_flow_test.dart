@@ -21,6 +21,9 @@ class _DispatchRepository extends EreaRepository {
 
   Json order = const {};
   Json? proLocation;
+  Json? contact;
+  Json? profile;
+  Json? salon;
   Duration searchDelay = Duration.zero;
   bool confirmFails = false;
   int confirmCalls = 0;
@@ -98,6 +101,7 @@ class _DispatchRepository extends EreaRepository {
     }
     if (name == 'refresh_order') return order;
     if (name == 'progress_order') return true;
+    if (name == 'order_contact') return contact;
     return null;
   }
 
@@ -112,6 +116,8 @@ class _DispatchRepository extends EreaRepository {
     if (table == 'order_locations') {
       return proLocation == null ? const [] : [proLocation!];
     }
+    if (table == 'profiles') return profile == null ? const [] : [profile!];
+    if (table == 'salons') return salon == null ? const [] : [salon!];
     return const [];
   }
 }
@@ -130,6 +136,8 @@ Json _order({required String status, DateTime? expiresAt, String? arrivedAt}) {
     'estimated_price': 13200,
     'commission_rate': 0.2,
     'commission_amount': 2640,
+    'pro_id': 'pro-1',
+    'salon_id': null,
     'arrived_at': arrivedAt,
     'created_at': now.subtract(const Duration(minutes: 1)).toIso8601String(),
     'search_expires_at': (expiresAt ?? now.add(const Duration(minutes: 3)))
@@ -250,8 +258,19 @@ void main() {
       ..order = _order(status: 'pending')
       ..proLocation = {
         'order_id': 'order-1',
+        'origin_lat': -4.325,
+        'origin_lng': 15.322,
         'pro_lat': -4.330,
         'pro_lng': 15.310,
+      }
+      ..contact = {
+        'full_name': 'Glofils Davin',
+        'phone_number': '+243681123522',
+      }
+      ..profile = {
+        'id': 'pro-1',
+        'full_name': 'Glofils Davin',
+        'avatar_url': null,
       };
 
     await _startDispatch(tester, repo);
@@ -261,14 +280,22 @@ void main() {
     repo.order = _order(status: 'accepted');
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('RECHERCHE EN COURS'), findsNothing);
     expect(find.text('Votre professionnel est en route !'), findsOneWidget);
+    // Le suivi reste sur la carte : plus de bouton vers un écran dédié.
+    expect(find.text('Voir le suivi complet'), findsNothing);
+    // Les actions essentielles sont dans le panneau.
+    expect(find.text('Glofils Davin'), findsOneWidget);
+    expect(find.text('+243681123522'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Itinéraire'), findsOneWidget);
 
     await _unmount(tester);
   });
 
-  testWidgets('commande annulée : message d’expiration et action de suivi', (
+  testWidgets('commande annulée : message d’expiration et relance', (
     tester,
   ) async {
     _useTallViewport(tester);
@@ -285,8 +312,54 @@ void main() {
       find.text('Aucun professionnel n\'a répondu dans le délai.'),
       findsOneWidget,
     );
-    expect(find.text('Voir la commande'), findsOneWidget);
+    expect(find.text('Relancer la recherche'), findsOneWidget);
+    expect(find.text('Voir la commande'), findsNothing);
     expect(find.text('Annuler la recherche'), findsNothing);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('reprise d’un suivi existant : la carte s’ouvre en mode suivi', (
+    tester,
+  ) async {
+    _useTallViewport(tester);
+    final repo = _DispatchRepository()
+      ..order = _order(status: 'accepted')
+      ..proLocation = {
+        'order_id': 'order-1',
+        'origin_lat': -4.325,
+        'origin_lng': 15.322,
+        'pro_lat': -4.330,
+        'pro_lng': 15.310,
+      }
+      ..contact = {
+        'full_name': 'Glofils Davin',
+        'phone_number': '+243681123522',
+      };
+
+    final controller = AppController(Product.client, repo);
+    controller.emit(const AppState(ready: true, onboardingSeen: true));
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: controller,
+        child: MaterialApp(
+          theme: ReaTheme.light,
+          home: const EstimateMapPage(
+            service: 'coiffure_homme',
+            travel: 'pro_moves',
+            currency: 'CDF',
+            autoLocate: false,
+            orderId: 'order-1',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Votre professionnel est en route !'), findsOneWidget);
+    expect(find.text('Glofils Davin'), findsOneWidget);
+    expect(find.text('Voir le suivi complet'), findsNothing);
 
     await _unmount(tester);
   });

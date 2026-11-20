@@ -6,12 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../controller.dart';
 import '../../../core/audio_service.dart';
 import '../../../domain.dart';
-import '../../../order_page.dart';
 import '../../../ui.dart';
+import '../../order/review_page.dart';
+import 'request_page.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase de l'écran carte (machine d'états simplifiée)
@@ -41,6 +43,10 @@ class EstimateMapPage extends StatefulWidget {
   final String travel;
   final String currency;
 
+  /// Reprise d'un suivi existant (bannière « commande en cours », notification).
+  /// Le parcours reste sur la carte : aucune navigation vers un autre écran.
+  final String? orderId;
+
   /// Utilisé par les tests de rendu pour éviter le plugin natif.
   final bool autoLocate;
   final LatLng? initialCenter;
@@ -50,6 +56,7 @@ class EstimateMapPage extends StatefulWidget {
     required this.service,
     required this.travel,
     required this.currency,
+    this.orderId,
     this.autoLocate = true,
     this.initialCenter,
   });
@@ -118,6 +125,15 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ── Animation d'entrée des cartes pro ─────────────────────────────────────
   late final AnimationController _proCardsAnim;
 
+  // ── Pro entrant : contact, avatar et marqueur live ───────────────────────
+  Json? _proContact;
+  Json? _salon;
+  String? _proAvatarUrl;
+  String _proInitial = '';
+  BitmapDescriptor? _proLiveMarker;
+  bool _proIdentityLoading = false;
+  bool _proIdentityLoaded = false;
+
   bool get _home => widget.travel == 'pro_moves';
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -131,6 +147,18 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
+
+    // Reprise d'un suivi existant : on reste sur la carte.
+    final resumeId = widget.orderId;
+    if (resumeId != null && resumeId.isNotEmpty) {
+      _orderId = resumeId;
+      _phase = _Phase.dispatch;
+      _locating = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startDispatchPolling(resumeId);
+      });
+      return;
+    }
 
     if (widget.initialCenter != null) {
       _center = widget.initialCenter;
@@ -499,12 +527,23 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
       final previousStatus = _dispatchOrder?['status']?.toString();
       final newStatus = order['status']?.toString();
+      final isTrackingStatus = newStatus == 'accepted' ||
+          newStatus == 'in_progress' ||
+          newStatus == 'completed';
 
       // Transition pending → accepted : son + basculer en mode tracking
       if (previousStatus == 'pending' && newStatus == 'accepted') {
         unawaited(EreaAudioService.play(EreaSound.offerAccepted));
         _dispatchPollTimer?.cancel();
         // Polling moins fréquent pour la géolocalisation en temps réel
+        _dispatchPollTimer = Timer.periodic(
+          const Duration(seconds: 6),
+          (_) => _loadOrder(orderId),
+        );
+        setState(() => _phase = _Phase.tracking);
+      } else if (previousStatus == null && isTrackingStatus) {
+        // Reprise directe sur un suivi déjà accepté.
+        _dispatchPollTimer?.cancel();
         _dispatchPollTimer = Timer.periodic(
           const Duration(seconds: 6),
           (_) => _loadOrder(orderId),
@@ -538,6 +577,12 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
       setState(() => _dispatchOrder = order);
 
+      // Contact + avatar du pro (une seule fois) et salle pour l'itinéraire.
+      if (isTrackingStatus) {
+        unawaited(_loadProIdentity(order));
+        unawaited(_loadSalon(order));
+      }
+
       // Charger la position du pro si commande acceptée
       if (newStatus == 'accepted' || newStatus == 'in_progress') {
         unawaited(_loadProLocation(orderId));
@@ -545,6 +590,81 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     } catch (_) {
       // Polling silencieux — ne pas bloquer l'UI
     }
+  }
+
+  /// Charge le contact (nom + téléphone) et l'avatar du professionnel.
+  Future<void> _loadProIdentity(Json order) async {
+    if (_proIdentityLoaded || _proIdentityLoading) return;
+    _proIdentityLoading = true;
+    try {
+      try {
+        final contact = await app(context).repository.rpc(
+          'order_contact',
+          {'p_order': '${order['id']}'},
+        );
+        if (mounted && contact is Map) {
+          setState(() => _proContact = Json.from(contact));
+        }
+      } catch (_) {}
+
+      final proId = order['pro_id']?.toString();
+      if (proId != null && proId.isNotEmpty) {
+        try {
+          final rows = await app(context).repository.rows(
+            'profiles',
+            field: 'id',
+            value: proId,
+            limit: 1,
+          );
+          if (mounted && rows.isNotEmpty) {
+            final profile = rows.first;
+            final name = (profile['full_name'] ??
+                    _proContact?['full_name'] ??
+                    '')
+                .toString()
+                .trim();
+            setState(() {
+              _proAvatarUrl = profile['avatar_url']?.toString();
+              _proInitial = name.isEmpty ? '' : name[0].toUpperCase();
+            });
+          }
+        } catch (_) {}
+      }
+
+      await _buildProLiveMarker();
+      _proIdentityLoaded = true;
+    } finally {
+      _proIdentityLoading = false;
+    }
+  }
+
+  /// Construit le marqueur avatar de la position live du pro.
+  Future<void> _buildProLiveMarker() async {
+    try {
+      final marker = await buildProAvatarMarker(
+        avatarUrl: _proAvatarUrl,
+        fallbackInitial: _proInitial,
+        isOnline: true,
+        size: 30,
+      );
+      if (mounted) setState(() => _proLiveMarker = marker);
+    } catch (_) {}
+  }
+
+  /// Charge le salon du rendez-vous (mode « je me rends au salon »).
+  Future<void> _loadSalon(Json order) async {
+    if (_salon != null) return;
+    final salonId = order['salon_id']?.toString();
+    if (salonId == null || salonId.isEmpty) return;
+    try {
+      final rows = await app(context).repository.rows(
+        'salons',
+        field: 'id',
+        value: salonId,
+        limit: 1,
+      );
+      if (mounted && rows.isNotEmpty) setState(() => _salon = rows.first);
+    } catch (_) {}
   }
 
   Future<void> _loadProLocation(String orderId) async {
@@ -596,17 +716,48 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Navigation vers OrderPage (tracking complet)
+  // Actions du suivi (tout reste sur la carte)
   // ─────────────────────────────────────────────────────────────────────────
 
-  void _openFullTracking() {
+  void _openWhatsApp() {
+    final phone = '${_proContact?['phone_number'] ?? ''}'.trim();
+    if (phone.isEmpty) return;
+    unawaited(contact(context, phone));
+  }
+
+  void _openItinerary() {
+    final order = _dispatchOrder;
+    if (order == null) return;
+    double? lat;
+    double? lng;
+    if (order['travel_option'] == 'client_moves') {
+      lat = (_salon?['lat'] as num?)?.toDouble();
+      lng = (_salon?['lng'] as num?)?.toDouble();
+    } else {
+      lat = (_proLocation?['origin_lat'] as num?)?.toDouble();
+      lng = (_proLocation?['origin_lng'] as num?)?.toDouble();
+    }
+    if (lat == null || lng == null) return;
+    unawaited(
+      launchUrl(
+        Uri.parse(
+          'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
+        ),
+        mode: LaunchMode.externalApplication,
+      ),
+    );
+  }
+
+  void _openReview() {
     final orderId = _orderId;
     if (orderId == null) return;
-    _dispatchPollTimer?.cancel();
-    Navigator.of(context).pop();
-    // La navigation s'effectue depuis la page parente (home), OrderPage sera
-    // ouvert par AppController lors de la prochaine synchro.
-    open(context, OrderPage(orderId));
+    open(context, ReviewPage(orderId));
+  }
+
+  void _newRequest() {
+    final service =
+        _dispatchOrder?['service_type']?.toString() ?? widget.service;
+    open(context, RequestPage(service: service));
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -709,9 +860,10 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           Marker(
             markerId: const MarkerId('pro-live'),
             position: LatLng(proLat, proLng),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueAzure,
-            ),
+            icon: _proLiveMarker ??
+                BitmapDescriptor.defaultMarkerWithHue(
+                  BitmapDescriptor.hueAzure,
+                ),
           ),
         };
       }
@@ -875,13 +1027,18 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           order: _dispatchOrder,
           confirmedAt: _dispatchConfirmedAt,
           onCancel: _cancelDispatch,
-          onViewOrder: _openFullTracking,
+          onNewRequest: _newRequest,
         );
       case _Phase.tracking:
         return _TrackingView(
           order: _dispatchOrder,
           proLocation: _proLocation,
-          onViewOrder: _openFullTracking,
+          contact: _proContact,
+          proAvatarUrl: _proAvatarUrl,
+          proInitial: _proInitial,
+          onWhatsApp: _openWhatsApp,
+          onItinerary: _openItinerary,
+          onReview: _openReview,
         );
       default:
         return _SearchView(
@@ -1653,13 +1810,13 @@ class _DispatchView extends StatelessWidget {
   final Json? order;
   final DateTime? confirmedAt;
   final VoidCallback onCancel;
-  final VoidCallback onViewOrder;
+  final VoidCallback onNewRequest;
 
   const _DispatchView({
     required this.order,
     required this.confirmedAt,
     required this.onCancel,
-    required this.onViewOrder,
+    required this.onNewRequest,
   });
 
   @override
@@ -1728,9 +1885,9 @@ class _DispatchView extends StatelessWidget {
           )
         else ...[
           ReaButton(
-            label: tr('Voir la commande'),
-            icon: Icons.info_outline_rounded,
-            onPressed: onViewOrder,
+            label: tr('Relancer la recherche'),
+            icon: Icons.refresh_rounded,
+            onPressed: onNewRequest,
             height: 48,
           ),
           const SizedBox(height: 8),
@@ -1753,25 +1910,45 @@ class _DispatchView extends StatelessWidget {
 class _TrackingView extends StatelessWidget {
   final Json? order;
   final Json? proLocation;
-  final VoidCallback onViewOrder;
+  final Json? contact;
+  final String? proAvatarUrl;
+  final String proInitial;
+  final VoidCallback? onWhatsApp;
+  final VoidCallback? onItinerary;
+  final VoidCallback? onReview;
 
   const _TrackingView({
     required this.order,
     required this.proLocation,
-    required this.onViewOrder,
+    required this.contact,
+    required this.proAvatarUrl,
+    required this.proInitial,
+    required this.onWhatsApp,
+    required this.onItinerary,
+    required this.onReview,
   });
 
   @override
   Widget build(BuildContext context) {
     final status = order?['status']?.toString() ?? 'accepted';
     final arrived = order?['arrived_at'] != null;
+    final completed = status == 'completed';
 
     String title;
     String subtitle;
     IconData icon;
     Color color;
 
-    if (arrived) {
+    if (completed) {
+      final amount = money(
+        order?['estimated_price'],
+        '${order?['currency'] ?? 'CDF'}',
+      );
+      title = 'Prestation terminée';
+      subtitle = 'Réglez $amount en espèces, puis laissez votre avis.';
+      icon = Icons.check_rounded;
+      color = ReaColors.success;
+    } else if (arrived) {
       title = 'Votre professionnel est arrivé !';
       subtitle = 'Il vous attend sur place. Vous pouvez le contacter.';
       icon = Icons.location_on_rounded;
@@ -1788,9 +1965,17 @@ class _TrackingView extends StatelessWidget {
       color = ReaColors.info;
     }
 
+    final name = '${contact?['full_name'] ?? ''}'.trim();
+    final phone = '${contact?['phone_number'] ?? ''}'.trim();
+    final initial = proInitial.isNotEmpty
+        ? proInitial
+        : (name.isNotEmpty ? name[0].toUpperCase() : '');
+    final hasContact = name.isNotEmpty || phone.isNotEmpty;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // ── Bandeau de statut ──────────────────────────────────────────
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1839,13 +2024,98 @@ class _TrackingView extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        ReaButton(
-          label: tr('Voir le suivi complet'),
-          icon: Icons.open_in_new_rounded,
-          onPressed: onViewOrder,
-          height: 52,
-        ),
+
+        // ── Contact du professionnel ───────────────────────────────────
+        if (hasContact) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              ProAvatar(
+                avatarUrl: proAvatarUrl,
+                initial: initial,
+                size: 40,
+                showOnlineBadge: true,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Votre professionnel',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 10.5,
+                        color: ReaColors.textMuted,
+                      ),
+                    ),
+                    Text(
+                      name.isNotEmpty ? name : 'Professionnel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: ReaColors.black,
+                      ),
+                    ),
+                    if (phone.isNotEmpty)
+                      Text(
+                        phone,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: ReaColors.textMuted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+
+        // ── Actions ────────────────────────────────────────────────────
+        if (phone.isNotEmpty || onItinerary != null) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (phone.isNotEmpty)
+                Expanded(
+                  child: ReaButton(
+                    label: tr('WhatsApp'),
+                    icon: Icons.chat_bubble_outline_rounded,
+                    height: 44,
+                    customBackground: const Color(0xFF25D366),
+                    customForeground: Colors.white,
+                    onPressed: onWhatsApp,
+                  ),
+                ),
+              if (phone.isNotEmpty && onItinerary != null)
+                const SizedBox(width: 8),
+              if (onItinerary != null)
+                Expanded(
+                  child: ReaButton(
+                    label: tr('Itinéraire'),
+                    icon: Icons.navigation_outlined,
+                    isSecondary: true,
+                    height: 44,
+                    onPressed: onItinerary,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (completed && onReview != null) ...[
+          const SizedBox(height: 8),
+          ReaButton(
+            label: tr('Noter la prestation'),
+            icon: Icons.star_outline_rounded,
+            height: 44,
+            onPressed: onReview,
+          ),
+        ],
       ],
     );
   }

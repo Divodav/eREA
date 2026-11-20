@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../controller.dart';
 import '../../../domain.dart';
-import '../../../order_page.dart';
 import '../../../ui.dart';
 import 'estimate_map_page.dart';
 import 'request_page.dart';
@@ -54,7 +53,14 @@ class ClientHome extends StatelessWidget {
                         order: activeOrder,
                         onTap: () => open(
                           context,
-                          OrderPage(activeOrder['id'] as String),
+                          EstimateMapPage(
+                            service:
+                                '${activeOrder['service_type'] ?? 'coiffure_homme'}',
+                            travel:
+                                '${activeOrder['travel_option'] ?? 'pro_moves'}',
+                            currency: '${activeOrder['currency'] ?? 'CDF'}',
+                            orderId: activeOrder['id'] as String,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 24),
