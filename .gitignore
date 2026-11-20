@@ -28,6 +28,7 @@ Documentation API - FlexPlay - SCOPA/
 .env.*
 !.env.example
 Connexions.md
+motdepasse.md
 
 # eREA Admin web dependencies and preview bundles
 apps/erea_admin/node_modules/
