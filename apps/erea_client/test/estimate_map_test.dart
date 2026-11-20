@@ -130,7 +130,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(
-      find.text('3 professionnels disponibles autour de vous'),
+      find.text('3 professionnels disponibles'),
       findsOneWidget,
     );
     expect(find.text('Entre 8 000 CDF et 15 000 CDF'), findsOneWidget);

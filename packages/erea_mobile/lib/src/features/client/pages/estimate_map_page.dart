@@ -679,7 +679,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           fallbackInitial: initial,
           // discover-providers ne retourne que des pros en ligne (is_live).
           isOnline: true,
-          size: 60,
+          size: 30,
         );
         if (mounted) {
           setState(() => _customMarkers[key] = descriptor);
@@ -719,22 +719,26 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     }
 
     if (_home) {
-      return {
-        for (var i = 0; i < _providerMarkers.length; i++)
+      // Uniquement les marqueurs dont l'avatar est prêt : pas d'épingle
+      // générique surdimensionnée entre-temps.
+      final markers = <Marker>{};
+      for (var i = 0; i < _providerMarkers.length; i++) {
+        final initial = _providerMarkers[i]['initial'] ?? '?';
+        final icon =
+            _customMarkers['pro-$i-$initial-${_providerMarkers[i]['avatar_url'] ?? ''}'];
+        if (icon == null) continue;
+        markers.add(
           Marker(
             markerId: MarkerId('provider-$i'),
             position: LatLng(
               (_providerMarkers[i]['lat'] as num?)?.toDouble() ?? 0,
               (_providerMarkers[i]['lng'] as num?)?.toDouble() ?? 0,
             ),
-            icon: _customMarkers[
-                    'pro-$i-${_providerMarkers[i]['initial'] ?? '?'}-${_providerMarkers[i]['avatar_url'] ?? ''}'] ??
-                BitmapDescriptor.defaultMarkerWithHue(
-                  BitmapDescriptor.hueYellow,
-                ),
-            alpha: 0.92,
+            icon: icon,
           ),
-      };
+        );
+      }
+      return markers;
     }
 
     return {
@@ -776,104 +780,85 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   @override
   Widget build(BuildContext context) {
     final center = _center ?? _defaultCenter;
+    final showPin =
+        _phase != _Phase.dispatch && _phase != _Phase.tracking;
 
+    // Carte + panneau inférieur compact : la carte occupe l'espace restant et
+    // le panneau est dimensionné à son contenu. Aucun défilement nécessaire.
     return Scaffold(
       backgroundColor: const Color(0xFFE8EEF5),
-      body: Stack(
+      body: Column(
         children: [
-          // ── Carte ──────────────────────────────────────────────────────
-          Positioned.fill(
-            child: _mapsEnabled
-                ? GoogleMap(
-                    initialCameraPosition: CameraPosition(
-                      target: center,
-                      zoom: 14,
-                    ),
-                    onMapCreated: (controller) {
-                      _mapController = controller;
-                      if (_center != null) {
-                        controller.animateCamera(
-                          CameraUpdate.newLatLngZoom(_center!, 14.5),
-                        );
-                      }
-                    },
-                    onCameraMove: _onCameraMove,
-                    onCameraMoveStarted: () => _userMoved = true,
-                    onCameraIdle: _onCameraIdle,
-                    myLocationEnabled: false,
-                    myLocationButtonEnabled: false,
-                    zoomControlsEnabled: false,
-                    mapToolbarEnabled: false,
-                    markers: _markers,
-                    circles: _circles,
-                  )
-                : _FallbackMap(
-                    center: center,
-                    onTap: (point) {
-                      _userMoved = true;
-                      setState(() {
-                        _center = point;
-                        _manualPosition = true;
-                      });
-                      _onCameraIdle();
-                    },
-                  ),
-          ),
-
-          // ── Épingle centre (mode recherche seulement) ──────────────────
-          if (_phase != _Phase.dispatch && _phase != _Phase.tracking)
-            IgnorePointer(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 36),
-                  child: Icon(
-                    Icons.location_on,
-                    size: 48,
-                    color: ReaColors.yellow,
-                    shadows: const [
-                      Shadow(color: Colors.black45, blurRadius: 10),
-                    ],
-                  ),
+          Expanded(
+            child: Stack(
+              key: const ValueKey('estimate-map-area'),
+              children: [
+                // ── Carte ──────────────────────────────────────────────
+                Positioned.fill(
+                  child: _mapsEnabled
+                      ? GoogleMap(
+                          initialCameraPosition: CameraPosition(
+                            target: center,
+                            zoom: 14,
+                          ),
+                          onMapCreated: (controller) {
+                            _mapController = controller;
+                            if (_center != null) {
+                              controller.animateCamera(
+                                CameraUpdate.newLatLngZoom(_center!, 14.5),
+                              );
+                            }
+                          },
+                          onCameraMove: _onCameraMove,
+                          onCameraMoveStarted: () => _userMoved = true,
+                          onCameraIdle: _onCameraIdle,
+                          myLocationEnabled: false,
+                          myLocationButtonEnabled: false,
+                          zoomControlsEnabled: false,
+                          mapToolbarEnabled: false,
+                          markers: _markers,
+                          circles: _circles,
+                        )
+                      : _FallbackMap(
+                          center: center,
+                          onTap: (point) {
+                            _userMoved = true;
+                            setState(() {
+                              _center = point;
+                              _manualPosition = true;
+                            });
+                            _onCameraIdle();
+                          },
+                        ),
                 ),
-              ),
-            ),
 
-          // ── Barre supérieure ───────────────────────────────────────────
-          _TopBar(
-            service: serviceName(widget.service),
-            mode: _home ? 'À domicile' : 'Au salon',
-            onBack: () => Navigator.of(context).pop(),
+                // ── Épingle centre (compacte, à l'échelle de la carte) ──
+                if (showPin) const _CenterPin(),
+
+                // ── Barre supérieure ───────────────────────────────────
+                _TopBar(
+                  service: serviceName(widget.service),
+                  mode: _home ? 'À domicile' : 'Au salon',
+                  onBack: () => Navigator.of(context).pop(),
+                ),
+
+                // ── Bouton GPS (caché en dispatch/tracking) ────────────
+                if (showPin)
+                  Positioned(
+                    right: 16,
+                    top: MediaQuery.of(context).padding.top + 82,
+                    child: _RoundButton(
+                      icon: _locating ? Icons.my_location : Icons.gps_fixed,
+                      tooltip: 'Ma position',
+                      onPressed: _locating ? null : _locate,
+                    ),
+                  ),
+              ],
+            ),
           ),
 
-          // ── Bouton GPS (caché en dispatch/tracking) ────────────────────
-          if (_phase != _Phase.dispatch && _phase != _Phase.tracking)
-            Positioned(
-              right: 16,
-              top: MediaQuery.of(context).padding.top + 82,
-              child: _RoundButton(
-                icon: _locating ? Icons.my_location : Icons.gps_fixed,
-                tooltip: 'Ma position',
-                onPressed: _locating ? null : _locate,
-              ),
-            ),
-
-          // ── Bottom sheet draggable ─────────────────────────────────────
-          DraggableScrollableSheet(
-            initialChildSize: _phase == _Phase.dispatch ||
-                    _phase == _Phase.tracking
-                ? 0.36
-                : 0.44,
-            minChildSize: 0.14,
-            maxChildSize: 0.85,
-            snap: true,
-            snapSizes: const [0.14, 0.44, 0.75],
-            builder: (context, scrollController) {
-              return _BottomSheet(
-                scrollController: scrollController,
-                child: _sheetContent(center),
-              );
-            },
-          ),
+          // ── Panneau inférieur (hauteur = contenu, plafonné) ─────────
+          _BottomSheet(child: _sheetContent(center)),
         ],
       ),
     );
@@ -914,7 +899,6 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           quoteError: _quoteError,
           confirmError: _confirmError,
           providerCount: _providerCount,
-          providerMarkers: _providerMarkers,
           minPrice: _minPrice,
           maxPrice: _maxPrice,
           salons: _salons,
@@ -982,21 +966,50 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _BottomSheet — conteneur DraggableScrollableSheet stylisé
+// _CenterPin — épingle compacte de la position recherchée
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _BottomSheet extends StatelessWidget {
-  final ScrollController scrollController;
-  final Widget child;
-
-  const _BottomSheet({
-    required this.scrollController,
-    required this.child,
-  });
+class _CenterPin extends StatelessWidget {
+  const _CenterPin();
 
   @override
   Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Align(
+        alignment: Alignment.center,
+        child: Transform.translate(
+          offset: const Offset(0, -13),
+          child: Icon(
+            Icons.location_on_rounded,
+            size: 30,
+            color: ReaColors.yellow,
+            shadows: const [
+              Shadow(color: Colors.black26, blurRadius: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _BottomSheet — panneau inférieur compact (hauteur = contenu)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _BottomSheet extends StatelessWidget {
+  final Widget child;
+
+  const _BottomSheet({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    // Plafond : le panneau ne doit jamais couvrir plus de 62 % de l'écran.
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.62;
+
     return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
@@ -1008,24 +1021,14 @@ class _BottomSheet extends StatelessWidget {
           ),
         ],
       ),
-      child: ListView(
-        controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-        children: [
-          // Drag handle
-          Center(
-            child: Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          child,
-        ],
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          // Filet de sécurité pour très petits écrans : le contenu est compact,
+          // il n'y a normalement aucun défilement.
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          child: child,
+        ),
       ),
     );
   }
@@ -1050,7 +1053,6 @@ class _SearchView extends StatelessWidget {
   final String? quoteError;
   final String? confirmError;
   final int providerCount;
-  final List<Json> providerMarkers;
   final double minPrice;
   final double maxPrice;
   final List<Json> salons;
@@ -1077,7 +1079,6 @@ class _SearchView extends StatelessWidget {
     required this.quoteError,
     required this.confirmError,
     required this.providerCount,
-    required this.providerMarkers,
     required this.minPrice,
     required this.maxPrice,
     required this.salons,
@@ -1095,20 +1096,20 @@ class _SearchView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // En-tête
+        // En-tête compact : devise + titre
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
                 color: const Color(0xFFF7F4EC),
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 currency,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1119,29 +1120,31 @@ class _SearchView extends StatelessWidget {
                 home ? 'Professionnels autour de vous' : 'Salons autour de vous',
                 style: const TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
             if (searching || quoteLoading)
-              const ReaSkeleton(width: 16, height: 16, circle: true),
+              const ReaSkeleton(width: 14, height: 14, circle: true),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         // Adresse
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.my_location, size: 14, color: Color(0xFF7A5200)),
-            const SizedBox(width: 6),
+            const Icon(Icons.my_location, size: 13, color: Color(0xFF7A5200)),
+            const SizedBox(width: 5),
             Expanded(
               child: Text(
                 locating ? 'Détection de votre position…' : address,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 12,
-                  height: 1.35,
+                  fontSize: 11.5,
+                  height: 1.3,
                   color: ReaColors.textMuted,
                 ),
               ),
@@ -1150,7 +1153,7 @@ class _SearchView extends StatelessWidget {
         ),
         // Erreur GPS
         if (locationError != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _Notice(
             icon: Icons.location_off_outlined,
             color: ReaColors.warning,
@@ -1161,7 +1164,7 @@ class _SearchView extends StatelessWidget {
         ],
         // Position manuelle
         if (manualPosition && locationError == null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           const _Notice(
             icon: Icons.touch_app_outlined,
             color: ReaColors.info,
@@ -1169,7 +1172,7 @@ class _SearchView extends StatelessWidget {
                 'Déplacez la carte pour ajuster votre position. La recherche se met à jour automatiquement.',
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         // Contenu principal
         if (searchError != null)
           _EmptyResult(message: searchError!, onRetry: onSearch)
@@ -1184,7 +1187,6 @@ class _SearchView extends StatelessWidget {
         else if (home)
           _HomeResults(
             providerCount: providerCount,
-            providerMarkers: providerMarkers,
             minPrice: minPrice,
             maxPrice: maxPrice,
             currency: currency,
@@ -1196,38 +1198,35 @@ class _SearchView extends StatelessWidget {
             onRetry: onSearch,
             phase: phase,
           )
-        else
-          _SalonResults(
-            salons: salons,
-            currency: currency,
-            selectedSalon: selectedSalon,
-            onSelectSalon: onSelectSalon,
-            onRetry: onSearch,
+        else ...[
+          // Liste bornée : les salons défilent à l'intérieur, la page reste
+          // sur un seul écran.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 208),
+            child: SingleChildScrollView(
+              child: _SalonResults(
+                salons: salons,
+                currency: currency,
+                selectedSalon: selectedSalon,
+                onSelectSalon: onSelectSalon,
+                onRetry: onSearch,
+              ),
+            ),
           ),
-        // Résumé salon + confirmation
-        if (!home && salons.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _SalonEstimateSection(
-            quote: quote,
-            quoteLoading: quoteLoading,
-            quoteError: quoteError,
-            confirmError: confirmError,
-            currency: currency,
-            onConfirm: onConfirm,
-            onRetry: onSearch,
-            phase: phase,
-          ),
+          if (salons.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _SalonEstimateSection(
+              quote: quote,
+              quoteLoading: quoteLoading,
+              quoteError: quoteError,
+              confirmError: confirmError,
+              currency: currency,
+              onConfirm: onConfirm,
+              onRetry: onSearch,
+              phase: phase,
+            ),
+          ],
         ],
-        const SizedBox(height: 10),
-        const Text(
-          'Paiement en espèces à la fin · Prix confirmé avant la commande',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 11,
-            color: ReaColors.textSubtle,
-          ),
-        ),
       ],
     );
   }
@@ -1239,7 +1238,6 @@ class _SearchView extends StatelessWidget {
 
 class _HomeResults extends StatelessWidget {
   final int providerCount;
-  final List<Json> providerMarkers;
   final double minPrice;
   final double maxPrice;
   final String currency;
@@ -1253,7 +1251,6 @@ class _HomeResults extends StatelessWidget {
 
   const _HomeResults({
     required this.providerCount,
-    required this.providerMarkers,
     required this.minPrice,
     required this.maxPrice,
     required this.currency,
@@ -1279,7 +1276,7 @@ class _HomeResults extends StatelessWidget {
       children: [
         Text(
           '$providerCount professionnel${providerCount > 1 ? 's' : ''} '
-          'disponible${providerCount > 1 ? 's' : ''} autour de vous',
+          'disponible${providerCount > 1 ? 's' : ''}',
           style: const TextStyle(
             fontFamily: 'Montserrat',
             fontSize: 15,
@@ -1287,22 +1284,8 @@ class _HomeResults extends StatelessWidget {
             color: ReaColors.black,
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Les artisans sont contactés automatiquement selon leur proximité.',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            height: 1.4,
-            color: ReaColors.textMuted,
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Cartes de profil des pros en scroll horizontal
-        if (providerMarkers.isNotEmpty)
-          _ProCardsRow(markers: providerMarkers, currency: currency),
-        const SizedBox(height: 14),
-        // Fourchette de prix ou devis
+        const SizedBox(height: 8),
+        // Fourchette de prix ou devis + bouton de confirmation
         _PriceRangeSection(
           minPrice: minPrice,
           maxPrice: maxPrice,
@@ -1316,192 +1299,6 @@ class _HomeResults extends StatelessWidget {
           phase: phase,
         ),
       ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _ProCardsRow — scroll horizontal des profils pros
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ProCardsRow extends StatelessWidget {
-  final List<Json> markers;
-  final String currency;
-
-  const _ProCardsRow({required this.markers, required this.currency});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 100,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: markers.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final m = markers[i];
-          final initial = m['initial']?.toString() ?? '?';
-          final firstName = m['first_name']?.toString() ?? 'Pro';
-          final rating = (m['rating'] as num?)?.toDouble();
-          final distKm = (m['distance_km'] as num?)?.toDouble() ?? 0;
-          final basePrice = (m['base_price'] as num?)?.toDouble() ?? 0;
-
-          return _ProCard(
-            initial: initial,
-            avatarUrl: m['avatar_url']?.toString(),
-            firstName: firstName,
-            rating: rating,
-            distKm: distKm,
-            basePrice: basePrice,
-            currency: currency,
-            delay: i * 80,
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ProCard extends StatefulWidget {
-  final String initial;
-  final String? avatarUrl;
-  final String firstName;
-  final double? rating;
-  final double distKm;
-  final double basePrice;
-  final String currency;
-  final int delay;
-
-  const _ProCard({
-    required this.initial,
-    required this.avatarUrl,
-    required this.firstName,
-    required this.rating,
-    required this.distKm,
-    required this.basePrice,
-    required this.currency,
-    required this.delay,
-  });
-
-  @override
-  State<_ProCard> createState() => _ProCardState();
-}
-
-class _ProCardState extends State<_ProCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _scale;
-  late final Animation<double> _fade;
-  Timer? _entrance;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-    _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut),
-    );
-    _fade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
-    );
-    // Démarrer l'animation après le délai staggeré (timer annulable).
-    _entrance = Timer(Duration(milliseconds: widget.delay), () {
-      if (mounted) _ctrl.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _entrance?.cancel();
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _fade,
-      child: ScaleTransition(
-        scale: _scale,
-        child: Container(
-          width: 82,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF8E1),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: ReaColors.yellow.withValues(alpha: 0.5),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Avatar circulaire (photo du pro, repli sur l'initiale)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: ReaColors.yellow.withValues(alpha: 0.4),
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: ProAvatar(
-                  avatarUrl: widget.avatarUrl,
-                  initial: widget.initial,
-                  size: 38,
-                  showOnlineBadge: true,
-                ),
-              ),
-              const SizedBox(height: 5),
-              // Prénom
-              Text(
-                widget.firstName.isNotEmpty ? widget.firstName : 'Pro',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: ReaColors.black,
-                ),
-              ),
-              const SizedBox(height: 2),
-              // Note ou distance
-              if (widget.rating != null)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.star_rounded, size: 10, color: Color(0xFFF59E0B)),
-                    const SizedBox(width: 2),
-                    Text(
-                      widget.rating!.toStringAsFixed(1),
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                        color: ReaColors.textMuted,
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Text(
-                  '${widget.distKm.toStringAsFixed(1)} km',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    color: ReaColors.textMuted,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1578,7 +1375,7 @@ class _PriceRangeSection extends StatelessWidget {
     final isConfirming = phase == _Phase.confirming;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFFF7F4EC),
         borderRadius: BorderRadius.circular(16),
@@ -1619,12 +1416,12 @@ class _PriceRangeSection extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(
             rangeText,
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: showRange ? 18.0 : 26.0,
+              fontSize: showRange ? 17.0 : 24.0,
               fontWeight: FontWeight.w800,
               color: ReaColors.black,
             ),
@@ -1651,7 +1448,7 @@ class _PriceRangeSection extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           ReaButton(
             label: isConfirming
                 ? tr('Confirmation en cours…')
@@ -1659,7 +1456,7 @@ class _PriceRangeSection extends StatelessWidget {
             icon: isConfirming ? null : Icons.check_circle_outline,
             isLoading: isConfirming,
             onPressed: isConfirming ? null : onConfirm,
-            height: 52,
+            height: 50,
           ),
           const SizedBox(height: 6),
           const Text(
@@ -1832,7 +1629,7 @@ class _SalonEstimateSection extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           ReaButton(
             label: isConfirming
                 ? tr('Confirmation en cours…')
@@ -1840,7 +1637,7 @@ class _SalonEstimateSection extends StatelessWidget {
             icon: isConfirming ? null : Icons.check_circle_outline,
             isLoading: isConfirming,
             onPressed: isConfirming ? null : onConfirm,
-            height: 52,
+            height: 50,
           ),
         ],
       ),
@@ -2390,58 +2187,47 @@ class _Searching extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Squelette compact : ligne de compte + bloc d'estimation + bouton,
+    // c'est-à-dire exactement ce que le panneau affichera une fois prêt.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Ligne de statut squelettée
         const Row(
           children: [
-            ReaSkeleton(width: 16, height: 16, circle: true),
-            SizedBox(width: 10),
-            Expanded(child: ReaSkeleton(height: 11)),
+            ReaSkeleton(width: 14, height: 14, circle: true),
+            SizedBox(width: 8),
+            Expanded(child: ReaSkeleton(height: 13)),
           ],
         ),
+        const SizedBox(height: 8),
+        const ReaSkeleton(width: 220, height: 10),
         const SizedBox(height: 14),
-        // Aperçu des cartes professionnels à venir (effet shimmer)
-        SizedBox(
-          height: 100,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 3,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, __) => const _ProCardSkeleton(),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF7F4EC),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ReaSkeleton(width: 84, height: 9),
+                  Spacer(),
+                  ReaSkeleton(width: 28, height: 9),
+                ],
+              ),
+              SizedBox(height: 12),
+              ReaSkeleton(height: 24),
+              SizedBox(height: 10),
+              ReaSkeleton(width: 190, height: 9),
+              SizedBox(height: 14),
+              ReaSkeleton(height: 48, radius: 12),
+            ],
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Squelette d'une carte professionnel pendant la recherche.
-class _ProCardSkeleton extends StatelessWidget {
-  const _ProCardSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 82,
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: ReaColors.yellow.withValues(alpha: 0.35)),
-      ),
-      child: const Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          ReaSkeleton(width: 38, height: 38, circle: true),
-          SizedBox(height: 7),
-          ReaSkeleton(width: 48, height: 9),
-          SizedBox(height: 5),
-          ReaSkeleton(width: 34, height: 8),
-        ],
-      ),
     );
   }
 }

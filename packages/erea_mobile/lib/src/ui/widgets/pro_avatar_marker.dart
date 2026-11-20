@@ -30,60 +30,51 @@ Future<ui.Image?> loadAvatarImage(String? avatarUrl) async {
   }
 }
 
-/// Construit un [BitmapDescriptor] représentant l'avatar circulaire d'un pro
-/// sur la carte Google Maps.
+/// Construit un [BitmapDescriptor] circulaire compact pour un pro sur la carte.
 ///
-/// - Ombre portée discrète
-/// - Cercle extérieur blanc (bordure 3 px)
-/// - Photo de profil rognée en cercle ; repli sur l'initiale Montserrat
-/// - Disque ambre eREA lorsque le pro est en ligne, gris sinon
+/// La taille par défaut (30 px) est volontairement alignée sur l'échelle des
+/// icônes d'intérêt de Google Maps : le marqueur ne doit pas écraser la carte.
+///
+/// - Ombre portée discrète et anneau blanc
+/// - Photo de profil rognée en cercle ; sinon initiale, sinon silhouette
+/// - Disque ambre eREA si en ligne, gris sinon
 /// - Pastille verte « en ligne » en bas-droite (uniquement si [isOnline])
 ///
 /// Le rendu réseau est entièrement fait hors écran : aucun widget n'est monté,
-/// et toute erreur (URL, réseau, décodage) retombe sur l'initiale.
+/// et toute erreur (URL, réseau, décodage) retombe sur les initiales.
 Future<BitmapDescriptor> buildProAvatarMarker({
   required String? avatarUrl,
   required String fallbackInitial,
   required bool isOnline,
-  double size = 60.0,
+  double size = 30.0,
 }) async {
   final photo = await loadAvatarImage(avatarUrl);
 
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
 
-  final totalSize = size + 6; // espace pour l'ombre, la bordure et la pastille
+  final totalSize = size + 4; // marge pour l'ombre, l'anneau et la pastille
   final center = Offset(totalSize / 2, totalSize / 2);
   final outerRadius = size / 2;
-  final innerRadius = outerRadius - 3.0;
+  final innerRadius = outerRadius - 2.0;
+  final initial = fallbackInitial.trim();
+  final hasInitial = initial.isNotEmpty && initial != '?';
 
   // ── Ombre portée ────────────────────────────────────────────────────────
   canvas.drawCircle(
-    center + const Offset(0, 2),
+    center + Offset(0, size * 0.04),
     outerRadius,
     Paint()
-      ..color = Colors.black.withValues(alpha: 0.22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      ..color = Colors.black.withValues(alpha: 0.18)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, size * 0.06),
   );
 
-  // ── Cercle extérieur blanc ──────────────────────────────────────────────
-  canvas.drawCircle(
-    center,
-    outerRadius,
-    Paint()..color = Colors.white,
-  );
+  // ── Anneau extérieur blanc ──────────────────────────────────────────────
+  canvas.drawCircle(center, outerRadius, Paint()..color = Colors.white);
 
   // ── Disque intérieur (ambre en ligne, gris sinon) ───────────────────────
   final innerColor = isOnline ? ReaColors.yellow : const Color(0xFF9CA3AF);
-  canvas.drawCircle(
-    center,
-    innerRadius,
-    Paint()..color = innerColor,
-  );
-
-  final initial = fallbackInitial.trim().isNotEmpty
-      ? fallbackInitial.trim()[0].toUpperCase()
-      : '?';
+  canvas.drawCircle(center, innerRadius, Paint()..color = innerColor);
 
   if (photo != null) {
     // Photo rognée en cercle, mise à l'échelle en mode « cover ».
@@ -92,10 +83,7 @@ Future<BitmapDescriptor> buildProAvatarMarker({
       Path()..addOval(Rect.fromCircle(center: center, radius: innerRadius)),
     );
     final diameter = innerRadius * 2;
-    final scale = math.max(
-      diameter / photo.width,
-      diameter / photo.height,
-    );
+    final scale = math.max(diameter / photo.width, diameter / photo.height);
     final drawWidth = photo.width * scale;
     final drawHeight = photo.height * scale;
     canvas.drawImageRect(
@@ -110,15 +98,15 @@ Future<BitmapDescriptor> buildProAvatarMarker({
       Paint()..filterQuality = FilterQuality.medium,
     );
     canvas.restore();
-  } else {
+  } else if (hasInitial) {
     // Initiale centrée, contraste adapté au disque ambre.
     final textPainter = TextPainter(
       text: TextSpan(
-        text: initial,
+        text: initial[0].toUpperCase(),
         style: TextStyle(
           fontFamily: 'Montserrat',
           fontWeight: FontWeight.w900,
-          fontSize: size * 0.36,
+          fontSize: size * 0.4,
           color: isOnline ? ReaColors.black : Colors.white,
         ),
       ),
@@ -128,15 +116,18 @@ Future<BitmapDescriptor> buildProAvatarMarker({
       canvas,
       center - Offset(textPainter.width / 2, textPainter.height / 2),
     );
+  } else {
+    // Silhouette neutre : aucun « ? » affiché sur la carte.
+    _paintPersonSilhouette(canvas, center, innerRadius, isOnline);
   }
 
   // ── Pastille « en ligne » ───────────────────────────────────────────────
   if (isOnline) {
-    const badgeRadius = 7.0;
-    const badgeBorder = 2.0;
+    final badgeRadius = size * 0.1;
+    final badgeBorder = size * 0.06;
     final badgeCenter = Offset(
-      center.dx + innerRadius * 0.68,
-      center.dy + innerRadius * 0.68,
+      center.dx + innerRadius * 0.72,
+      center.dy + innerRadius * 0.72,
     );
     canvas.drawCircle(
       badgeCenter,
@@ -157,7 +148,38 @@ Future<BitmapDescriptor> buildProAvatarMarker({
   return BitmapDescriptor.bytes(pngBytes);
 }
 
-/// Avatar circulaire d'un professionnel pour les cartes de l'interface
+/// Dessine une silhouette (tête + épaules) lorsqu'aucun prénom n'est connu.
+void _paintPersonSilhouette(
+  Canvas canvas,
+  Offset center,
+  double radius,
+  bool isOnline,
+) {
+  final color = isOnline ? ReaColors.black : Colors.white;
+  final paint = Paint()
+    ..color = color.withValues(alpha: 0.75)
+    ..style = PaintingStyle.fill;
+
+  canvas.save();
+  canvas.clipPath(
+    Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
+  );
+  // Tête
+  canvas.drawCircle(
+    center + Offset(0, -radius * 0.22),
+    radius * 0.28,
+    paint,
+  );
+  // Épaules (cercle large rogné par le clip circulaire)
+  canvas.drawCircle(
+    center + Offset(0, radius * 0.78),
+    radius * 0.62,
+    paint,
+  );
+  canvas.restore();
+}
+
+/// Avatar circulaire d'un professionnel pour les listes de l'interface
 /// (photo réseau avec repli sur l'initiale si l'image est absente ou en échec).
 class ProAvatar extends StatelessWidget {
   final String? avatarUrl;
@@ -171,7 +193,7 @@ class ProAvatar extends StatelessWidget {
     super.key,
     required this.avatarUrl,
     required this.initial,
-    this.size = 38,
+    this.size = 32,
     this.background = ReaColors.yellow,
     this.foreground = ReaColors.black,
     this.showOnlineBadge = false,
@@ -186,7 +208,7 @@ class ProAvatar extends StatelessWidget {
       alignment: Alignment.center,
       color: background,
       child: Text(
-        initial.isNotEmpty ? initial[0].toUpperCase() : '?',
+        initial.isNotEmpty ? initial[0].toUpperCase() : '',
         style: TextStyle(
           fontFamily: 'Montserrat',
           fontSize: size * 0.42,
@@ -228,8 +250,8 @@ class ProAvatar extends StatelessWidget {
               right: -1,
               bottom: -1,
               child: Container(
-                width: 10,
-                height: 10,
+                width: size * 0.32,
+                height: size * 0.32,
                 decoration: BoxDecoration(
                   color: ReaColors.success,
                   shape: BoxShape.circle,

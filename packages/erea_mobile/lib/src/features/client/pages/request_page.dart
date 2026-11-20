@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../../domain.dart';
 import '../../../ui.dart';
@@ -97,7 +97,6 @@ class _RequestPageState extends State<RequestPage> {
                   setState(() => travel = 'client_moves');
                 },
               ),
-              const SizedBox(height: 26),
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(14),
