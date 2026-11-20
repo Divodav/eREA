@@ -818,6 +818,19 @@ button {
   margin-top: 16px;
 }
 
+/* Dans une grille ou un empilement, l'espacement vient du `gap` : la marge
+   ci-dessus ne doit pas décaler les cartes côte à côte. */
+.grid > .card + .card,
+.grid > .card + .grid,
+.grid > .grid + .card,
+.stack > .card + .card {
+  margin-top: 0;
+}
+
+/* Deux rangées de cartes consécutives ne doivent jamais se toucher. */
+.grid + .grid {
+  margin-top: 16px;
+}
 /* Carte dont le contenu doit occuper toute la hauteur de la grille (graphique). */
 .card-fill {
   display: flex;
