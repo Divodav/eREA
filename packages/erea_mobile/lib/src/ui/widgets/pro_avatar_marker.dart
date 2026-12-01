@@ -165,17 +165,9 @@ void _paintPersonSilhouette(
     Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
   );
   // Tête
-  canvas.drawCircle(
-    center + Offset(0, -radius * 0.22),
-    radius * 0.28,
-    paint,
-  );
+  canvas.drawCircle(center + Offset(0, -radius * 0.22), radius * 0.28, paint);
   // Épaules (cercle large rogné par le clip circulaire)
-  canvas.drawCircle(
-    center + Offset(0, radius * 0.78),
-    radius * 0.62,
-    paint,
-  );
+  canvas.drawCircle(center + Offset(0, radius * 0.78), radius * 0.62, paint);
   canvas.restore();
 }
 
@@ -237,6 +229,12 @@ class ProAvatar extends StatelessWidget {
                       trimmed,
                       width: size,
                       height: size,
+                      cacheWidth:
+                          (size * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                      cacheHeight:
+                          (size * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => fallback,
                       loadingBuilder: (context, child, progress) =>

@@ -1,0 +1,271 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:app_links/app_links.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+
+import '../repository.dart';
+
+typedef EreaExternalTarget = ({String type, String id});
+
+/// Captures verified HTTPS links before the app's authenticated navigator exists.
+class EreaDeepLinks {
+  static const _hosts = {'erea-app.com'};
+  static final AppLinks _appLinks = AppLinks();
+  static final StreamController<Uri> _events = StreamController.broadcast();
+  static final Queue<Uri> _pending = Queue<Uri>();
+  static StreamSubscription<Uri>? _subscription;
+
+  static Stream<Uri> get events => _events.stream;
+
+  static Future<void> initialize() async {
+    if (_subscription != null) return;
+    _subscription = _appLinks.uriLinkStream.listen(_capture);
+  }
+
+  static Uri? takePending() => _pending.isEmpty ? null : _pending.removeFirst();
+
+  static void _capture(Uri uri) {
+    if (uri.scheme != 'https' || !_hosts.contains(uri.host.toLowerCase())) {
+      return;
+    }
+    if (_events.hasListener) {
+      _events.add(uri);
+    } else {
+      _pending.clear();
+      _pending.addLast(uri);
+    }
+  }
+
+  static EreaExternalTarget? targetFromUri(Uri uri) {
+    if (uri.scheme != 'https' || !_hosts.contains(uri.host.toLowerCase())) {
+      return null;
+    }
+    final parts = uri.pathSegments;
+    if (parts.isEmpty) return null;
+    final type = switch (parts.first) {
+      'orders' => 'order',
+      'disputes' => 'dispute',
+      'profile' => 'profile',
+      'kyc' => 'kyc',
+      'reviews' => 'reviews',
+      'recharge' => 'recharge',
+      _ => '',
+    };
+    if (type.isEmpty) return null;
+    final requiresId = type == 'order' || type == 'dispute';
+    final id = parts.length > 1 ? parts[1] : '';
+    if (requiresId && !_isUuid(id)) return null;
+    if (!requiresId && parts.length != 1) return null;
+    return (type: type, id: id);
+  }
+
+  static EreaExternalTarget? _targetFromData(Map<String, dynamic> data) {
+    final type = '${data['target'] ?? ''}';
+    final id = '${data['target_id'] ?? ''}';
+    const noIdTargets = {'profile', 'kyc', 'reviews', 'recharge'};
+    if (noIdTargets.contains(type) && (id.isEmpty || id == 'null')) {
+      return (type: type, id: '');
+    }
+    if ((type == 'order' || type == 'dispute') && _isUuid(id)) {
+      return (type: type, id: id);
+    }
+    final link = Uri.tryParse('${data['deep_link_url'] ?? ''}');
+    return link == null ? null : targetFromUri(link);
+  }
+
+  static EreaExternalTarget? targetFromMessage(RemoteMessage message) =>
+      _targetFromData(message.data);
+
+  static bool _isUuid(String value) => RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    caseSensitive: false,
+  ).hasMatch(value);
+}
+
+/// FCM registration and notification-tap buffering for both eREA apps.
+class EreaPushNotifications {
+  static final StreamController<RemoteMessage> _opened =
+      StreamController.broadcast();
+  static final StreamController<RemoteMessage> _foreground =
+      StreamController.broadcast();
+  static final Queue<RemoteMessage> _pending = Queue<RemoteMessage>();
+  static StreamSubscription<RemoteMessage>? _openedSubscription;
+  static StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  static StreamSubscription<String>? _registeredSubscription;
+  static StreamSubscription<String>? _unregisteredSubscription;
+  static EreaRepository? _repository;
+  static String? _registrationId;
+  static bool _initialized = false;
+
+  static Stream<RemoteMessage> get opened => _opened.stream;
+  static Stream<RemoteMessage> get foreground => _foreground.stream;
+  static bool get isInitialized => _initialized;
+
+  static Future<bool> initialize() async {
+    if (Firebase.apps.isEmpty) return false;
+    try {
+      final messaging = FirebaseMessaging.instance;
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: false,
+        badge: false,
+        sound: false,
+      );
+      _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
+        _captureOpened,
+      );
+      _foregroundSubscription ??= FirebaseMessaging.onMessage.listen(
+        _foreground.add,
+      );
+      final initial = await messaging.getInitialMessage();
+      if (initial != null) _captureOpened(initial);
+      _registeredSubscription ??= messaging.onRegistered.listen((id) {
+        if (id.isEmpty) return;
+        _registrationId = id;
+        final repository = _repository;
+        if (repository != null) {
+          unawaited(_saveRegistrationIfAllowed(repository, id));
+        }
+      });
+      _unregisteredSubscription ??= messaging.onUnregistered.listen((id) {
+        if (id == _registrationId) _registrationId = null;
+        final repository = _repository;
+        if (repository != null && id.isNotEmpty) {
+          unawaited(_deleteRegistrationQuietly(repository, id));
+        }
+      });
+      _initialized = true;
+      return true;
+    } catch (_) {
+      _initialized = false;
+      return false;
+    }
+  }
+
+  static RemoteMessage? takePending() =>
+      _pending.isEmpty ? null : _pending.removeFirst();
+
+  static void _captureOpened(RemoteMessage message) {
+    if (_opened.hasListener) {
+      _opened.add(message);
+    } else {
+      _pending.clear();
+      _pending.addLast(message);
+    }
+  }
+
+  static Future<void> bind(EreaRepository repository) async {
+    _repository = repository;
+    if (!_initialized) return;
+    await registerIfAllowed(repository);
+  }
+
+  static Future<bool> requestPermissionAndRegister(
+    EreaRepository repository,
+  ) async {
+    if (!_initialized)
+      throw StateError('Les notifications ne sont pas configurées.');
+    _repository = repository;
+    final settings = await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    if (!_isAuthorized(settings.authorizationStatus)) return false;
+    return _registerAndSave(repository);
+  }
+
+  static Future<bool> registerIfAllowed(EreaRepository repository) async {
+    if (!_initialized || repository.db.auth.currentUser == null) return false;
+    try {
+      final settings = await FirebaseMessaging.instance
+          .getNotificationSettings();
+      if (!_isAuthorized(settings.authorizationStatus)) return false;
+      return await _registerAndSave(repository);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> unregister(EreaRepository repository) async {
+    if (!_initialized) return;
+    final user = repository.db.auth.currentUser;
+    try {
+      final id = _registrationId;
+      if (user != null && id != null && id.isNotEmpty) {
+        await repository.rpc('delete_device_token', {'p_token': id});
+      }
+    } catch (_) {
+      // Sign-out must remain possible; the old FCM token is revoked below.
+    } finally {
+      try {
+        await FirebaseMessaging.instance.unregister().timeout(
+          const Duration(seconds: 5),
+        );
+      } catch (_) {
+        // Firebase may be temporarily unavailable during sign-out.
+      }
+      _registrationId = null;
+      _repository = null;
+    }
+  }
+
+  static Future<bool> _registerAndSave(EreaRepository repository) async {
+    final messaging = FirebaseMessaging.instance;
+    final registration = messaging.onRegistered.first.timeout(
+      const Duration(seconds: 12),
+    );
+    await messaging.register().timeout(const Duration(seconds: 12));
+    final id = _registrationId ?? await registration;
+    if (id.isEmpty) return false;
+    _registrationId = id;
+    await _saveToken(repository, id);
+    return true;
+  }
+
+  static Future<void> _saveRegistrationIfAllowed(
+    EreaRepository repository,
+    String id,
+  ) async {
+    try {
+      final settings = await FirebaseMessaging.instance
+          .getNotificationSettings();
+      if (_isAuthorized(settings.authorizationStatus)) {
+        await _saveToken(repository, id);
+      }
+    } catch (_) {
+      // The reconnect path retries registration without affecting app usage.
+    }
+  }
+
+  static Future<void> _deleteRegistrationQuietly(
+    EreaRepository repository,
+    String id,
+  ) async {
+    try {
+      await repository.rpc('delete_device_token', {'p_token': id});
+    } catch (_) {
+      // Local unregistration should never prevent app usage.
+    }
+  }
+
+  static Future<void> _saveToken(EreaRepository repository, String id) async {
+    if (repository.db.auth.currentUser == null || id.length < 20) return;
+    await repository.rpc('save_device_token', {
+      'p_token': id,
+      'p_platform': switch (defaultTargetPlatform) {
+        TargetPlatform.iOS => 'ios',
+        TargetPlatform.android => 'android',
+        _ => throw UnsupportedError(
+          'eREA notifications require iOS or Android.',
+        ),
+      },
+    });
+  }
+
+  static bool _isAuthorized(AuthorizationStatus status) =>
+      status == AuthorizationStatus.authorized ||
+      status == AuthorizationStatus.provisional;
+}

@@ -1,33 +1,51 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'domain.dart';
 import 'repository.dart';
+import 'core/external_navigation.dart';
 
 class AppController extends Cubit<AppState> {
   final Product product;
   final EreaRepository repository;
   StreamSubscription<AuthState>? _auth;
   StreamSubscription<Position>? _location;
+  StreamSubscription<List<ConnectivityResult>>? _connectivity;
   RealtimeChannel? _channel;
   Timer? _poll;
+  Timer? _reconnectDebounce;
   Timer? _heartbeat;
   Future<void>? _refreshFuture;
   bool _sendingPosition = false;
+  bool? _networkAvailable;
+  final Set<String> _notificationLoads = {};
+  int _retryAttempt = 0;
   String? _initializedUser, _alertedOffer;
   String? _cacheUserId;
+
+  static const _readCacheStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.unlocked_this_device,
+    ),
+  );
+  static const _maxReadCacheBytes = 128 * 1024;
+
   AppController(this.product, this.repository) : super(const AppState());
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     emit(state.copy(onboardingSeen: prefs.getBool('onboarding_seen') ?? false));
     _cacheUserId = repository.db.auth.currentUser?.id;
-    final cached = prefs.getString('erea_read_cache_$_cacheUserId');
+    final cached = await _readCachedSnapshot(_cacheUserId, prefs);
     if (cached != null) {
       try {
         final saved = Json.from(jsonDecode(cached) as Map);
@@ -36,27 +54,37 @@ class AppController extends Cubit<AppState> {
           emit(
             state.copy(
               ready: true,
+              offline: true,
               profile: Json.from(saved['profile']),
+              profileLoaded: true,
               professional: saved['professional'] == null
                   ? null
                   : Json.from(saved['professional']),
+              professionalLoaded: saved.containsKey('professional'),
               settings: Json.from(saved['settings']),
+              settingsLoaded: saved.containsKey('settings'),
               orders: (saved['orders'] as List)
                   .map((v) => Json.from(v as Map))
                   .toList(),
+              ordersLoaded: saved['orders'] is List,
               lastSyncedAt: DateTime.tryParse('${saved['saved_at']}'),
             ),
           );
+        } else {
+          await _removeReadCache(_cacheUserId, prefs);
         }
       } catch (_) {
-        await prefs.remove('erea_read_cache_$_cacheUserId');
+        await _removeReadCache(_cacheUserId, prefs);
       }
     }
     _auth = repository.db.auth.onAuthStateChange.listen((event) {
       if (event.event == AuthChangeEvent.passwordRecovery)
         emit(state.copy(recovering: true));
       if (event.event == AuthChangeEvent.signedOut) {
-        unawaited(prefs.remove('erea_read_cache_$_cacheUserId'));
+        unawaited(_removeReadCache(_cacheUserId, prefs));
+        _poll?.cancel();
+        _poll = null;
+        _reconnectDebounce?.cancel();
         _cacheUserId = null;
         _initializedUser = null;
         _stopWatch();
@@ -66,21 +94,167 @@ class AppController extends Cubit<AppState> {
           // Publish the authenticated session before loading the profile so
           // AppGate can leave AuthPage immediately, even on a slow connection.
           emit(state.copy(ready: true, error: null));
+          unawaited(EreaPushNotifications.bind(repository));
         }
         unawaited(refresh());
       }
     });
-    _poll = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => unawaited(refresh()),
-    );
+    _startConnectivityMonitor();
+    if (repository.db.auth.currentUser != null) {
+      unawaited(EreaPushNotifications.bind(repository));
+    }
     await refresh();
+  }
+
+  String _secureCacheKey(String userId) => 'erea-read-cache:$userId';
+
+  Future<String?> _readCachedSnapshot(
+    String? userId,
+    SharedPreferences prefs,
+  ) async {
+    if (userId == null) return null;
+    final legacyKey = 'erea_read_cache_$userId';
+    try {
+      final secureValue = await _readCacheStorage.read(
+        key: _secureCacheKey(userId),
+      );
+      if (secureValue != null) {
+        await prefs.remove(legacyKey);
+        return secureValue;
+      }
+      final legacyValue = prefs.getString(legacyKey);
+      if (legacyValue == null) return null;
+      if (utf8.encode(legacyValue).length > _maxReadCacheBytes) {
+        await prefs.remove(legacyKey);
+        return null;
+      }
+      await _readCacheStorage.write(
+        key: _secureCacheKey(userId),
+        value: legacyValue,
+      );
+      await prefs.remove(legacyKey);
+      return legacyValue;
+    } catch (_) {
+      // Never keep the previous plaintext snapshot if secure migration fails.
+      await prefs.remove(legacyKey);
+      return null;
+    }
+  }
+
+  Future<void> _writeReadCache(
+    String userId,
+    SharedPreferences prefs,
+    String value,
+  ) async {
+    final legacyKey = 'erea_read_cache_$userId';
+    if (utf8.encode(value).length > _maxReadCacheBytes) {
+      await _removeReadCache(userId, prefs);
+      return;
+    }
+    try {
+      await _readCacheStorage.write(key: _secureCacheKey(userId), value: value);
+      await prefs.remove(legacyKey);
+    } catch (_) {
+      // The online app remains usable; do not fall back to plaintext storage.
+      await prefs.remove(legacyKey);
+    }
+  }
+
+  Future<void> _removeReadCache(String? userId, SharedPreferences prefs) async {
+    if (userId == null) return;
+    try {
+      await _readCacheStorage.delete(key: _secureCacheKey(userId));
+    } catch (_) {
+      // Clearing the legacy copy is still required if the secure store fails.
+    } finally {
+      await prefs.remove('erea_read_cache_$userId');
+    }
+  }
+
+  void _startConnectivityMonitor() {
+    final connectivity = Connectivity();
+    _connectivity = connectivity.onConnectivityChanged.listen(
+      _onConnectivityChanged,
+      onError: (_) {},
+    );
+    unawaited(
+      connectivity
+          .checkConnectivity()
+          .then(_onConnectivityChanged)
+          .catchError((_) {}),
+    );
+  }
+
+  void _onConnectivityChanged(List<ConnectivityResult> results) {
+    final available = results.any(
+      (result) => result != ConnectivityResult.none,
+    );
+    final previous = _networkAvailable;
+    _networkAvailable = available;
+    if (!available) {
+      _poll?.cancel();
+      _poll = null;
+      _reconnectDebounce?.cancel();
+      if (!isClosed && repository.db.auth.currentUser != null) {
+        emit(state.copy(offline: true));
+      }
+      return;
+    }
+    if (previous == false) _scheduleReconnectRefresh();
+  }
+
+  void _scheduleReconnectRefresh() {
+    _poll?.cancel();
+    _poll = null;
+    _reconnectDebounce?.cancel();
+    _reconnectDebounce = Timer(const Duration(milliseconds: 1200), () async {
+      if (isClosed || repository.db.auth.currentUser == null) return;
+      try {
+        final current = await Connectivity().checkConnectivity();
+        if (current.any((result) => result != ConnectivityResult.none)) {
+          _retryAttempt = 0;
+          unawaited(EreaPushNotifications.bind(repository));
+          await refresh();
+        }
+      } catch (_) {
+        // The actual request remains the source of truth for reachability.
+      }
+    });
+  }
+
+  void _scheduleNextRefresh({Object? error}) {
+    _poll?.cancel();
+    if (isClosed ||
+        repository.db.auth.currentUser == null ||
+        _networkAvailable == false) {
+      _poll = null;
+      return;
+    }
+    Duration delay;
+    if (error != null && isConnectivityError(error)) {
+      _retryAttempt = math.min(_retryAttempt + 1, 6).toInt();
+      final seconds = math.min(1 << (_retryAttempt - 1), 30).toInt();
+      final jitterMs = math.Random().nextInt(1001);
+      delay = Duration(seconds: seconds, milliseconds: jitterMs);
+    } else {
+      _retryAttempt = 0;
+      delay = const Duration(seconds: 30);
+    }
+    _poll = Timer(delay, () => unawaited(refresh()));
   }
 
   Future<void> seenOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_seen', true);
     emit(state.copy(onboardingSeen: true));
+  }
+
+  Future<bool> enablePushNotifications() =>
+      EreaPushNotifications.requestPermissionAndRegister(repository);
+
+  Future<void> signOut() async {
+    await EreaPushNotifications.unregister(repository);
+    await repository.db.auth.signOut();
   }
 
   Future<T?> perform<T>(Future<T> Function() work) async {
@@ -108,9 +282,13 @@ class AppController extends Cubit<AppState> {
 
   Future<void> refresh({bool forceWait = false}) async {
     if (isClosed) return;
+    _poll?.cancel();
+    _poll = null;
     if (_refreshFuture != null) {
       if (forceWait) {
         await _refreshFuture;
+        _poll?.cancel();
+        _poll = null;
         return _runRefresh();
       }
       return _refreshFuture;
@@ -131,7 +309,21 @@ class AppController extends Cubit<AppState> {
         emit(AppState(ready: true, onboardingSeen: state.onboardingSeen));
         return;
       }
-      Json? profile = await repository.own('profiles');
+      final identity = await Future.wait<dynamic>([
+        repository.own('profiles'),
+        if (product == Product.pro)
+          repository.own('pro_profiles')
+        else
+          Future<Json?>.value(null),
+      ]);
+      Json? profile = identity[0] as Json?;
+      Json? professional = product == Product.pro ? identity[1] as Json? : null;
+      final resumeProPresence =
+          product == Product.pro &&
+          professional != null &&
+          _initializedUser != repository.uid &&
+          (professional['is_live'] == true ||
+              professional['is_in_service'] == true);
       for (var attempt = 0; profile == null && attempt < 3; attempt++) {
         await Future<void>.delayed(const Duration(milliseconds: 250));
         profile = await repository.own('profiles');
@@ -143,9 +335,7 @@ class AppController extends Cubit<AppState> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('onboarding_seen', true);
       }
-      Json? professional;
       if (product == Product.pro) {
-        professional = await repository.own('pro_profiles');
         // Si la row pro_profiles n'existe pas encore (utilisateurs créés avant
         // la migration du trigger), on la crée automatiquement.
         if (professional == null && profile['role'] == 'pro') {
@@ -168,11 +358,14 @@ class AppController extends Cubit<AppState> {
             state.copy(
               ready: true,
               profile: profile,
+              profileLoaded: true,
               professional: professional,
+              professionalLoaded: true,
               offers: const [],
             ),
           );
         }
+        _scheduleNextRefresh();
         return;
       }
 
@@ -184,39 +377,54 @@ class AppController extends Cubit<AppState> {
             ready: true,
             onboardingSeen: true,
             profile: profile,
+            profileLoaded: true,
             professional: professional,
+            professionalLoaded: true,
             error: null,
           ),
         );
       }
 
-      // A new application session starts offline, preserving an accepted prestation.
-      if (product == Product.pro &&
-          professional != null &&
-          _initializedUser != repository.uid) {
-        await repository.rpc('set_live', {
-          'p_live': false,
-          'p_currency': 'CDF',
-        });
-        professional['is_live'] = false;
-        professional['active_currency'] = 'CDF';
-      }
       if (_initializedUser != repository.uid) {
         _initializedUser = repository.uid;
-        _channel = repository.db
-            .channel('erea:${repository.uid}')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.all,
-              schema: 'public',
-              callback: (_) => unawaited(refresh()),
-            )
-            .subscribe();
+        final uid = repository.uid;
+        final channel = repository.db.channel('erea:$uid');
+        void listenToOwnRows(String table, String column) {
+          channel.onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: table,
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: column,
+              value: uid,
+            ),
+            callback: (_) => unawaited(refresh()),
+          );
+        }
+
+        listenToOwnRows(
+          'orders',
+          product == Product.pro ? 'pro_id' : 'client_id',
+        );
+        listenToOwnRows('notifications', 'user_id');
+        if (product == Product.pro) {
+          listenToOwnRows('pro_profiles', 'id');
+          listenToOwnRows('dispatch_offers', 'pro_id');
+          listenToOwnRows('wallet_accounts', 'pro_id');
+          listenToOwnRows('recharge_requests', 'pro_id');
+        }
+        _channel = channel.subscribe();
       }
-      final _settingsList = await repository.rows('app_settings', limit: 1);
-      final settings = _settingsList.isNotEmpty
-          ? _settingsList.first
+      final initialData = await Future.wait<dynamic>([
+        repository.rows('app_settings', limit: 1),
+        repository.history(),
+      ]);
+      final settingsList = List<Json>.from(initialData[0] as List);
+      final settings = settingsList.isNotEmpty
+          ? settingsList.first
           : <String, dynamic>{};
-      final orders = await repository.history();
+      final orders = List<Json>.from(initialData[1] as List);
       final current = orders.where(activeOrder).firstOrNull;
       if (current?['status'] == 'pending') {
         final fresh = await repository.rpc('refresh_order', {
@@ -224,45 +432,60 @@ class AppController extends Cubit<AppState> {
         });
         orders[orders.indexOf(current)] = Json.from(fresh as Map);
       }
-      final wallets = product == Product.pro
-          ? await repository.rows(
-              'wallet_accounts',
-              field: 'pro_id',
-              value: repository.uid,
-            )
-          : <Json>[];
-      final offers = product == Product.pro
-          ? (await repository.rows(
-                  'dispatch_offers',
-                  field: 'pro_id',
-                  value: repository.uid,
-                ))
-                .where(
-                  (x) =>
-                      x['status'] == 'offered' &&
-                      (DateTime.tryParse('${x['expires_at']}')
-                              ?.isAfter(DateTime.now()) ??
-                          false),
-                )
-                .toList()
-          : <Json>[];
-      final notifications = await repository.db
-          .from('notifications')
-          .select()
-          .order('created_at', ascending: false)
-          .limit(50)
-          .timeout(const Duration(seconds: 15));
-      if (isClosed || repository.db.auth.currentUser?.id != userId) return;
+      if (!isClosed && repository.db.auth.currentUser?.id == userId) {
+        emit(
+          state.copy(
+            settings: settings,
+            settingsLoaded: true,
+            orders: orders,
+            ordersLoaded: true,
+          ),
+        );
+      }
+
+      if (userId != null) unawaited(_refreshNotifications(userId));
+      final secondaryData = await Future.wait<dynamic>([
+        if (product == Product.pro)
+          repository.rows(
+            'wallet_accounts',
+            field: 'pro_id',
+            value: repository.uid,
+          )
+        else
+          Future.value(<Json>[]),
+        if (product == Product.pro)
+          repository.rows(
+            'dispatch_offers',
+            field: 'pro_id',
+            value: repository.uid,
+          )
+        else
+          Future.value(<Json>[]),
+      ]);
+      final wallets = List<Json>.from(secondaryData[0] as List);
+      final offers = List<Json>.from(secondaryData[1] as List)
+          .where(
+            (x) =>
+                x['status'] == 'offered' &&
+                (DateTime.tryParse('${x['expires_at']}')
+                        ?.isAfter(DateTime.now()) ??
+                    false),
+          )
+          .toList();
+      if (userId == null ||
+          isClosed ||
+          repository.db.auth.currentUser?.id != userId) {
+        return;
+      }
       _cacheUserId = userId;
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        'erea_read_cache_$userId',
+      await _writeReadCache(
+        userId,
+        prefs,
         jsonEncode({
           'saved_at': DateTime.now().toUtc().toIso8601String(),
           'profile': profile,
-          'professional': professional == null
-              ? null
-              : {...professional, 'is_live': false},
+          'professional': professional,
           'settings': settings,
           'orders': orders,
         }),
@@ -280,15 +503,29 @@ class AppController extends Cubit<AppState> {
           offline: false,
           lastSyncedAt: DateTime.now().toUtc(),
           profile: profile,
+          profileLoaded: true,
           professional: professional,
+          professionalLoaded: true,
           settings: settings,
+          settingsLoaded: true,
           orders: orders,
+          ordersLoaded: true,
           wallets: wallets,
+          walletsLoaded: true,
           offers: offers,
-          notifications: notifications.map(Json.from).toList(),
+          offersLoaded: true,
           error: null,
         ),
       );
+      if (resumeProPresence) {
+        unawaited(
+          watchPosition().catchError((Object error) {
+            if (!isClosed) emit(state.copy(error: friendlyError(error)));
+          }),
+        );
+      }
+      _retryAttempt = 0;
+      _scheduleNextRefresh();
       if (offers.isNotEmpty && _alertedOffer != offers.first['id']) {
         _alertedOffer = offers.first['id'];
         unawaited(HapticFeedback.heavyImpact());
@@ -303,6 +540,30 @@ class AppController extends Cubit<AppState> {
           error: hadProfile ? null : friendlyError(e),
         ),
       );
+      _scheduleNextRefresh(error: e);
+    }
+  }
+
+  Future<void> _refreshNotifications(String userId) async {
+    if (!_notificationLoads.add(userId)) return;
+    try {
+      final rows = await repository.db
+          .from('notifications')
+          .select('id,title,body,target,target_id,read_at,created_at')
+          .order('created_at', ascending: false)
+          .limit(50)
+          .timeout(const Duration(seconds: 15));
+      if (isClosed || repository.db.auth.currentUser?.id != userId) return;
+      emit(
+        state.copy(
+          notifications: rows.map((row) => Json.from(row as Map)).toList(),
+          notificationsLoaded: true,
+        ),
+      );
+    } catch (_) {
+      // Notifications are secondary; the dashboard stays usable and the next refresh retries.
+    } finally {
+      _notificationLoads.remove(userId);
     }
   }
 
@@ -317,7 +578,7 @@ class AppController extends Cubit<AppState> {
       LocationPermission.deniedForever,
     ].contains(permission)) {
       throw StateError(
-        'Autorisez la localisation dans les réglages. Vous pouvez aussi indiquer votre position manuellement.',
+        'Autorisez la localisation dans les réglages, puis réessayez.',
       );
     }
     return Geolocator.getCurrentPosition(
@@ -362,12 +623,8 @@ class AppController extends Cubit<AppState> {
             state.copy(offline: isConnectivityError(e) ? true : state.offline),
           );
         }
-        if (product == Product.pro) {
-          await repository
-              .rpc('set_live', {'p_live': false})
-              .catchError((_) => null);
-        }
-        await stopPosition();
+        // A missing location fix is not a manual offline action. Keep retrying;
+        // the server expires presence only after the heartbeat grace period.
       }
     });
     _location =
@@ -394,12 +651,6 @@ class AppController extends Cubit<AppState> {
                 ),
               );
             }
-            if (product == Product.pro)
-              unawaited(
-                repository
-                    .rpc('set_live', {'p_live': false})
-                    .catchError((_) => null),
-              );
           },
         );
   }
@@ -422,7 +673,9 @@ class AppController extends Cubit<AppState> {
   @override
   Future<void> close() async {
     _poll?.cancel();
+    _reconnectDebounce?.cancel();
     await _auth?.cancel();
+    await _connectivity?.cancel();
     _stopWatch();
     return super.close();
   }
@@ -457,12 +710,6 @@ String friendlyError(Object error) {
         msg.contains('user already exists')) {
       return 'Un compte existe déjà avec cette adresse email. Connectez-vous ou utilisez « Mot de passe oublié ? ».';
     }
-    if (code == 'phone_exists' ||
-        msg.contains('database error saving new user') ||
-        msg.contains('phone_number') ||
-        msg.contains('numéro de téléphone')) {
-      return 'Ce numéro de téléphone (+243) est déjà associé à un autre compte eREA. Connectez-vous ou utilisez un autre numéro.';
-    }
     if (code == 'invalid_credentials' ||
         msg.contains('invalid login credentials') ||
         msg.contains('invalid email or password')) {
@@ -496,7 +743,7 @@ String friendlyError(Object error) {
     if (code == 'user_banned' || msg.contains('banned')) {
       return 'Ce compte est suspendu. Contactez le support eREA.';
     }
-    return 'La connexion a échoué. Vérifiez vos informations et réessayez.';
+    return 'Impossible de finaliser l’authentification. Vérifiez vos informations et réessayez.';
   }
   if (error is FunctionException) {
     return error.details is Map

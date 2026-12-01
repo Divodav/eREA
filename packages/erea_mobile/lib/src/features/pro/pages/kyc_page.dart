@@ -36,6 +36,7 @@ class _KycPageState extends State<KycPage> {
   String status = 'draft';
   String? reason;
   bool loading = true;
+  bool hasLoaded = false;
   bool submitting = false;
   bool hasService = false;
   String? loadError;
@@ -61,16 +62,20 @@ class _KycPageState extends State<KycPage> {
       loadError = null;
     });
     try {
-      final documents = await app(context).repository.rows(
-        'pro_documents',
-        field: 'pro_id',
-        value: app(context).repository.uid,
-      );
-      final services = await app(context).repository.rows(
-        'pro_services',
-        field: 'pro_id',
-        value: app(context).repository.uid,
-      );
+      final results = await Future.wait([
+        app(context).repository.rows(
+          'pro_documents',
+          field: 'pro_id',
+          value: app(context).repository.uid,
+        ),
+        app(context).repository.rows(
+          'pro_services',
+          field: 'pro_id',
+          value: app(context).repository.uid,
+        ),
+      ]);
+      final documents = results[0];
+      final services = results[1];
       if (!mounted) return;
 
       final professional = app(context).state.professional;
@@ -88,7 +93,10 @@ class _KycPageState extends State<KycPage> {
       }
       hasService = services.any((row) => row['is_active'] == true);
 
-      setState(() => loading = false);
+      setState(() {
+        loading = false;
+        hasLoaded = true;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -172,7 +180,7 @@ class _KycPageState extends State<KycPage> {
                 tr(isSelfie ? 'Prendre un selfie' : 'Ajouter le document'),
                 style: const TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -244,10 +252,7 @@ class _KycPageState extends State<KycPage> {
     final controller = app(context);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BlocProvider.value(
-          value: controller,
-          child: page,
-        ),
+        builder: (_) => BlocProvider.value(value: controller, child: page),
       ),
     );
     if (mounted) _load();
@@ -259,9 +264,9 @@ class _KycPageState extends State<KycPage> {
 
     return Screen(
       'Vérification d’identité',
-      child: loading
-          ? const Center(child: CircularProgressIndicator())
-          : loadError != null
+      child: loading && !hasLoaded
+          ? const ReaSkeletonForm(fieldCount: 5)
+          : loadError != null && !hasLoaded
           ? ListView(
               padding: const EdgeInsets.all(24),
               children: [
@@ -275,6 +280,18 @@ class _KycPageState extends State<KycPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
               children: [
+                if (loading) ...[
+                  const LinearProgressIndicator(minHeight: 2),
+                  const SizedBox(height: 10),
+                ],
+                if (loadError != null) ...[
+                  Info(
+                    'Actualisation impossible',
+                    loadError!,
+                    action: ActionButton('Réessayer', onPressed: _load),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _StatusHero(status: status, reason: reason, isDark: isDark),
                 if (_hasMission) ...[
                   const SizedBox(height: 10),
@@ -393,7 +410,7 @@ class _KycPageState extends State<KycPage> {
                               tr(kind.$2),
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: isDark
                                     ? ReaColors.white
                                     : ReaColors.black,
@@ -418,7 +435,9 @@ class _KycPageState extends State<KycPage> {
                 ],
               ],
             ),
-      bottom: _canEdit
+      bottom: !hasLoaded && (loading || loadError != null)
+          ? null
+          : _canEdit
           ? ReaButton(
               label: _hasMission
                   ? tr('Mission en cours')
@@ -435,10 +454,10 @@ class _KycPageState extends State<KycPage> {
     tr(title),
     style: TextStyle(
       fontFamily: 'Montserrat',
-      fontSize: 9.5,
+      fontSize: 12,
       fontWeight: FontWeight.w800,
       letterSpacing: 1,
-      color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+      color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
     ),
   );
 }
@@ -513,7 +532,7 @@ class _StatusHero extends StatelessWidget {
                   tr(title),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
@@ -523,7 +542,7 @@ class _StatusHero extends StatelessWidget {
                   tr(body),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: isDark
                         ? const Color(0xFFD4D4D8)
@@ -574,7 +593,7 @@ class _TypePill extends StatelessWidget {
           tr(label),
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10.5,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected
                 ? ReaColors.black
@@ -651,11 +670,11 @@ class _DocumentCard extends StatelessWidget {
                       saved ? tr('Document ajouté') : tr('Photo requise'),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10,
+                        fontSize: 12,
                         color: saved
                             ? ReaColors.success
                             : (isDark
-                                  ? const Color(0xFF71717A)
+                                  ? ReaColors.textSubtle
                                   : ReaColors.textSubtle),
                       ),
                     ),
@@ -673,7 +692,7 @@ class _DocumentCard extends StatelessWidget {
                   saved ? tr('Remplacer') : tr('Ajouter'),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark ? ReaColors.yellow : _kycAccent,
                   ),
@@ -719,10 +738,10 @@ class _Prerequisites extends StatelessWidget {
             tr('PRÉREQUIS'),
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 8.5,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
-              color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
             ),
           ),
           const SizedBox(height: 7),
@@ -785,7 +804,7 @@ class _PrerequisiteRow extends StatelessWidget {
               tr(label),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
+                fontSize: 12,
                 color: isDark ? ReaColors.white : ReaColors.black,
               ),
             ),
@@ -799,7 +818,7 @@ class _PrerequisiteRow extends StatelessWidget {
               ),
               child: Text(
                 tr(actionLabel),
-                style: const TextStyle(fontSize: 10.5),
+                style: const TextStyle(fontSize: 12),
               ),
             ),
         ],
@@ -838,7 +857,7 @@ class _PrivacyNote extends StatelessWidget {
               ),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10,
+                fontSize: 12,
                 height: 1.4,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
@@ -879,7 +898,7 @@ class _MissionWarning extends StatelessWidget {
               ),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
+                fontSize: 12,
                 height: 1.35,
                 color: isDark
                     ? const Color(0xFFFCD34D)

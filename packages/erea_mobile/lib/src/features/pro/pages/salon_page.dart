@@ -36,6 +36,7 @@ class _SalonPageState extends State<SalonPage> {
   bool enabled = false;
   bool share = false;
   bool loading = true;
+  bool hasLoaded = false;
   bool saving = false;
   bool uploadingPhoto = false;
   bool dirty = false;
@@ -139,6 +140,7 @@ class _SalonPageState extends State<SalonPage> {
 
       setState(() {
         loading = false;
+        hasLoaded = true;
         dirty = false;
         hoursError = null;
       });
@@ -362,9 +364,9 @@ class _SalonPageState extends State<SalonPage> {
       },
       child: Screen(
         'Mon salon',
-        child: loading
-            ? const Center(child: CircularProgressIndicator())
-            : loadError != null
+        child: loading && !hasLoaded
+            ? const ReaSkeletonForm(fieldCount: 5)
+            : loadError != null && !hasLoaded
             ? ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
@@ -380,6 +382,18 @@ class _SalonPageState extends State<SalonPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                   children: [
+                    if (loading) ...[
+                      const LinearProgressIndicator(minHeight: 2),
+                      const SizedBox(height: 10),
+                    ],
+                    if (loadError != null) ...[
+                      Info(
+                        'Actualisation impossible',
+                        loadError!,
+                        action: ActionButton('Réessayer', onPressed: _load),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     _SalonHero(
                       enabled: enabled,
                       isDark: isDark,
@@ -395,7 +409,7 @@ class _SalonPageState extends State<SalonPage> {
                         tr('Modifications non enregistrées'),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 10,
                           color: isDark ? ReaColors.yellow : _accentInk,
                         ),
                       ),
@@ -471,7 +485,7 @@ class _SalonPageState extends State<SalonPage> {
                                   coordinatesError!,
                                   style: const TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 10.5,
+                                    fontSize: 10,
                                     color: ReaColors.error,
                                   ),
                                 ),
@@ -498,7 +512,7 @@ class _SalonPageState extends State<SalonPage> {
                                 tr('Coordonnées GPS'),
                                 style: TextStyle(
                                   fontFamily: 'Inter',
-                                  fontSize: 11.5,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   color: isDark
                                       ? const Color(0xFFD4D4D8)
@@ -507,7 +521,7 @@ class _SalonPageState extends State<SalonPage> {
                               ),
                               iconColor: ReaColors.yellow,
                               collapsedIconColor: isDark
-                                  ? const Color(0xFF71717A)
+                                  ? ReaColors.textSubtle
                                   : ReaColors.textSubtle,
                               children: [
                                 if (MediaQuery.textScalerOf(context).scale(1) >
@@ -595,7 +609,7 @@ class _SalonPageState extends State<SalonPage> {
                           hoursError!,
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 11,
+                            fontSize: 12,
                             color: ReaColors.error,
                           ),
                         ),
@@ -619,7 +633,7 @@ class _SalonPageState extends State<SalonPage> {
                         ),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11.5,
+                          fontSize: 12,
                           height: 1.4,
                           color: isDark
                               ? const Color(0xFF9CA3AF)
@@ -630,7 +644,7 @@ class _SalonPageState extends State<SalonPage> {
                   ],
                 ),
               ),
-        bottom: loading || loadError != null
+        bottom: !hasLoaded && (loading || loadError != null)
             ? null
             : ReaButton(
                 label: hasMission
@@ -650,10 +664,10 @@ class _SalonPageState extends State<SalonPage> {
     tr(title),
     style: TextStyle(
       fontFamily: 'Montserrat',
-      fontSize: 9.5,
+      fontSize: 10,
       fontWeight: FontWeight.w800,
       letterSpacing: 1,
-      color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+      color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
     ),
   );
 
@@ -735,7 +749,7 @@ class _SalonHero extends StatelessWidget {
                   tr('Salon actif'),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
@@ -747,7 +761,7 @@ class _SalonHero extends StatelessWidget {
                       : tr('Vous proposez uniquement à domicile.'),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 10.5,
+                    fontSize: 10,
                     height: 1.35,
                     color: isDark
                         ? const Color(0xFF9CA3AF)
@@ -823,7 +837,7 @@ class _MissionWarning extends StatelessWidget {
               tr('Le salon ne peut pas être modifié pendant une mission.'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
+                fontSize: 10,
                 height: 1.35,
                 color: isDark
                     ? const Color(0xFFFCD34D)
@@ -859,6 +873,8 @@ class _PhotosGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = (constraints.maxWidth - 16) / 3;
+        final cacheSize = (size * MediaQuery.devicePixelRatioOf(context))
+            .round();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -877,6 +893,8 @@ class _PhotosGrid extends StatelessWidget {
                           borderRadius: BorderRadius.circular(11),
                           child: Image.network(
                             app(context).repository.salonPhoto(path),
+                            cacheWidth: cacheSize,
+                            cacheHeight: cacheSize,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stack) => Container(
                               color: isDark
@@ -885,7 +903,7 @@ class _PhotosGrid extends StatelessWidget {
                               child: Icon(
                                 Icons.broken_image_outlined,
                                 color: isDark
-                                    ? const Color(0xFF71717A)
+                                    ? ReaColors.textSubtle
                                     : ReaColors.textSubtle,
                               ),
                             ),
@@ -963,8 +981,8 @@ class _PhotosGrid extends StatelessWidget {
               '${photos.length}/5 · ${tr('JPG, PNG ou WebP')}',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 9.5,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                fontSize: 10,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ),
           ],
@@ -1064,9 +1082,7 @@ class _DayHours extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 10,
-                    color: isDark
-                        ? const Color(0xFF71717A)
-                        : ReaColors.textSubtle,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                   ),
                 ),
               ),
@@ -1108,8 +1124,8 @@ class _TimePill extends StatelessWidget {
               tr(label),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 8.5,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                fontSize: 10,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ),
             const SizedBox(height: 1),
@@ -1160,7 +1176,7 @@ class _ShareHours extends StatelessWidget {
               tr('Partager mes horaires d’ouverture'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 12,
                 color: isDark ? ReaColors.white : ReaColors.black,
               ),
             ),

@@ -14,6 +14,16 @@ import 'cancel_page.dart';
 import 'order_controller.dart';
 import 'review_page.dart';
 
+typedef _OrderSelection = ({
+  Json? order,
+  Json? contact,
+  Json? salon,
+  List<Json> events,
+  String? error,
+  bool hasLocation,
+  String? locationAddress,
+});
+
 class OrderPage extends StatefulWidget {
   final String id;
   const OrderPage(this.id, {super.key});
@@ -77,8 +87,17 @@ class _OrderPageState extends State<OrderPage> {
     final professional = app(context).product == Product.pro;
     final title = professional ? 'Ma prestation' : 'Suivi de commande';
 
-    return BlocBuilder<OrderController, OrderState>(
+    return BlocSelector<OrderController, OrderState, _OrderSelection>(
       bloc: controller,
+      selector: (state) => (
+        order: state.order,
+        contact: state.contact,
+        salon: state.salon,
+        events: state.events,
+        error: state.error,
+        hasLocation: state.location != null,
+        locationAddress: state.location?['address']?.toString(),
+      ),
       builder: (context, state) {
         final order = state.order;
         if (order == null) {
@@ -123,7 +142,7 @@ class _OrderPageState extends State<OrderPage> {
           searchExpired: searchExpired,
         );
         final showMap =
-            state.location != null &&
+            state.hasLocation &&
             ['accepted', 'in_progress', 'completed'].contains(status);
 
         return Screen(
@@ -158,9 +177,9 @@ class _OrderPageState extends State<OrderPage> {
               ],
               if (showMap) ...[
                 const SizedBox(height: 18),
-                _LiveMap(
+                _LiveMapSlot(
+                  controller: controller,
                   order: order,
-                  location: state.location,
                   salon: state.salon,
                   professional: professional,
                   status: status,
@@ -170,7 +189,9 @@ class _OrderPageState extends State<OrderPage> {
                 const SizedBox(height: 18),
                 _OrderSummary(
                   order: order,
-                  location: state.location,
+                  location: state.locationAddress == null
+                      ? null
+                      : {'address': state.locationAddress},
                   salon: state.salon,
                   professional: professional,
                 ),
@@ -433,7 +454,7 @@ class _StatusHero extends StatelessWidget {
                       tr(stage.eyebrow),
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.1,
                         color: stage.color,
@@ -461,7 +482,7 @@ class _StatusHero extends StatelessWidget {
             tr(stage.subtitle),
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12.5,
+              fontSize: 12,
               height: 1.45,
               color: ReaColors.textMuted,
             ),
@@ -522,7 +543,7 @@ class _StatusHero extends StatelessWidget {
                     remaining!,
                     style: const TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: ReaColors.black,
                     ),
@@ -598,7 +619,7 @@ class _ProgressSteps extends StatelessWidget {
                             '${index + 1}',
                             style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: active
                                   ? ReaColors.black
@@ -615,7 +636,7 @@ class _ProgressSteps extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                       color: isCurrent ? ReaColors.black : ReaColors.textSubtle,
                     ),
@@ -678,7 +699,7 @@ class _ContactCard extends StatelessWidget {
                       tr(professional ? 'Votre client' : 'Votre professionnel'),
                       style: const TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11,
+                        fontSize: 12,
                         color: ReaColors.textMuted,
                       ),
                     ),
@@ -687,7 +708,7 @@ class _ContactCard extends StatelessWidget {
                       displayName,
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 16,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -696,7 +717,7 @@ class _ContactCard extends StatelessWidget {
                         phone,
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: ReaColors.textMuted,
                         ),
                       ),
@@ -741,6 +762,36 @@ class _LiveMap extends StatefulWidget {
   State<_LiveMap> createState() => _LiveMapState();
 }
 
+class _LiveMapSlot extends StatelessWidget {
+  final OrderController controller;
+  final Json order;
+  final Json? salon;
+  final bool professional;
+  final String status;
+
+  const _LiveMapSlot({
+    required this.controller,
+    required this.order,
+    required this.salon,
+    required this.professional,
+    required this.status,
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocSelector<OrderController, OrderState, Json?>(
+        bloc: controller,
+        selector: (state) => state.location,
+        builder: (context, location) => _LiveMap(
+          order: order,
+          location: location,
+          salon: salon,
+          professional: professional,
+          status: status,
+        ),
+      );
+}
+
 class _LiveMapState extends State<_LiveMap>
     with SingleTickerProviderStateMixin {
   static const _moveDuration = Duration(milliseconds: 900);
@@ -757,10 +808,8 @@ class _LiveMapState extends State<_LiveMap>
   @override
   void initState() {
     super.initState();
-    _moveController = AnimationController(
-      vsync: this,
-      duration: _moveDuration,
-    )..addListener(_trackRenderedPosition);
+    _moveController = AnimationController(vsync: this, duration: _moveDuration)
+      ..addListener(_trackRenderedPosition);
   }
 
   @override
@@ -802,10 +851,7 @@ class _LiveMapState extends State<_LiveMap>
     final fromLng = _fromLng;
     final toLat = _toLat;
     final toLng = _toLng;
-    if (fromLat == null ||
-        fromLng == null ||
-        toLat == null ||
-        toLng == null) {
+    if (fromLat == null || fromLng == null || toLat == null || toLng == null) {
       return;
     }
     final t = Curves.easeInOut.transform(_moveController.value);
@@ -871,10 +917,13 @@ class _LiveMapState extends State<_LiveMap>
   }
 
   Widget _buildMap({
-    required double? lat, required double? lng,
-    required double? proLat, required double? proLng,
+    required double? lat,
+    required double? lng,
+    required double? proLat,
+    required double? proLng,
     required String? destination,
-    required bool completed, required bool clientMoves,
+    required bool completed,
+    required bool clientMoves,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -908,7 +957,7 @@ class _LiveMapState extends State<_LiveMap>
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11,
+                    fontSize: 12,
                     color: ReaColors.textSubtle,
                   ),
                 ),
@@ -917,15 +966,21 @@ class _LiveMapState extends State<_LiveMap>
         ),
         const SizedBox(height: 8),
         EreaMap(
-          lat: lat, lng: lng,
-          otherLat: proLat, otherLng: proLng,
+          lat: lat,
+          lng: lng,
+          otherLat: proLat,
+          otherLng: proLng,
           height: 210,
           showOpenMaps: false,
           label: completed
               ? tr('Lieu de la prestation')
               : clientMoves
               ? tr('Salon - destination')
-              : tr(widget.professional ? 'Position du client' : 'Lieu de la prestation'),
+              : tr(
+                  widget.professional
+                      ? 'Position du client'
+                      : 'Lieu de la prestation',
+                ),
         ),
         if (lat != null && lng != null) ...[
           const SizedBox(height: 6),
@@ -989,7 +1044,7 @@ class _OrderSummary extends StatelessWidget {
             'DÉTAILS',
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.1,
               color: ReaColors.textMuted,
@@ -1003,7 +1058,7 @@ class _OrderSummary extends StatelessWidget {
                   tr(serviceName(order['service_type'])),
                   style: const TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1012,7 +1067,7 @@ class _OrderSummary extends StatelessWidget {
                 tr(clientMoves ? 'Au salon' : 'À domicile'),
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: _OrderPageState._accentInk,
                 ),
@@ -1037,7 +1092,7 @@ class _OrderSummary extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 11.5,
+                      fontSize: 12,
                       height: 1.35,
                       color: ReaColors.textMuted,
                     ),
@@ -1052,7 +1107,7 @@ class _OrderSummary extends StatelessWidget {
               hours,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 12,
                 color: ReaColors.textMuted,
               ),
             ),
@@ -1078,7 +1133,7 @@ class _OrderSummary extends StatelessWidget {
                   tr(professional ? 'Montant client' : 'Total en espèces'),
                   style: const TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.7,
                     color: ReaColors.textMuted,
@@ -1106,7 +1161,7 @@ class _OrderSummary extends StatelessWidget {
                     tr(professional ? 'Montant client' : 'Total en espèces'),
                     style: const TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 10.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.7,
                       color: ReaColors.textMuted,
@@ -1175,7 +1230,7 @@ class _Line extends StatelessWidget {
               value,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12.5,
+                fontSize: 12,
                 fontWeight: strong ? FontWeight.w700 : FontWeight.w600,
                 color: ReaColors.black,
               ),
@@ -1204,7 +1259,7 @@ class _Line extends StatelessWidget {
             value,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: strong ? FontWeight.w700 : FontWeight.w600,
               color: ReaColors.black,
             ),
@@ -1354,7 +1409,7 @@ class _Timeline extends StatelessWidget {
           'CHRONOLOGIE',
           style: TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.1,
             color: ReaColors.textMuted,
@@ -1395,7 +1450,7 @@ class _Timeline extends StatelessWidget {
                         tr(statusName(sorted[i]['status'])),
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1404,7 +1459,7 @@ class _Timeline extends StatelessWidget {
                         displayDate(sorted[i]['created_at']),
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 12,
                           color: ReaColors.textMuted,
                         ),
                       ),
@@ -1447,7 +1502,7 @@ class _InlineError extends StatelessWidget {
               tr('Mise à jour impossible pour le moment.'),
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 12,
                 color: Color(0xFF92400E),
               ),
             ),
@@ -1457,7 +1512,7 @@ class _InlineError extends StatelessWidget {
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFF92400E),
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 36),
+              minimumSize: const Size(0, 48),
             ),
             child: Text(tr('Réessayer')),
           ),
@@ -1471,27 +1526,8 @@ class _OrderLoading extends StatelessWidget {
   const _OrderLoading();
 
   @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          SizedBox(height: 12),
-          const Text(
-            'Chargement du suivi…',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              color: ReaColors.textMuted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const ReaSkeletonForm(
+    fieldCount: 4,
+    padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
+  );
 }

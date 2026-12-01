@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain.dart';
@@ -270,7 +270,7 @@ class _SlideView extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontFamily: 'Montserrat',
-                                fontSize: 8.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.7,
                                 color: ReaColors.black,
@@ -290,7 +290,7 @@ class _SlideView extends StatelessWidget {
             tr(slide.title),
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 27,
+              fontSize: 26,
               height: 1.08,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.8,
@@ -302,7 +302,7 @@ class _SlideView extends StatelessWidget {
             tr(slide.body),
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 13.5,
+              fontSize: 14,
               height: 1.5,
               color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
             ),
@@ -321,7 +321,7 @@ class _SlideView extends StatelessWidget {
                   tr(slide.feature),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark
                         ? const Color(0xFFD4D4D8)

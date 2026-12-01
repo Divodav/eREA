@@ -79,17 +79,17 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
   // ── GPS & carte ───────────────────────────────────────────────────────────
   LatLng? _center;
-  LatLng? _lastSearched;
-  Timer? _debounce;
+  LatLng? _visibleMapCenter;
   int _searchSerial = 0;
   bool _locating = true;
-  bool _userMoved = false;
-  bool _manualPosition = false;
+  double? _lastGpsAccuracyMeters;
   String? _locationError;
   String? _address;
 
   // ── Résultats de recherche (mode pro_moves) ───────────────────────────────
   bool _searching = false;
+  bool _refreshing = false;
+  bool _cancellingDispatch = false;
   String? _searchError;
   int _providerCount = 0;
   double _radiusKm = 8;
@@ -135,6 +135,12 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   bool _proIdentityLoaded = false;
 
   bool get _home => widget.travel == 'pro_moves';
+  bool get _locationBusy =>
+      _locating ||
+      _searching ||
+      _refreshing ||
+      _quoteLoading ||
+      _phase == _Phase.confirming;
 
   // ─────────────────────────────────────────────────────────────────────────
   // Cycle de vie
@@ -162,21 +168,20 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
     if (widget.initialCenter != null) {
       _center = widget.initialCenter;
-      _lastSearched = widget.initialCenter;
+      _visibleMapCenter = widget.initialCenter;
       _locating = false;
     }
     if (widget.autoLocate) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _locate());
     } else if (widget.initialCenter != null) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _scheduleSearch(immediate: true),
+        (_) => unawaited(_search()),
       );
     }
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _mapController?.dispose();
     _dispatchPollTimer?.cancel();
     _countdownTicker?.cancel();
@@ -200,23 +205,66 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       final position = await app(context).position();
       if (!mounted) return;
       final point = LatLng(position.latitude, position.longitude);
+      final accuracyMeters = position.accuracy.isFinite
+          ? position.accuracy
+          : 0.0;
+      final previousAccuracy = _lastGpsAccuracyMeters ?? accuracyMeters;
+      final movementThresholdKm = math.max(
+            25.0,
+            math.min(75.0, math.max(accuracyMeters, previousAccuracy)),
+          ) /
+          1000.0;
+      final locationChanged =
+          _center == null ||
+          _distanceKm(
+                _center!.latitude,
+                _center!.longitude,
+                point.latitude,
+                point.longitude,
+              ) >
+              movementThresholdKm;
+      final needsSearch = locationChanged || _phase != _Phase.results;
+      final needsMapRecenter =
+          _visibleMapCenter == null ||
+          _distanceKm(
+                _visibleMapCenter!.latitude,
+                _visibleMapCenter!.longitude,
+                point.latitude,
+                point.longitude,
+              ) >
+              movementThresholdKm;
+      final keepCurrentResults = _phase == _Phase.results;
       setState(() {
-        _center = point;
         _locating = false;
-        _manualPosition = false;
+        _lastGpsAccuracyMeters = accuracyMeters;
+        if (needsSearch) {
+          _center = point;
+          if (!keepCurrentResults) _address = null;
+          if (!_home) {
+            _selectedSalon = null;
+            _quote = null;
+            _quoteLoading = false;
+          }
+        }
       });
-      _lastSearched = point;
-      _mapController?.animateCamera(CameraUpdate.newLatLngZoom(point, 14.5));
-      _scheduleSearch(immediate: true);
+      if (needsMapRecenter) {
+        final controller = _mapController;
+        if (controller != null) {
+          unawaited(
+            controller.moveCamera(CameraUpdate.newLatLngZoom(point, 14.5)),
+          );
+        }
+        _visibleMapCenter = point;
+      }
+      if (needsSearch) {
+        unawaited(_search(preserveResults: keepCurrentResults));
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _locating = false;
-        _manualPosition = true;
-        _center = _defaultCenter;
         _locationError = friendlyError(error);
       });
-      _lastSearched = null;
     }
   }
 
@@ -225,58 +273,36 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ─────────────────────────────────────────────────────────────────────────
 
   void _onCameraMove(CameraPosition position) {
-    _center = position.target;
-  }
-
-  void _onCameraIdle() {
-    // En mode dispatch ou tracking, on ne relance pas la recherche.
-    if (_phase == _Phase.dispatch || _phase == _Phase.tracking) return;
-    final point = _center;
-    if (point == null || _locating) return;
-    if (_manualPosition && !_userMoved) return;
-    _userMoved = false;
-    if (_lastSearched != null && _distanceKm(_lastSearched!.latitude,
-        _lastSearched!.longitude, point.latitude, point.longitude) < 0.12) {
-      return;
-    }
-    _lastSearched = point;
-    _scheduleSearch();
+    _visibleMapCenter = position.target;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
   // Recherche de prestataires / salons
   // ─────────────────────────────────────────────────────────────────────────
 
-  void _scheduleSearch({bool immediate = false}) {
-    _debounce?.cancel();
-    if (immediate) {
-      unawaited(_search());
-      return;
-    }
-    _debounce = Timer(const Duration(milliseconds: 650), () {
-      unawaited(_search());
-    });
-  }
-
-  Future<void> _search() async {
+  Future<void> _search({bool preserveResults = false}) async {
     final point = _center;
     if (point == null) return;
     final serial = ++_searchSerial;
+    final keepResults = preserveResults && _phase == _Phase.results;
     setState(() {
-      _phase = _Phase.searching;
-      _searching = true;
+      _refreshing = keepResults;
+      _searching = !keepResults;
       _searchError = null;
       _quoteError = null;
-      _quote = null;
-      _quoteLoading = false;
-      _address = null;
-      _providerCount = 0;
-      _providerMarkers = const [];
-      _customMarkers.clear();
-      _minPrice = 0;
-      _maxPrice = 0;
-      _salons = const [];
-      _selectedSalon = null;
+      if (!keepResults) {
+        _phase = _Phase.searching;
+        _quote = null;
+        _quoteLoading = false;
+        _address = null;
+        _providerCount = 0;
+        _providerMarkers = const [];
+        _customMarkers.clear();
+        _minPrice = 0;
+        _maxPrice = 0;
+        _salons = const [];
+        _selectedSalon = null;
+      }
     });
 
     await _resolveAddress(point);
@@ -314,6 +340,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         _minPrice = minP;
         _maxPrice = maxP;
         _searching = false;
+        _refreshing = false;
       });
 
       // Générer les marqueurs custom (avatars circulaires)
@@ -322,7 +349,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       if (count == 0) {
         setState(() {
           _searchError =
-              'Aucun professionnel disponible dans ce rayon pour le moment.';
+              'Aucun professionnel disponible à proximité pour le moment.';
           _phase = _Phase.results;
         });
         return;
@@ -332,6 +359,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _searching = false;
+        _refreshing = false;
         _searchError = friendlyError(error);
         _phase = _Phase.results;
       });
@@ -372,12 +400,14 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       setState(() {
         _salons = salons;
         _searching = false;
+        _refreshing = false;
         _phase = _Phase.results;
       });
     } catch (error) {
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _searching = false;
+        _refreshing = false;
         _searchError = friendlyError(error);
         _phase = _Phase.results;
       });
@@ -396,8 +426,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     });
     try {
       final address = _displayAddress(point);
-      final safeAddress =
-          address.length > 300 ? address.substring(0, 300) : address;
+      final safeAddress = address.length > 300
+          ? address.substring(0, 300)
+          : address;
       final payload = {
         'service_type': widget.service,
         'travel_option': salon == null ? 'pro_moves' : 'client_moves',
@@ -408,8 +439,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         'landmark': '',
         if (salon != null) 'salon_id': salon['id'],
       };
-      final result =
-          await app(context).repository.edge('quote-order', payload);
+      final result = await app(context).repository.edge('quote-order', payload);
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _quote = result is Map ? Json.from(result) : null;
@@ -442,7 +472,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     final expiresAt = DateTime.tryParse('${quote['expires_at']}');
     if (expiresAt != null && !expiresAt.isAfter(DateTime.now())) {
       setState(() {
-        _confirmError = 'Ce devis a expiré. Revenez en arrière pour relancer la recherche.';
+        _confirmError =
+            'Ce devis a expiré. Revenez en arrière pour relancer la recherche.';
       });
       return;
     }
@@ -454,10 +485,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     });
 
     try {
-      final result = await app(context).repository.rpc(
-        'confirm_order',
-        {'p_quote': quote['id']},
-      );
+      final result = await app(context).repository
+          .rpc('confirm_order', {'p_quote': quote['id']});
       if (!mounted) return;
 
       final orderId = result is Map
@@ -506,20 +535,16 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
   Future<void> _loadOrder(String orderId) async {
     try {
-      var order = (await app(context).repository.rows(
-        'orders',
-        field: 'id',
-        value: orderId,
-        limit: 1,
-      )).first;
+      var order = (await app(
+        context,
+      ).repository.rows('orders', field: 'id', value: orderId, limit: 1)).first;
 
       // Rafraîchissement si en attente
       if (order['status'] == 'pending') {
         order = Json.from(
-          await app(context).repository.rpc(
-            'refresh_order',
-            {'p_order': orderId},
-          ) as Map,
+          await app(context).repository
+                  .rpc('refresh_order', {'p_order': orderId})
+              as Map,
         );
       }
 
@@ -527,7 +552,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
       final previousStatus = _dispatchOrder?['status']?.toString();
       final newStatus = order['status']?.toString();
-      final isTrackingStatus = newStatus == 'accepted' ||
+      final isTrackingStatus =
+          newStatus == 'accepted' ||
           newStatus == 'in_progress' ||
           newStatus == 'completed';
 
@@ -552,8 +578,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       }
 
       // Transition vers completed
-      if (newStatus == 'completed' &&
-          previousStatus != 'completed') {
+      if (newStatus == 'completed' && previousStatus != 'completed') {
         unawaited(EreaAudioService.play(EreaSound.completed));
         _dispatchPollTimer?.cancel();
       }
@@ -567,8 +592,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
       // Commande expirée (search_expires_at dépassé)
       if (newStatus == 'pending') {
-        final expiresAt =
-            DateTime.tryParse('${order['search_expires_at']}')?.toUtc();
+        final expiresAt = DateTime.tryParse('${order['search_expires_at']}')
+            ?.toUtc();
         if (expiresAt != null && !expiresAt.isAfter(DateTime.now().toUtc())) {
           unawaited(EreaAudioService.play(EreaSound.expired));
           _dispatchPollTimer?.cancel();
@@ -587,8 +612,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       if (newStatus == 'accepted' || newStatus == 'in_progress') {
         unawaited(_loadProLocation(orderId));
       }
-    } catch (_) {
-      // Polling silencieux — ne pas bloquer l'UI
+    } catch (error) {
+      // The previous order state stays visible; the next poll retries.
+      debugPrint('[EstimateMap] Order refresh failed: ${error.runtimeType}');
     }
   }
 
@@ -598,37 +624,34 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     _proIdentityLoading = true;
     try {
       try {
-        final contact = await app(context).repository.rpc(
-          'order_contact',
-          {'p_order': '${order['id']}'},
-        );
+        final contact = await app(context).repository
+            .rpc('order_contact', {'p_order': '${order['id']}'});
         if (mounted && contact is Map) {
           setState(() => _proContact = Json.from(contact));
         }
-      } catch (_) {}
+      } catch (error) {
+        debugPrint('[EstimateMap] Pro contact unavailable: ${error.runtimeType}');
+      }
 
       final proId = order['pro_id']?.toString();
       if (proId != null && proId.isNotEmpty) {
         try {
-          final rows = await app(context).repository.rows(
-            'profiles',
-            field: 'id',
-            value: proId,
-            limit: 1,
-          );
+          final rows = await app(context).repository
+              .rows('profiles', field: 'id', value: proId, limit: 1);
           if (mounted && rows.isNotEmpty) {
             final profile = rows.first;
-            final name = (profile['full_name'] ??
-                    _proContact?['full_name'] ??
-                    '')
-                .toString()
-                .trim();
+            final name =
+                (profile['full_name'] ?? _proContact?['full_name'] ?? '')
+                    .toString()
+                    .trim();
             setState(() {
               _proAvatarUrl = profile['avatar_url']?.toString();
               _proInitial = name.isEmpty ? '' : name[0].toUpperCase();
             });
           }
-        } catch (_) {}
+        } catch (error) {
+          debugPrint('[EstimateMap] Pro profile unavailable: ${error.runtimeType}');
+        }
       }
 
       await _buildProLiveMarker();
@@ -648,7 +671,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         size: 30,
       );
       if (mounted) setState(() => _proLiveMarker = marker);
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('[EstimateMap] Pro marker unavailable: ${error.runtimeType}');
+    }
   }
 
   /// Charge le salon du rendez-vous (mode « je me rends au salon »).
@@ -657,24 +682,18 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     final salonId = order['salon_id']?.toString();
     if (salonId == null || salonId.isEmpty) return;
     try {
-      final rows = await app(context).repository.rows(
-        'salons',
-        field: 'id',
-        value: salonId,
-        limit: 1,
-      );
+      final rows = await app(context).repository
+          .rows('salons', field: 'id', value: salonId, limit: 1);
       if (mounted && rows.isNotEmpty) setState(() => _salon = rows.first);
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('[EstimateMap] Salon details unavailable: ${error.runtimeType}');
+    }
   }
 
   Future<void> _loadProLocation(String orderId) async {
     try {
-      final locations = await app(context).repository.rows(
-        'order_locations',
-        field: 'order_id',
-        value: orderId,
-        limit: 1,
-      );
+      final locations = await app(context).repository
+          .rows('order_locations', field: 'order_id', value: orderId, limit: 1);
       if (!mounted || locations.isEmpty) return;
       setState(() => _proLocation = locations.first);
 
@@ -686,7 +705,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           CameraUpdate.newLatLngZoom(LatLng(proLat, proLng), 15),
         );
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('[EstimateMap] Pro location unavailable: ${error.runtimeType}');
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -705,14 +726,27 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       'Votre demande sera annulée. Aucun frais ne sera prélevé.',
       action: 'Annuler la demande',
     );
-    if (!ok || !mounted) return;
+    if (!ok || !mounted || _cancellingDispatch) return;
+    setState(() => _cancellingDispatch = true);
     try {
-      await app(context).repository.rpc(
-        'progress_order',
-        {'p_order': orderId, 'p_action': 'cancel'},
-      );
-    } catch (_) {}
-    if (mounted) Navigator.of(context).pop();
+      await app(context).repository
+          .rpc('progress_order', {'p_order': orderId, 'p_action': 'cancel'});
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      debugPrint('[EstimateMap] Dispatch cancellation failed: ${error.runtimeType}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              tr('Annulation non confirmée. Actualisez le suivi avant de relancer une demande.'),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _cancellingDispatch = false);
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -781,7 +815,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       if (label.isNotEmpty) {
         setState(() => _address = label);
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('[EstimateMap] Reverse geocoding unavailable: ${error.runtimeType}');
+    }
   }
 
   String _displayAddress(LatLng point) {
@@ -801,7 +837,6 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       (salon['lat'] as num?)?.toDouble() ?? point.latitude,
       (salon['lng'] as num?)?.toDouble() ?? point.longitude,
     );
-    _lastSearched = target;
     setState(() {
       _selectedSalon = salon;
       _quote = null;
@@ -835,7 +870,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         if (mounted) {
           setState(() => _customMarkers[key] = descriptor);
         }
-      } catch (_) {}
+      } catch (error) {
+        debugPrint('[EstimateMap] Pro avatar marker unavailable: ${error.runtimeType}');
+      }
       // Délai staggeré : effet pop progressif (timer tracé, annulé au dispose).
       if (!mounted) break;
       final wait = Completer<void>();
@@ -860,7 +897,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           Marker(
             markerId: const MarkerId('pro-live'),
             position: LatLng(proLat, proLng),
-            icon: _proLiveMarker ??
+            icon:
+                _proLiveMarker ??
                 BitmapDescriptor.defaultMarkerWithHue(
                   BitmapDescriptor.hueAzure,
                 ),
@@ -932,8 +970,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   @override
   Widget build(BuildContext context) {
     final center = _center ?? _defaultCenter;
-    final showPin =
-        _phase != _Phase.dispatch && _phase != _Phase.tracking;
+    final showPin = _phase != _Phase.dispatch && _phase != _Phase.tracking;
 
     // Carte + panneau inférieur compact : la carte occupe l'espace restant et
     // le panneau est dimensionné à son contenu. Aucun défilement nécessaire.
@@ -956,32 +993,26 @@ class _EstimateMapPageState extends State<EstimateMapPage>
                           onMapCreated: (controller) {
                             _mapController = controller;
                             if (_center != null) {
-                              controller.animateCamera(
-                                CameraUpdate.newLatLngZoom(_center!, 14.5),
+                              unawaited(
+                                controller.moveCamera(
+                                  CameraUpdate.newLatLngZoom(_center!, 14.5),
+                                ),
                               );
+                              _visibleMapCenter = _center;
+                            } else {
+                              _visibleMapCenter = center;
                             }
                           },
                           onCameraMove: _onCameraMove,
-                          onCameraMoveStarted: () => _userMoved = true,
-                          onCameraIdle: _onCameraIdle,
                           myLocationEnabled: false,
                           myLocationButtonEnabled: false,
                           zoomControlsEnabled: false,
                           mapToolbarEnabled: false,
+                          scrollGesturesEnabled: false,
                           markers: _markers,
                           circles: _circles,
                         )
-                      : _FallbackMap(
-                          center: center,
-                          onTap: (point) {
-                            _userMoved = true;
-                            setState(() {
-                              _center = point;
-                              _manualPosition = true;
-                            });
-                            _onCameraIdle();
-                          },
-                        ),
+                      : const _FallbackMap(),
                 ),
 
                 // ── Épingle centre (compacte, à l'échelle de la carte) ──
@@ -1001,8 +1032,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
                     top: MediaQuery.of(context).padding.top + 82,
                     child: _RoundButton(
                       icon: _locating ? Icons.my_location : Icons.gps_fixed,
-                      tooltip: 'Ma position',
-                      onPressed: _locating ? null : _locate,
+                      tooltip: 'Actualiser ma position GPS',
+                      onPressed: _locationBusy ? null : _locate,
                     ),
                   ),
               ],
@@ -1042,15 +1073,17 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         );
       default:
         return _SearchView(
-          center: center,
           home: _home,
           currency: widget.currency,
           locating: _locating,
           searching: _searching,
+          refreshing: _refreshing,
           quoteLoading: _quoteLoading,
-          manualPosition: _manualPosition,
-          lastSearched: _lastSearched,
-          address: _displayAddress(center),
+          address: _center == null
+              ? _locationError != null
+                    ? 'Position GPS indisponible'
+                    : 'Détection de votre position…'
+              : _displayAddress(center),
           locationError: _locationError,
           searchError: _searchError,
           quoteError: _quoteError,
@@ -1062,10 +1095,14 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           selectedSalon: _selectedSalon,
           quote: _quote,
           phase: _phase,
-          onLocate: _locating ? null : _locate,
-          onSearch: _search,
+          onLocate: _locationBusy ? null : _locate,
+          onSearch: () => _search(preserveResults: _phase == _Phase.results),
           onSelectSalon: (salon) => _selectSalon(salon, center),
-          onConfirm: _phase == _Phase.results && _quote != null
+          onConfirm: _phase == _Phase.results &&
+                  _quote != null &&
+                  !_refreshing &&
+                  !_searching &&
+                  !_quoteLoading
               ? _confirmOrder
               : null,
         );
@@ -1140,9 +1177,7 @@ class _CenterPin extends StatelessWidget {
             Icons.location_on_rounded,
             size: 30,
             color: ReaColors.yellow,
-            shadows: const [
-              Shadow(color: Colors.black26, blurRadius: 6),
-            ],
+            shadows: const [Shadow(color: Colors.black26, blurRadius: 6)],
           ),
         ),
       ),
@@ -1196,14 +1231,12 @@ class _BottomSheet extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _SearchView extends StatelessWidget {
-  final LatLng center;
   final bool home;
   final String currency;
   final bool locating;
   final bool searching;
+  final bool refreshing;
   final bool quoteLoading;
-  final bool manualPosition;
-  final LatLng? lastSearched;
   final String address;
   final String? locationError;
   final String? searchError;
@@ -1222,14 +1255,12 @@ class _SearchView extends StatelessWidget {
   final VoidCallback? onConfirm;
 
   const _SearchView({
-    required this.center,
     required this.home,
     required this.currency,
     required this.locating,
     required this.searching,
+    required this.refreshing,
     required this.quoteLoading,
-    required this.manualPosition,
-    required this.lastSearched,
     required this.address,
     required this.locationError,
     required this.searchError,
@@ -1274,15 +1305,17 @@ class _SearchView extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                home ? 'Professionnels autour de vous' : 'Salons autour de vous',
+                home
+                    ? 'Professionnels autour de vous'
+                    : 'Salons autour de vous',
                 style: const TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 15.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            if (searching || quoteLoading)
+            if (locating || searching || refreshing || quoteLoading)
               const ReaSkeleton(width: 14, height: 14, circle: true),
           ],
         ),
@@ -1295,12 +1328,12 @@ class _SearchView extends StatelessWidget {
             const SizedBox(width: 5),
             Expanded(
               child: Text(
-                locating ? 'Détection de votre position…' : address,
+                address,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 10,
                   height: 1.3,
                   color: ReaColors.textMuted,
                 ),
@@ -1319,28 +1352,17 @@ class _SearchView extends StatelessWidget {
             onAction: onLocate,
           ),
         ],
-        // Position manuelle
-        if (manualPosition && locationError == null) ...[
-          const SizedBox(height: 8),
-          const _Notice(
-            icon: Icons.touch_app_outlined,
-            color: ReaColors.info,
-            text:
-                'Déplacez la carte pour ajuster votre position. La recherche se met à jour automatiquement.',
-          ),
-        ],
         const SizedBox(height: 12),
         // Contenu principal
         if (searchError != null)
           _EmptyResult(message: searchError!, onRetry: onSearch)
+        else if (locationError != null && phase != _Phase.results)
+          _EmptyResult(
+            message: 'Activez la localisation GPS puis réessayez.',
+            onRetry: onLocate,
+          )
         else if (searching)
           const _Searching()
-        else if (manualPosition && lastSearched == null)
-          _EmptyResult(
-            message:
-                'Déplacez la carte pour choisir votre position, puis la recherche démarrera.',
-            onRetry: null,
-          )
         else if (home)
           _HomeResults(
             providerCount: providerCount,
@@ -1424,7 +1446,8 @@ class _HomeResults extends StatelessWidget {
   Widget build(BuildContext context) {
     if (providerCount == 0) {
       return _EmptyResult(
-        message: 'Aucun professionnel disponible dans cette zone pour le moment.',
+        message:
+            'Aucun professionnel n’est disponible à proximité pour cette prestation. Réessayez ou choisissez un autre service.',
         onRetry: onRetry,
       );
     }
@@ -1436,7 +1459,7 @@ class _HomeResults extends StatelessWidget {
           'disponible${providerCount > 1 ? 's' : ''}',
           style: const TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
             color: ReaColors.black,
           ),
@@ -1526,8 +1549,8 @@ class _PriceRangeSection extends StatelessWidget {
     final rangeText = showRange
         ? 'Entre ${money(minPrice, currency)} et ${money(maxPrice, currency)}'
         : quote != null
-            ? money(quote!['total'], currency)
-            : '—';
+        ? money(quote!['total'], currency)
+        : '—';
 
     final isConfirming = phase == _Phase.confirming;
 
@@ -1556,7 +1579,10 @@ class _PriceRangeSection extends StatelessWidget {
               ),
               if (showRange)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: ReaColors.yellow.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(6),
@@ -1590,7 +1616,7 @@ class _PriceRangeSection extends StatelessWidget {
                 : 'Déplacement inclus · prestataire le plus proche',
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11.5,
+              fontSize: 10,
               color: ReaColors.textMuted,
             ),
           ),
@@ -1600,7 +1626,7 @@ class _PriceRangeSection extends StatelessWidget {
               confirmError!,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 10,
                 color: ReaColors.error,
               ),
             ),
@@ -1621,7 +1647,7 @@ class _PriceRangeSection extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 10.5,
+              fontSize: 10,
               color: ReaColors.textSubtle,
             ),
           ),
@@ -1654,19 +1680,21 @@ class _SalonResults extends StatelessWidget {
   Widget build(BuildContext context) {
     if (salons.isEmpty) {
       return _EmptyResult(
-        message: 'Aucun salon disponible pour cette prestation dans cette devise.',
+        message:
+            'Aucun salon disponible pour cette prestation dans cette devise.',
         onRetry: onRetry,
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!salons.any((s) => s['available'] == true && s['_open_now'] != false)) ...[
+        if (!salons.any(
+          (s) => s['available'] == true && s['_open_now'] != false,
+        )) ...[
           const _Notice(
             icon: Icons.schedule_outlined,
             color: ReaColors.warning,
-            text:
-                'Aucun salon ouvert et disponible à cette heure. Les salons proches restent visibles ci-dessous.',
+            text: 'Aucun salon ouvert et disponible à cette heure. Les salons proches restent visibles ci-dessous.',
           ),
           const SizedBox(height: 10),
         ],
@@ -1761,7 +1789,7 @@ class _SalonEstimateSection extends StatelessWidget {
             money(quote!['total'], currency),
             style: const TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 26,
+              fontSize: 24,
               fontWeight: FontWeight.w800,
               color: ReaColors.black,
             ),
@@ -1771,7 +1799,7 @@ class _SalonEstimateSection extends StatelessWidget {
             'Prix de la prestation au salon',
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11.5,
+              fontSize: 10,
               color: ReaColors.textMuted,
             ),
           ),
@@ -1781,7 +1809,7 @@ class _SalonEstimateSection extends StatelessWidget {
               confirmError!,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 10,
                 color: ReaColors.error,
               ),
             ),
@@ -1821,8 +1849,8 @@ class _DispatchView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final expiresAt =
-        DateTime.tryParse('${order?['search_expires_at'] ?? ''}')?.toUtc();
+    final expiresAt = DateTime.tryParse('${order?['search_expires_at'] ?? ''}')
+        ?.toUtc();
     final remaining = expiresAt != null
         ? expiresAt.difference(DateTime.now().toUtc()).inSeconds.clamp(0, 600)
         : 0;
@@ -1856,7 +1884,7 @@ class _DispatchView extends StatelessWidget {
               : 'Votre demande est envoyée aux professionnels proches.',
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 12.5,
+            fontSize: 12,
             height: 1.4,
             color: ReaColors.textMuted,
           ),
@@ -2003,7 +2031,7 @@ class _TrackingView extends StatelessWidget {
                       tr(title),
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: ReaColors.black,
                       ),
@@ -2013,7 +2041,7 @@ class _TrackingView extends StatelessWidget {
                       tr(subtitle),
                       style: const TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11.5,
+                        fontSize: 10,
                         height: 1.35,
                         color: ReaColors.textMuted,
                       ),
@@ -2045,7 +2073,7 @@ class _TrackingView extends StatelessWidget {
                       'Votre professionnel',
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10.5,
+                        fontSize: 10,
                         color: ReaColors.textMuted,
                       ),
                     ),
@@ -2055,7 +2083,7 @@ class _TrackingView extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 14.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: ReaColors.black,
                       ),
@@ -2065,7 +2093,7 @@ class _TrackingView extends StatelessWidget {
                         phone,
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11,
+                          fontSize: 10,
                           color: ReaColors.textMuted,
                         ),
                       ),
@@ -2129,10 +2157,7 @@ class _CountdownRing extends StatefulWidget {
   final DateTime expiresAt;
   final int totalSeconds;
 
-  const _CountdownRing({
-    required this.expiresAt,
-    required this.totalSeconds,
-  });
+  const _CountdownRing({required this.expiresAt, required this.totalSeconds});
 
   @override
   State<_CountdownRing> createState() => _CountdownRingState();
@@ -2225,7 +2250,7 @@ class _CountdownRingState extends State<_CountdownRing>
                     '${_remaining ~/ 60}:${(_remaining % 60).toString().padLeft(2, '0')}',
                     style: TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 22,
+                      fontSize: 24,
                       fontWeight: FontWeight.w900,
                       color: isUrgent ? ReaColors.error : ReaColors.black,
                     ),
@@ -2347,7 +2372,7 @@ class _TopBar extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 11.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -2435,13 +2460,13 @@ class _Notice extends StatelessWidget {
             TextButton(
               onPressed: onAction,
               style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
+                minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: Text(
                 tr(action!),
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2529,7 +2554,7 @@ class _EmptyResult extends StatelessWidget {
             tr(message),
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12.5,
+              fontSize: 12,
               height: 1.45,
               color: ReaColors.textMuted,
             ),
@@ -2544,7 +2569,7 @@ class _EmptyResult extends StatelessWidget {
               },
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 36),
+                minimumSize: const Size(0, 48),
                 alignment: Alignment.centerLeft,
               ),
               child: Text(
@@ -2635,7 +2660,7 @@ class _SalonTile extends StatelessWidget {
                             '${distance.toStringAsFixed(1)} km',
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 11,
+                              fontSize: 10,
                               color: ReaColors.textMuted,
                             ),
                           ),
@@ -2643,17 +2668,16 @@ class _SalonTile extends StatelessWidget {
                             label: open == null
                                 ? 'Horaires inconnus'
                                 : open
-                                    ? 'Ouvert'
-                                    : 'Fermé',
+                                ? 'Ouvert'
+                                : 'Fermé',
                             color: open == null
                                 ? ReaColors.textMuted
                                 : open
-                                    ? ReaColors.success
-                                    : ReaColors.error,
+                                ? ReaColors.success
+                                : ReaColors.error,
                           ),
                           _MiniBadge(
-                            label:
-                                available ? 'Disponible' : 'Indisponible',
+                            label: available ? 'Disponible' : 'Indisponible',
                             color: available
                                 ? ReaColors.success
                                 : ReaColors.textMuted,
@@ -2679,7 +2703,7 @@ class _SalonTile extends StatelessWidget {
                       money(salon['base_price'], currency),
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -2712,7 +2736,7 @@ class _MiniBadge extends StatelessWidget {
         tr(label),
         style: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 9.5,
+          fontSize: 10,
           fontWeight: FontWeight.w600,
           color: color,
         ),
@@ -2722,49 +2746,26 @@ class _MiniBadge extends StatelessWidget {
 }
 
 class _FallbackMap extends StatelessWidget {
-  final LatLng center;
-  final ValueChanged<LatLng> onTap;
-
-  const _FallbackMap({required this.center, required this.onTap});
+  const _FallbackMap();
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) {
-            final width = constraints.maxWidth;
-            final height = constraints.maxHeight;
-            if (width <= 0 || height <= 0) return;
-            final dx = details.localPosition.dx / width - 0.5;
-            final dy = details.localPosition.dy / height - 0.5;
-            onTap(
-              LatLng(
-                center.latitude - dy * 0.018,
-                center.longitude + dx * 0.018,
-              ),
-            );
-          },
-          child: CustomPaint(
-            painter: _FallbackMapPainter(),
-            child: const Align(
-              alignment: Alignment.bottomLeft,
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Aperçu cartographique',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    color: ReaColors.textMuted,
-                  ),
-                ),
-              ),
+    return CustomPaint(
+      painter: _FallbackMapPainter(),
+      child: const Align(
+        alignment: Alignment.bottomLeft,
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Aperçu cartographique',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 10,
+              color: ReaColors.textMuted,
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

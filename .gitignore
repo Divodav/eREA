@@ -20,6 +20,10 @@ packages/**/pubspec.lock
 *.keystore
 *.jks
 *.p12
+**/*.mobileprovision
+**/service_account.json
+**/fastlane/report.xml
+.bundle/
 
 # Supabase local state and application secrets
 supabase/.temp/
@@ -46,3 +50,6 @@ output/playwright/
 
 AuthKey_*.p8
 apps/erea_client/ios/Flutter/Secrets.xcconfig
+apps/erea_pro/ios/Flutter/Secrets.xcconfig
+.vercel
+.env*

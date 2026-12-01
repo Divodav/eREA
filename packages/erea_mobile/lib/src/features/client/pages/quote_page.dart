@@ -216,7 +216,7 @@ class _QuotePageState extends State<QuotePage> {
                         'Heures de nuit : 22h–06h. Prime versée directement à l’artisan.',
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 10,
                           height: 1.35,
                           color: ReaColors.textMuted,
                         ),
@@ -232,7 +232,7 @@ class _QuotePageState extends State<QuotePage> {
                           'TOTAL À RÉGLER',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
                             color: ReaColors.textMuted,
@@ -251,7 +251,7 @@ class _QuotePageState extends State<QuotePage> {
                             'TOTAL À RÉGLER',
                             style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 11,
+                              fontSize: 10,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.8,
                               color: ReaColors.textMuted,
@@ -269,7 +269,7 @@ class _QuotePageState extends State<QuotePage> {
                         '${tr('Arrondi conseillé')} : ${money(roundedCdf, 'CDF')}',
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11,
+                          fontSize: 10,
                           color: ReaColors.textMuted,
                         ),
                       ),
@@ -372,18 +372,16 @@ class _QuotePageState extends State<QuotePage> {
           const SizedBox(height: 8),
           Text(
             tr(
-              expired
-                  ? 'Recalculez le prix pour continuer.'
-                  : 'Annulation gratuite tant que la prestation n’a pas commencé.',
+              expired ? 'Recalculez le prix pour continuer.' : 'Annulation gratuite tant que la prestation n’a pas commencé.',
             ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11,
+              fontSize: 10,
               color: expired
                   ? ReaColors.error
                   : isDark
-                  ? const Color(0xFF71717A)
+                  ? ReaColors.textSubtle
                   : ReaColors.textSubtle,
             ),
           ),
@@ -423,7 +421,7 @@ class _ValidityPill extends StatelessWidget {
               'Expiré',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: FontWeight.w700,
                 color: ReaColors.error,
               ),
@@ -466,7 +464,7 @@ class _PriceLine extends StatelessWidget {
               tr(label),
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12.5,
+                fontSize: 12,
                 color: ReaColors.textMuted,
               ),
             ),
@@ -475,7 +473,7 @@ class _PriceLine extends StatelessWidget {
               value,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: ReaColors.black,
               ),
@@ -494,7 +492,7 @@ class _PriceLine extends StatelessWidget {
               tr(label),
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12.5,
+                fontSize: 12,
                 color: ReaColors.textMuted,
               ),
             ),
@@ -504,7 +502,7 @@ class _PriceLine extends StatelessWidget {
             value,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: ReaColors.black,
             ),
@@ -532,7 +530,7 @@ class _TotalBadge extends StatelessWidget {
         money(quote['total'], quote['currency']),
         style: const TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 25,
+          fontSize: 24,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
           color: ReaColors.black,

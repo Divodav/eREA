@@ -42,6 +42,17 @@ class SocialAuth {
     SupabaseClient supabase,
     Product product,
   ) async {
+    if (Platform.isAndroid) {
+      final launched = await supabase.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'erea-${product.name}://auth-callback',
+      );
+      if (!launched) {
+        throw const AuthException('Impossible d’ouvrir la connexion Google.');
+      }
+      return;
+    }
+
     final iosClientId = product == Product.pro
         ? _googleIosProClientId
         : _googleIosClientId;
@@ -81,21 +92,15 @@ class SocialAuth {
       if (idToken == null) {
         throw const AuthException('Google n’a pas renvoyé de jeton ID.');
       }
-      final authorizationClient = account.authorizationClient;
-      final authorization =
-          await authorizationClient.authorizationForScopes(const ['email']) ??
-          await authorizationClient.authorizeScopes(const ['email']);
-      final accessToken = authorization.accessToken;
 
       await supabase.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
-        accessToken: accessToken,
       );
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
-        throw StateError(
-          'Google a interrompu la connexion. Si vous venez de choisir un compte, la configuration Android de cette version doit être vérifiée.',
+        throw const AuthException(
+          'La connexion Google a été annulée. Sélectionnez un compte et réessayez.',
         );
       }
       rethrow;

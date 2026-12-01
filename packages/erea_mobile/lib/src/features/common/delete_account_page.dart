@@ -150,7 +150,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
             }
 
             await controller.repository.edge('delete-account', {});
-            await controller.repository.db.auth.signOut();
+            await controller.signOut();
             if (mounted) {
               Navigator.of(context).popUntil((route) => route.isFirst);
             }

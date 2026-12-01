@@ -67,10 +67,10 @@ class _RequestPageState extends State<RequestPage> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Choisissez le lieu, puis ajustez votre position sur la carte.',
+                'Votre position sera détectée automatiquement par GPS.',
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 12.5,
+                  fontSize: 12,
                   height: 1.4,
                   color: ReaColors.textMuted,
                 ),
@@ -115,7 +115,7 @@ class _RequestPageState extends State<RequestPage> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Aucune adresse à saisir. Votre position GPS sera détectée automatiquement et vous pourrez la déplacer sur la carte.',
+                        'Aucune adresse à saisir : la recherche part de votre position actuelle.',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
@@ -192,7 +192,7 @@ class _ModeCard extends StatelessWidget {
                       tr(title),
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 14.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: ReaColors.black,
                       ),

@@ -5,6 +5,7 @@ import '../../../controller.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
 import '../../../order_page.dart';
+import '../../../common_pages.dart';
 import 'kyc_page.dart';
 import 'pro_setup_page.dart';
 import 'recharge_page.dart';
@@ -16,184 +17,289 @@ class ProHome extends StatelessWidget {
   const ProHome({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocBuilder<AppController, AppState>(
-    builder: (context, state) {
-      final professional = state.professional;
-      const currency = 'CDF';
-      final wallet = state.wallets
-          .where((w) => w['currency'] == 'CDF')
-          .firstOrNull;
-      final live = professional?['is_live'] == true;
-      final approved = professional?['verification_status'] == 'approved';
-      final currentOrder = state.currentOrder;
-      final minRequired = _number(
-        state.settings?['minimum_cdf'],
-      );
-      final balance = _number(wallet?['balance']);
-      final balanceEnough = balance >= minRequired;
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      final firstName =
-          state.profile?['full_name']?.toString().trim().split(' ').first ?? '';
+  Widget build(BuildContext context) =>
+      BlocSelector<
+        AppController,
+        AppState,
+        ({
+          Json? profile,
+          Json? professional,
+          Json? wallet,
+          Json? settings,
+          Json? currentOrder,
+          bool busy,
+          bool homeDataLoaded,
+          bool offline,
+        })
+      >(
+        selector: (state) => (
+          profile: state.profile,
+          professional: state.professional,
+          wallet: state.wallets
+              .where((w) => w['currency'] == 'CDF')
+              .firstOrNull,
+          settings: state.settings,
+          currentOrder: state.currentOrder,
+          busy: state.busy,
+          homeDataLoaded: state.proHomeLoaded,
+          offline: state.offline,
+        ),
+        builder: (context, state) {
+          final professional = state.professional;
+          const currency = 'CDF';
+          final wallet = state.wallet;
+          final live = professional?['is_live'] == true;
+          final approved = professional?['verification_status'] == 'approved';
+          final currentOrder = state.currentOrder;
+          final minRequired = _number(state.settings?['minimum_cdf']);
+          final balance = _number(wallet?['balance']);
+          final balanceEnough = balance >= minRequired;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final firstName =
+              state.profile?['full_name']?.toString().trim().split(' ').first ??
+              '';
+          final avatarPath = '${state.profile?['avatar_path'] ?? ''}'.trim();
+          final avatarUrl = avatarPath.isEmpty
+              ? null
+              : app(context).repository.avatar(avatarPath);
 
-      final promoLive = state.settings?['promo_live_enabled'] == true;
+          final promoLive = state.settings?['promo_live_enabled'] == true;
 
-      final canToggleLive =
-          approved &&
-          currentOrder == null &&
-          !state.busy &&
-          (live || balanceEnough || promoLive);
+          final canToggleLive =
+              approved && !state.busy && (live || balanceEnough || promoLive);
 
-      return RefreshIndicator(
-        onRefresh: () => app(context).refresh(forceWait: true),
-        color: ReaColors.yellow,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          children: [
-            Text(
-              firstName.isEmpty ? tr('Bonjour') : '${tr('Bonjour')} $firstName',
-              style: TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 27,
-                height: 1.1,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.8,
-                color: isDark ? ReaColors.white : ReaColors.black,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              tr('Votre activité, en un regard.'),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (currentOrder != null)
-              _MissionCard(
-                order: currentOrder,
-                isDark: isDark,
-                onTap: () => open(context, OrderPage('${currentOrder['id']}')),
-              )
-            else
-              _LiveCard(
-                live: live,
-                approved: approved,
-                balanceEnough: balanceEnough,
-                minRequired: minRequired,
-                currency: currency,
-                busy: state.busy,
-                canToggle: canToggleLive,
-                isDark: isDark,
-                promoLive: promoLive,
-                verificationReason:
-                    '${professional?['verification_reason'] ?? ''}'.trim(),
-                onToggle: (value) => _toggleLive(context, value, currency),
-                onKyc: () => open(context, const ProSetupPage()),
-                onRecharge: () =>
-                    open(context, const RechargePage()),
-              ),
-            const SizedBox(height: 14),
-            _WalletCard(
-              currency: currency,
-              balance: balance,
-              minimum: minRequired,
-              isDark: isDark,
-              onRecharge: () => open(context, const RechargePage()),
-            ),
-            const SizedBox(height: 22),
-            Row(
+          return RefreshIndicator(
+            onRefresh: () => app(context).refresh(forceWait: true),
+            color: ReaColors.yellow,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
               children: [
-                Expanded(
-                  child: Text(
-                    tr('Raccourcis'),
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? ReaColors.white : ReaColors.black,
-                    ),
-                  ),
-                ),
-                Text(
-                  tr('Espace prestataire'),
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10.5,
-                    color: isDark
-                        ? const Color(0xFF71717A)
-                        : ReaColors.textSubtle,
-                  ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: state.homeDataLoaded
+                      ? Column(
+                          key: const ValueKey('pro-dashboard-loaded'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                _ProGreetingAvatar(
+                                  avatarUrl: avatarUrl,
+                                  initial: firstName.isEmpty
+                                      ? 'P'
+                                      : firstName.characters.first
+                                            .toUpperCase(),
+                                  isDark: isDark,
+                                  onTap: () =>
+                                      open(context, const ProfilePage()),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        transitionBuilder: (child, animation) =>
+                                            FadeTransition(
+                                              opacity: animation,
+                                              child: SlideTransition(
+                                                position: Tween<Offset>(
+                                                  begin: const Offset(0, 0.08),
+                                                  end: Offset.zero,
+                                                ).animate(animation),
+                                                child: child,
+                                              ),
+                                            ),
+                                        child: Text(
+                                          firstName.isEmpty
+                                              ? tr('Bonjour')
+                                              : '${tr('Bonjour')} $firstName',
+                                          key: ValueKey(firstName),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontSize: 26,
+                                            height: 1.1,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.8,
+                                            color: isDark
+                                                ? ReaColors.white
+                                                : ReaColors.black,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        tr('Votre activité, en un regard.'),
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? const Color(0xFFA1A1AA)
+                                              : ReaColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            _LiveCard(
+                              live: live,
+                              isInService: currentOrder != null,
+                              approved: approved,
+                              balanceEnough: balanceEnough,
+                              minRequired: minRequired,
+                              currency: currency,
+                              busy: state.busy,
+                              canToggle: canToggleLive,
+                              isDark: isDark,
+                              promoLive: promoLive,
+                              verificationReason:
+                                  '${professional?['verification_reason'] ?? ''}'
+                                      .trim(),
+                              onToggle: (value) =>
+                                  _toggleLive(context, value, currency),
+                              onKyc: () => open(context, const ProSetupPage()),
+                              onRecharge: () =>
+                                  open(context, const RechargePage()),
+                            ),
+                            if (currentOrder != null) ...[
+                              const SizedBox(height: 12),
+                              _MissionCard(
+                                order: currentOrder,
+                                isDark: isDark,
+                                onTap: () => open(
+                                  context,
+                                  OrderPage('${currentOrder['id']}'),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            _WalletCard(
+                              currency: currency,
+                              balance: balance,
+                              minimum: minRequired,
+                              isDark: isDark,
+                              onRecharge: () =>
+                                  open(context, const RechargePage()),
+                            ),
+                            const SizedBox(height: 22),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    tr('Raccourcis'),
+                                    style: TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark
+                                          ? ReaColors.white
+                                          : ReaColors.black,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  tr('Espace prestataire'),
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? ReaColors.textSubtle
+                                        : ReaColors.textSubtle,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final width = (constraints.maxWidth - 10) / 2;
+                                return Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    SizedBox(
+                                      width: width,
+                                      child: _QuickTile(
+                                        label: 'Services & tarifs',
+                                        icon: Icons.content_cut_rounded,
+                                        isDark: isDark,
+                                        onTap: () =>
+                                            open(context, const ServicesPage()),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: width,
+                                      child: _QuickTile(
+                                        label: 'Salon & horaires',
+                                        icon: Icons.storefront_outlined,
+                                        isDark: isDark,
+                                        onTap: () =>
+                                            open(context, const SalonPage()),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: width,
+                                      child: _QuickTile(
+                                        label: 'Mes avis',
+                                        icon: Icons.star_outline_rounded,
+                                        isDark: isDark,
+                                        onTap: () =>
+                                            open(context, const ReviewsPage()),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: width,
+                                      child: _QuickTile(
+                                        label: 'Documents KYC',
+                                        icon: Icons.badge_outlined,
+                                        isDark: isDark,
+                                        onTap: () =>
+                                            open(context, const KycPage()),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 24),
+                            Center(
+                              child: Text(
+                                tr('eREA Pro · Kinshasa'),
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? ReaColors.textSubtle
+                                      : ReaColors.textSubtle,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : _ProHomeLoading(
+                          key: const ValueKey('pro-dashboard-loading'),
+                          isDark: isDark,
+                          offline: state.offline,
+                        ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final width = (constraints.maxWidth - 10) / 2;
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    SizedBox(
-                      width: width,
-                      child: _QuickTile(
-                        label: 'Services & tarifs',
-                        icon: Icons.content_cut_rounded,
-                        isDark: isDark,
-                        onTap: () => open(context, const ServicesPage()),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _QuickTile(
-                        label: 'Salon & horaires',
-                        icon: Icons.storefront_outlined,
-                        isDark: isDark,
-                        onTap: () => open(context, const SalonPage()),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _QuickTile(
-                        label: 'Mes avis',
-                        icon: Icons.star_outline_rounded,
-                        isDark: isDark,
-                        onTap: () => open(context, const ReviewsPage()),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _QuickTile(
-                        label: 'Documents KYC',
-                        icon: Icons.badge_outlined,
-                        isDark: isDark,
-                        onTap: () => open(context, const KycPage()),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            Center(
-              child: Text(
-                tr('eREA Pro · Kinshasa'),
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 10.5,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
-                ),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       );
-    },
-  );
 
   Future<void> _toggleLive(
     BuildContext context,
@@ -201,9 +307,12 @@ class ProHome extends StatelessWidget {
     String currency,
   ) async {
     if (!value) {
+      final keepTracking =
+          app(context).state.professional?['is_in_service'] == true ||
+          app(context).state.currentOrder != null;
       await app(context).perform(() async {
         await app(context).repository.rpc('set_live', {'p_live': false});
-        await app(context).stopPosition();
+        if (!keepTracking) await app(context).stopPosition();
       });
       return;
     }
@@ -236,8 +345,223 @@ class ProHome extends StatelessWidget {
   }
 }
 
+class _ProGreetingAvatar extends StatelessWidget {
+  final String? avatarUrl;
+  final String initial;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _ProGreetingAvatar({
+    required this.avatarUrl,
+    required this.initial,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = ColoredBox(
+      color: ReaColors.yellow.withValues(alpha: 0.16),
+      child: Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: isDark ? ReaColors.yellow : ReaColors.black,
+          ),
+        ),
+      ),
+    );
+
+    final image = avatarUrl == null
+        ? fallback
+        : Image(
+            image: ResizeImage(
+              NetworkImage(avatarUrl!),
+              width: 144,
+              height: 144,
+            ),
+            width: 48,
+            height: 48,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+                wasSynchronouslyLoaded || frame != null ? child : fallback,
+            errorBuilder: (context, error, stackTrace) => fallback,
+          );
+
+    return Semantics(
+      button: true,
+      label: tr('Ouvrir mon profil'),
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDark ? ReaColors.darkCard : Colors.white,
+              border: Border.all(
+                color: ReaColors.yellow.withValues(alpha: 0.7),
+                width: 1.5,
+              ),
+            ),
+            child: ClipOval(child: image),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProHomeLoading extends StatelessWidget {
+  final bool isDark;
+  final bool offline;
+
+  const _ProHomeLoading({
+    super.key,
+    required this.isDark,
+    required this.offline,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height) =>
+        ReaSkeleton(width: width, height: height, radius: height / 2);
+
+    Widget panel(double height, Widget child) =>
+        ReaSkeletonPanel(height: height, radius: 22, child: child);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar(164, 25),
+        const SizedBox(height: 8),
+        bar(132, 11),
+        const SizedBox(height: 18),
+        panel(
+          142,
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  const ReaSkeleton(width: 42, height: 42, radius: 13),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        bar(128, 12),
+                        const SizedBox(height: 9),
+                        bar(176, 9),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const ReaSkeleton(height: 7, radius: 5),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        panel(
+          100,
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [bar(72, 9), bar(56, 9)],
+              ),
+              const SizedBox(height: 13),
+              bar(126, 17),
+              const SizedBox(height: 10),
+              const ReaSkeleton(height: 6, radius: 5),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [bar(82, 13), bar(112, 10)],
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = (constraints.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: List.generate(
+                4,
+                (_) => SizedBox(
+                  width: width,
+                  child: ReaSkeletonPanel(
+                    height: 76,
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        bar(25, 20),
+                        const SizedBox(height: 8),
+                        bar(82, 9),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        if (offline)
+          Text(
+            tr('Connexion en attente. Tirez vers le bas pour réessayer.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
+            ),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: ReaColors.yellow,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                tr('Chargement de votre espace…'),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 class _LiveCard extends StatelessWidget {
   final bool live;
+  final bool isInService;
   final bool approved;
   final bool balanceEnough;
   final double minRequired;
@@ -253,6 +577,7 @@ class _LiveCard extends StatelessWidget {
 
   const _LiveCard({
     required this.live,
+    required this.isInService,
     required this.approved,
     required this.balanceEnough,
     required this.minRequired,
@@ -273,11 +598,15 @@ class _LiveCard extends StatelessWidget {
     final blockedByBalance = approved && !balanceEnough && !live && !promoLive;
     final eyebrow = blockedByKyc
         ? 'VALIDATION'
+        : isInService
+        ? (live ? 'EN PRESTATION · EN LIGNE' : 'EN PRESTATION · HORS LIGNE')
         : live
         ? 'EN LIGNE'
         : 'HORS LIGNE';
     final title = blockedByKyc
         ? 'Validation en attente'
+        : isInService
+        ? (live ? 'Vous restez en ligne' : 'Prestation en cours')
         : blockedByBalance
         ? 'Rechargez pour passer en ligne'
         : live
@@ -287,6 +616,10 @@ class _LiveCard extends StatelessWidget {
         ? (verificationReason.isEmpty
               ? 'Complétez votre dossier pour recevoir des demandes.'
               : verificationReason)
+        : isInService
+        ? (live
+              ? 'Aucune autre demande ne vous sera proposée avant la fin de cette prestation.'
+              : 'Vous êtes hors ligne. La prestation en cours continue; aucune autre demande ne vous sera proposée.')
         : blockedByBalance
         ? 'Votre solde doit atteindre ${money(minRequired, currency)} avant de pouvoir recevoir des demandes.'
         : (promoLive && !balanceEnough && !live)
@@ -344,7 +677,7 @@ class _LiveCard extends StatelessWidget {
                       tr(eyebrow),
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 9.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1,
                         color: isDark
@@ -357,7 +690,7 @@ class _LiveCard extends StatelessWidget {
                       tr(title),
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 20,
+                        fontSize: 18,
                         height: 1.15,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -413,10 +746,14 @@ class _LiveCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    tr('Recherche active autour de votre position.'),
+                    tr(
+                      isInService
+                          ? 'Votre position est partagée pour cette prestation. Aucune autre demande ne vous sera proposée.'
+                          : 'Recherche active autour de votre position.',
+                    ),
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 11,
+                      fontSize: 12,
                       color: isDark
                           ? const Color(0xFFD4D4D8)
                           : ReaColors.textMuted,
@@ -498,7 +835,7 @@ class _MissionCard extends StatelessWidget {
                       tr('Mission en cours'),
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
                         color: isDark
@@ -511,7 +848,7 @@ class _MissionCard extends StatelessWidget {
                       '${tr(serviceName(order['service_type']))} · ${tr(statusName('${order['status']}'))}',
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 16,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: isDark ? ReaColors.white : ReaColors.black,
                       ),
@@ -521,7 +858,7 @@ class _MissionCard extends StatelessWidget {
                       '${tr('Depuis')} ${displayDate(order['accepted_at'] ?? order['created_at'])}',
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10.5,
+                        fontSize: 12,
                         color: isDark
                             ? const Color(0xFFA1A1AA)
                             : ReaColors.textMuted,
@@ -581,12 +918,10 @@ class _WalletCard extends StatelessWidget {
                 tr('WALLET'),
                 style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 9.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ),
               const SizedBox(width: 6),
@@ -594,7 +929,7 @@ class _WalletCard extends StatelessWidget {
                 currency,
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: isDark ? ReaColors.yellow : _ProHomeColors.accentInk,
                 ),
@@ -611,48 +946,72 @@ class _WalletCard extends StatelessWidget {
                   tr('Recharger'),
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          Text(
-            money(balance, currency),
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 27,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
-              color: isDark ? ReaColors.white : ReaColors.black,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.06),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: Text(
+              money(balance, currency),
+              key: ValueKey(money(balance, currency)),
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                color: isDark ? ReaColors.white : ReaColors.black,
+              ),
             ),
           ),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: progress.toDouble(),
-              minHeight: 5,
-              backgroundColor: isDark
-                  ? const Color(0xFF2E2E34)
-                  : const Color(0xFFE8E4DA),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                enough ? ReaColors.success : ReaColors.warning,
-              ),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: progress.toDouble()),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              builder: (context, animatedProgress, _) =>
+                  LinearProgressIndicator(
+                    value: animatedProgress,
+                    minHeight: 5,
+                    backgroundColor: isDark
+                        ? const Color(0xFF2E2E34)
+                        : const Color(0xFFE8E4DA),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      enough ? ReaColors.success : ReaColors.warning,
+                    ),
+                  ),
             ),
           ),
           const SizedBox(height: 5),
-          Text(
-            enough
-                ? '${tr('Minimum Live atteint')} · ${money(minimum, currency)}'
-                : '${tr('Il manque')} ${money(minimum - balance, currency)} ${tr('pour le Live')}',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 10.5,
-              color: enough
-                  ? (isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted)
-                  : ReaColors.warning,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: Text(
+              enough
+                  ? '${tr('Minimum Live atteint')} · ${money(minimum, currency)}'
+                  : '${tr('Il manque')} ${money(minimum - balance, currency)} ${tr('pour le Live')}',
+              key: ValueKey('$enough:$balance:$minimum'),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                color: enough
+                    ? (isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted)
+                    : ReaColors.warning,
+              ),
             ),
           ),
         ],
@@ -715,7 +1074,7 @@ class _QuickTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.3,
                   fontWeight: FontWeight.w600,
                   color: isDark ? ReaColors.white : ReaColors.black,

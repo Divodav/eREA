@@ -100,6 +100,13 @@ String displayDate(dynamic input) {
 
 class AppState extends Equatable {
   final bool ready, busy, onboardingSeen, recovering, offline;
+  final bool profileLoaded,
+      professionalLoaded,
+      settingsLoaded,
+      ordersLoaded,
+      walletsLoaded,
+      offersLoaded,
+      notificationsLoaded;
   final Json? profile, professional, settings;
   final List<Json> orders, wallets, offers, notifications;
   final String? error;
@@ -110,6 +117,13 @@ class AppState extends Equatable {
     this.onboardingSeen = false,
     this.recovering = false,
     this.offline = false,
+    this.profileLoaded = false,
+    this.professionalLoaded = false,
+    this.settingsLoaded = false,
+    this.ordersLoaded = false,
+    this.walletsLoaded = false,
+    this.offersLoaded = false,
+    this.notificationsLoaded = false,
     this.profile,
     this.professional,
     this.settings,
@@ -121,12 +135,29 @@ class AppState extends Equatable {
     this.lastSyncedAt,
   });
   Json? get currentOrder => orders.where(activeOrder).firstOrNull;
+  bool get clientHomeLoaded => profileLoaded && ordersLoaded;
+  bool get proHomeLoaded =>
+      profileLoaded &&
+      professionalLoaded &&
+      settingsLoaded &&
+      ordersLoaded &&
+      walletsLoaded;
+  bool get walletDataLoaded =>
+      professionalLoaded && settingsLoaded && walletsLoaded;
+
   AppState copy({
     bool? ready,
     bool? busy,
     bool? onboardingSeen,
     bool? recovering,
     bool? offline,
+    bool? profileLoaded,
+    bool? professionalLoaded,
+    bool? settingsLoaded,
+    bool? ordersLoaded,
+    bool? walletsLoaded,
+    bool? offersLoaded,
+    bool? notificationsLoaded,
     Json? profile,
     Json? professional,
     Json? settings,
@@ -142,6 +173,13 @@ class AppState extends Equatable {
     onboardingSeen: onboardingSeen ?? this.onboardingSeen,
     recovering: recovering ?? this.recovering,
     offline: offline ?? this.offline,
+    profileLoaded: profileLoaded ?? this.profileLoaded,
+    professionalLoaded: professionalLoaded ?? this.professionalLoaded,
+    settingsLoaded: settingsLoaded ?? this.settingsLoaded,
+    ordersLoaded: ordersLoaded ?? this.ordersLoaded,
+    walletsLoaded: walletsLoaded ?? this.walletsLoaded,
+    offersLoaded: offersLoaded ?? this.offersLoaded,
+    notificationsLoaded: notificationsLoaded ?? this.notificationsLoaded,
     profile: profile ?? this.profile,
     professional: professional ?? this.professional,
     settings: settings ?? this.settings,
@@ -159,6 +197,13 @@ class AppState extends Equatable {
     onboardingSeen,
     recovering,
     offline,
+    profileLoaded,
+    professionalLoaded,
+    settingsLoaded,
+    ordersLoaded,
+    walletsLoaded,
+    offersLoaded,
+    notificationsLoaded,
     profile,
     professional,
     settings,

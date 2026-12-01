@@ -11,6 +11,27 @@ class EreaRepository {
   final SupabaseClient db;
   EreaRepository(this.db);
   String get uid => db.auth.currentUser!.id;
+
+  static const _columnsByTable = <String, String>{
+    'profiles': 'id,role,full_name,phone_number,avatar_path,is_suspended,suspension_reason,deleted_at,created_at',
+    'pro_profiles': 'id,verification_status,verification_reason,document_type,is_live,is_in_service,active_currency,heartbeat_at,system_score,updated_at',
+    'app_settings': 'id,commission_rate,minimum_cdf,km_cdf,penalty_cdf,night_multiplier,night_start,night_end,radius_km,offer_seconds,search_seconds,grace_seconds,presence_seconds,support_phone,maintenance_message,promo_live_enabled,updated_at',
+    'wallet_accounts': 'pro_id,currency,balance,updated_at',
+    'pro_services': 'id,pro_id,service_type,currency,base_price,is_active',
+    'salons':
+        'id,pro_id,name,address,lat,lng,photos,hours,share_opening,is_active',
+    'pro_documents': 'id,pro_id,kind,object_path,created_at',
+    'orders': 'id,quote_id,client_id,pro_id,service_type,travel_option,status,currency,base_price,distance_km,travel_price,night_surcharge,estimated_price,commission_rate,commission_amount,penalty_amount,settings_snapshot,salon_id,created_at,accepted_at,arrived_at,started_at,completed_at,cancelled_at,cancelled_by,cancel_reason,search_expires_at',
+    'order_locations': 'order_id,origin_lat,origin_lng,address,landmark,pro_lat,pro_lng,pro_updated_at,client_lat,client_lng,client_updated_at,client_sharing',
+    'dispatch_offers': 'id,order_id,pro_id,rank,service_type,travel_option,currency,amount,commission_rate,commission_amount,distance_km,approximate_lat,approximate_lng,status,offered_at,expires_at',
+    'order_events': 'id,order_id,status,actor_id,detail,created_at',
+    'wallet_transactions': 'id,pro_id,currency,amount,transaction_type,order_id,balance_after,justification,status,created_at',
+    'recharge_requests': 'id,pro_id,idempotency_key,amount,currency,phone,operator,reference,flexpaie_reference,status,message,initiated_at,created_at,updated_at',
+    'reviews':
+        'id,order_id,client_id,pro_id,rating,comment,tags,status,created_at',
+    'disputes': 'id,order_id,author_id,reason,description,attachments,status,assigned_to,resolution,created_at,resolved_at',
+  };
+
   Future<dynamic> rpc(String name, [Json parameters = const {}]) =>
       db.rpc(name, params: parameters).timeout(const Duration(seconds: 15));
   Future<List<Json>> rows(
@@ -19,9 +40,14 @@ class EreaRepository {
     dynamic value,
     int limit = 100,
   }) async {
-    final columns = table == 'app_settings'
-        ? 'id,commission_rate,minimum_cdf,km_cdf,penalty_cdf,night_multiplier,night_start,night_end,radius_km,offer_seconds,search_seconds,grace_seconds,presence_seconds,support_phone,maintenance_message,promo_live_enabled,updated_at'
-        : '*';
+    final columns = _columnsByTable[table];
+    if (columns == null) {
+      throw ArgumentError.value(
+        table,
+        'table',
+        'Ajoutez une projection explicite avant de lire cette table.',
+      );
+    }
     dynamic query = db.from(table).select(columns);
     if (field != null) query = query.eq(field, value);
     if (table == 'wallet_accounts' || table == 'pro_services') {
@@ -52,7 +78,10 @@ class EreaRepository {
     int size = 25,
     String? status,
   }) async {
-    dynamic query = db.from('orders').select();
+    dynamic query = db
+        .from('orders')
+        .select(_columnsByTable['orders']!)
+        .or('client_id.eq.$uid,pro_id.eq.$uid');
     if (status != null) query = query.eq('status', status);
     final result = await query
         .order('created_at', ascending: false)
@@ -103,7 +132,8 @@ class EreaRepository {
   }
 
   String avatar(String path) => db.storage.from('avatars').getPublicUrl(path);
-  String salonPhoto(String path) => db.storage.from('salons').getPublicUrl(path);
+  String salonPhoto(String path) =>
+      db.storage.from('salons').getPublicUrl(path);
 
   /// Enregistre une photo de profil déjà recadrée en 1:1.
   /// Le bucket avatars est limité à 5 Mo et accepte JPEG/PNG/WebP.

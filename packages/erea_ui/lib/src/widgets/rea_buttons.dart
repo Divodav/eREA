@@ -107,41 +107,42 @@ class _ReaButtonState extends State<ReaButton>
 
     if (!enabled && !widget.isLoading) {
       bg = isDarkTheme ? const Color(0xFF282828) : const Color(0xFFE5E7EB);
-      fg = isDarkTheme ? const Color(0xFF71717A) : const Color(0xFF9CA3AF);
+      fg = isDarkTheme ? ReaColors.textSubtle : const Color(0xFF9CA3AF);
       border = null;
     }
 
-    Widget content = widget.isLoading
-        ? SizedBox(
-            width: 22,
-            height: 22,
+    final showLeading =
+        !widget.isLoading && (widget.leading != null || widget.icon != null);
+    Widget content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (widget.isLoading)
+          SizedBox(
+            width: 20,
+            height: 20,
             child: CircularProgressIndicator(
               strokeWidth: 2.5,
               valueColor: AlwaysStoppedAnimation<Color>(fg),
             ),
           )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (widget.leading != null || widget.icon != null) ...[
-                widget.leading ?? Icon(widget.icon, size: 20, color: fg),
-                const SizedBox(width: 10),
-              ],
-              Flexible(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ReaTextStyles.labelLarge.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ),
-            ],
-          );
+        else if (showLeading)
+          widget.leading ?? Icon(widget.icon, size: 20, color: fg),
+        if (widget.isLoading || showLeading) const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            widget.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ReaTextStyles.labelLarge.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+      ],
+    );
 
     return AnimatedBuilder(
       animation: _scaleAnimation,
@@ -157,7 +158,7 @@ class _ReaButtonState extends State<ReaButton>
           child: Material(
             color: bg,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               side: border ?? BorderSide.none,
             ),
             elevation: (!widget.isSecondary && enabled && !isDarkTheme)
@@ -166,7 +167,7 @@ class _ReaButtonState extends State<ReaButton>
             shadowColor: ReaColors.yellow.withValues(alpha: 0.3),
             child: InkWell(
               onTap: enabled ? widget.onPressed : null,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),

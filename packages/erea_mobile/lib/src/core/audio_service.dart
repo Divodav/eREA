@@ -1,4 +1,4 @@
-// ignore_for_file: avoid_print
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:audioplayers/audioplayers.dart';
 
 /// Service audio centralisé eREA.
@@ -16,7 +16,7 @@ class EreaAudioService {
       await _player.play(AssetSource('sounds/${sound.filename}'));
     } catch (e) {
       // Silencieux : mode avion, fichier absent, mode silencieux système.
-      print('[EreaAudio] Impossible de jouer ${sound.filename}: $e');
+      debugPrint('[EreaAudio] Impossible de jouer ${sound.filename}: ${e.runtimeType}');
     }
   }
 
@@ -24,7 +24,9 @@ class EreaAudioService {
   static Future<void> dispose() async {
     try {
       await _player.dispose();
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('[EreaAudio] Player disposal failed: ${error.runtimeType}');
+    }
   }
 }
 

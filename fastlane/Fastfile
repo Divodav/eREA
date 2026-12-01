@@ -1,0 +1,139 @@
+default_platform(:android)
+
+def erea_root
+  File.expand_path("..", __dir__)
+end
+
+def erea_app_path
+  File.expand_path(ENV.fetch("APP_DIR"), erea_root)
+end
+
+def erea_build_number
+  run_number = Integer(ENV.fetch("GITHUB_RUN_NUMBER", "1"))
+  run_attempt = Integer(ENV.fetch("GITHUB_RUN_ATTEMPT", "1"))
+  # A fixed offset keeps this greater than the current store version codes.
+  # The attempt suffix prevents a rerun from reusing an already uploaded code.
+  100_000 + (run_number * 100) + run_attempt
+end
+
+def erea_build_name
+  ref = ENV["GITHUB_REF_NAME"]
+  ENV["GITHUB_REF_TYPE"] == "tag" && ref ? ref.delete_prefix("v") : nil
+end
+
+def build_android_bundle
+  app_path = erea_app_path
+  arguments = [
+    "flutter", "build", "appbundle", "--release",
+    "--build-number=#{erea_build_number}",
+    "--dart-define-from-file=../../.local/prod-public.json"
+  ]
+  arguments << "--build-name=#{erea_build_name}" if erea_build_name
+  Dir.chdir(app_path) { sh(*arguments) }
+  File.join(app_path, "build", "app", "outputs", "bundle", "release", "app-release.aab")
+end
+
+def upload_android_bundle(track)
+  upload_to_play_store(
+    aab: build_android_bundle,
+    package_name: ENV.fetch("APP_IDENTIFIER"),
+    track: track,
+    release_status: "completed",
+    json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
+    skip_upload_metadata: true,
+    skip_upload_images: true,
+    skip_upload_screenshots: true
+  )
+end
+
+def app_store_api_key
+  app_store_connect_api_key(
+    key_id: ENV.fetch("APP_STORE_KEY_ID"),
+    issuer_id: ENV.fetch("APP_STORE_ISSUER_ID"),
+    key_content: ENV.fetch("APP_STORE_KEY_CONTENT_BASE64"),
+    is_key_content_base64: true
+  )
+end
+
+def build_ios_ipa(require_app_store_connect_key: true)
+  api_key = app_store_api_key if require_app_store_connect_key
+  app_path = erea_app_path
+  identifier = ENV.fetch("APP_IDENTIFIER")
+
+  setup_ci
+  match_options = {
+    type: "appstore",
+    app_identifier: identifier,
+    team_id: ENV.fetch("APPLE_TEAM_ID"),
+    git_url: ENV.fetch("MATCH_GIT_URL"),
+    readonly: true
+  }
+  match_options[:api_key] = api_key if api_key
+  match(**match_options)
+  update_code_signing_settings(
+    path: File.join(app_path, "ios", "Runner.xcodeproj"),
+    use_automatic_signing: false,
+    team_id: ENV.fetch("APPLE_TEAM_ID"),
+    code_sign_identity: "Apple Distribution",
+    profile_name: "match AppStore #{identifier}",
+    targets: ["Runner"]
+  )
+
+  arguments = [
+    "flutter", "build", "ipa", "--release",
+    "--build-number=#{erea_build_number}",
+    "--export-method=app-store",
+    "--dart-define-from-file=../../.local/prod-public.json"
+  ]
+  arguments << "--build-name=#{erea_build_name}" if erea_build_name
+  Dir.chdir(app_path) { sh(*arguments) }
+
+  ipa = Dir.glob(File.join(app_path, "build", "ios", "ipa", "*.ipa")).max_by { |path| File.mtime(path) }
+  UI.user_error!("Flutter n’a produit aucun IPA App Store.") unless ipa
+  ipa
+end
+
+platform :android do
+  desc "Compiler l’AAB Android signé sans le téléverser."
+  lane :build_only do
+    build_android_bundle
+  end
+
+  desc "Publier les deux apps sur le canal de test interne Google Play."
+  lane :beta do
+    upload_android_bundle("internal")
+  end
+
+  desc "Publier une version taguée sur Google Play Production."
+  lane :release do
+    upload_android_bundle("production")
+  end
+end
+
+platform :ios do
+  desc "Compiler l’IPA iOS signé sans le téléverser."
+  lane :build_only do
+    build_ios_ipa(require_app_store_connect_key: false)
+  end
+
+  desc "Compiler et envoyer l’app sur TestFlight."
+  lane :beta do
+    upload_to_testflight(
+      ipa: build_ios_ipa,
+      api_key: app_store_api_key,
+      skip_waiting_for_build_processing: true
+    )
+  end
+
+  desc "Envoyer l’IPA à App Store Connect pour la version taguée."
+  lane :release do
+    upload_to_app_store(
+      ipa: build_ios_ipa,
+      api_key: app_store_api_key,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: false,
+      force: true
+    )
+  end
+end

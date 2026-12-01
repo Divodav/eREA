@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -11,8 +11,15 @@ const _rechargeHairline = Color(0xFFE8E4DA);
 
 class RechargePage extends StatefulWidget {
   final double? minimum;
+  final String? initialPhone;
+  final String? initialOperator;
 
-  const RechargePage({super.key, this.minimum});
+  const RechargePage({
+    super.key,
+    this.minimum,
+    this.initialPhone,
+    this.initialOperator,
+  });
 
   String get currency => 'CDF';
 
@@ -42,7 +49,13 @@ class _RechargePageState extends State<RechargePage> {
     amount.text = initial == initial.roundToDouble()
         ? initial.toInt().toString()
         : initial.toString();
-    telephone.text = app(context).state.profile?['phone_number'] ?? '';
+    telephone.text =
+        widget.initialPhone ??
+        app(context).state.profile?['phone_number'] ??
+        '';
+    if (_operators.any((entry) => entry.$1 == widget.initialOperator)) {
+      operator = widget.initialOperator!;
+    }
     requestId = const Uuid().v4();
     amount.addListener(_onFormChanged);
     telephone.addListener(_onFormChanged);
@@ -79,6 +92,49 @@ class _RechargePageState extends State<RechargePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (_submitting) {
+      return Screen(
+        'Envoi du paiement',
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: ReaColors.yellow),
+                const SizedBox(height: 22),
+                Text(
+                  tr('Envoi de votre demande Mobile Money…'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? ReaColors.white : ReaColors.black,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  tr(
+                    'Le suivi de cette tentative et sa référence s’afficheront dès que la demande sera créée. Gardez votre téléphone à proximité.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    height: 1.45,
+                    color: isDark
+                        ? const Color(0xFFD4D4D8)
+                        : ReaColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final balance = _balance;
     final parsedAmount = _amountValue ?? 0;
     final futureBalance = balance + parsedAmount;
@@ -113,9 +169,7 @@ class _RechargePageState extends State<RechargePage> {
                   Icon(
                     Icons.arrow_forward_rounded,
                     size: 18,
-                    color: isDark
-                        ? const Color(0xFF71717A)
-                        : ReaColors.textSubtle,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -189,7 +243,7 @@ class _RechargePageState extends State<RechargePage> {
                             money(num.parse(preset), widget.currency),
                             style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: selected
                                   ? ReaColors.black
@@ -290,7 +344,7 @@ class _RechargePageState extends State<RechargePage> {
                       ),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11,
+                        fontSize: 12,
                         height: 1.4,
                         color: isDark
                             ? const Color(0xFFD4D4D8)
@@ -318,10 +372,10 @@ class _RechargePageState extends State<RechargePage> {
       tr(title),
       style: TextStyle(
         fontFamily: 'Montserrat',
-        fontSize: 9.5,
+        fontSize: 10,
         fontWeight: FontWeight.w800,
         letterSpacing: 1,
-        color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+        color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
       ),
     );
   }
@@ -351,6 +405,7 @@ class _RechargePageState extends State<RechargePage> {
   }
 
   Future<void> _pay(double parsed, String normalizedPhone) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _submitting = true);
     final result = await app(context).perform(
       () => app(context).repository.edge('process-recharge', {
@@ -366,7 +421,10 @@ class _RechargePageState extends State<RechargePage> {
     if (result is Map && result['id'] != null) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => RechargeResultPage('${result['id']}'),
+          builder: (_) => RechargeResultPage(
+            '${result['id']}',
+            existingAttempt: result['reused_existing'] == true,
+          ),
         ),
       );
     }
@@ -397,10 +455,10 @@ class _BalanceColumn extends StatelessWidget {
           tr(label),
           style: TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: 8.5,
+            fontSize: 10,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.8,
-            color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+            color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
           ),
         ),
         const SizedBox(height: 3),
@@ -483,7 +541,7 @@ class _OperatorCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: isDark ? ReaColors.white : ReaColors.black,
                       ),
@@ -494,9 +552,9 @@ class _OperatorCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 9,
+                        fontSize: 10,
                         color: isDark
-                            ? const Color(0xFF71717A)
+                            ? ReaColors.textSubtle
                             : ReaColors.textMuted,
                       ),
                     ),
@@ -556,7 +614,7 @@ class _RechargeConfirmation extends StatelessWidget {
               tr('Vérifiez les informations avant de lancer le paiement.'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 12,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
             ),
@@ -603,7 +661,7 @@ class _RechargeConfirmation extends StatelessWidget {
               ),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 12,
                 height: 1.4,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
@@ -651,7 +709,7 @@ class _ConfirmRow extends StatelessWidget {
               tr(label),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 12,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
             ),
@@ -677,7 +735,8 @@ class _ConfirmRow extends StatelessWidget {
 
 class RechargeResultPage extends StatefulWidget {
   final String id;
-  const RechargeResultPage(this.id, {super.key});
+  final bool existingAttempt;
+  const RechargeResultPage(this.id, {super.key, this.existingAttempt = false});
 
   @override
   State<RechargeResultPage> createState() => _RechargeResultPageState();
@@ -685,7 +744,9 @@ class RechargeResultPage extends StatefulWidget {
 
 class _RechargeResultPageState extends State<RechargeResultPage> {
   late Future<List<Json>> _future;
+  Json? _previousRequest;
   Timer? _timer;
+  Timer? _reconcileTimer;
   bool _checking = false;
 
   @override
@@ -694,6 +755,9 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
     _load();
     _timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (mounted) _reload();
+    });
+    _reconcileTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      unawaited(_reconcileIfPending());
     });
   }
 
@@ -709,7 +773,27 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _reconcileTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _reconcileIfPending() async {
+    if (!mounted || _checking) return;
+    try {
+      final rows = await _future;
+      final request = rows.firstOrNull;
+      final status = request?['status'];
+      final createdAt = DateTime.tryParse('${request?['created_at']}');
+      final rolloutStart = DateTime.utc(2026, 11, 23);
+      if ((status == 'pending' || status == 'unknown') &&
+          request?['flexpaie_reference'] != null &&
+          createdAt != null &&
+          !createdAt.isBefore(rolloutStart)) {
+        await _checkNow();
+      }
+    } catch (_) {
+      // The visible refresh/error state remains available; the next interval retries.
+    }
   }
 
   Future<void> _checkNow() async {
@@ -734,238 +818,332 @@ class _RechargeResultPageState extends State<RechargeResultPage> {
     contact(context, number);
   }
 
+  Future<void> _startNewAttempt(Json request) async {
+    final amount = num.tryParse('${request['amount']}')?.toDouble() ?? 15000;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Relancer la recharge ?')),
+        content: Text(
+          tr(
+            'La recharge précédente est encore en attente ou sa réponse est incertaine. Si votre compte Mobile Money a déjà été débité, ou si cette demande aboutit plus tard, une nouvelle tentative peut entraîner un second débit. Elle enverra un nouveau push avec une référence différente. Vérifiez votre solde avant de continuer.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Annuler')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr('Envoyer un nouveau push')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final storedPhone = '${request['phone'] ?? ''}'.replaceFirst('+', '');
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => RechargePage(
+          minimum: amount,
+          initialPhone: storedPhone.isEmpty ? null : '+$storedPhone',
+          initialOperator: '${request['operator'] ?? ''}',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Screen(
-      'Ma recharge',
+      'Suivi de la tentative',
       child: FutureBuilder<List<Json>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
+          final request = snapshot.data?.firstOrNull ?? _previousRequest;
+          if (snapshot.connectionState != ConnectionState.done) {
+            if (request != null) return _buildAttempt(context, request);
+            return const ReaSkeletonForm(fieldCount: 3);
+          }
+          if (request == null) {
+            if (snapshot.hasError) {
+              return Info(
+                'Vérification indisponible',
+                friendlyError(snapshot.error!),
+                action: ActionButton('Réessayer', onPressed: _reload),
+              );
+            }
             return Info(
-              'Vérification indisponible',
-              friendlyError(snapshot.error!),
+              'Recharge introuvable',
+              'Cette tentative n’est plus disponible. Actualisez son état ou contactez le support.',
               action: ActionButton('Réessayer', onPressed: _reload),
             );
           }
-          final request = snapshot.data?.firstOrNull;
-          if (request == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final status = '${request['status']}';
-          final isCdf = request['currency'] == 'CDF';
-          final success = status == 'success';
-          final failed = status == 'failed';
-          final unknown = status == 'unknown';
-          final color = success
-              ? ReaColors.success
-              : failed
-              ? ReaColors.error
-              : unknown
-              ? ReaColors.warning
-              : ReaColors.info;
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isDark ? 0.12 : 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: color.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(
-                        success
-                            ? Icons.check_rounded
-                            : failed
-                            ? Icons.error_outline_rounded
-                            : unknown
-                            ? Icons.help_outline_rounded
-                            : Icons.phone_android_rounded,
-                        color: color,
-                        size: 23,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr(rechargeStatusName(status)),
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: isDark ? ReaColors.white : ReaColors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            !isCdf
-                                ? (success
-                                      ? 'Cette demande antérieure a été traitée. Contactez le support pour son rapprochement.'
-                                      : 'Cette demande antérieure doit être vérifiée par le support. Ne relancez pas le paiement.')
-                                : success
-                                ? 'Votre wallet a été crédité en CDF.'
-                                : safeCurrencyMessage(request['message'] ?? (failed
-                                          ? 'Le paiement n’a pas abouti.'
-                                          : unknown
-                                          ? 'Nous vérifions votre paiement.'
-                                          : 'Confirmez le paiement sur votre téléphone.')),
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              height: 1.4,
-                              color: isDark
-                                  ? const Color(0xFFD4D4D8)
-                                  : ReaColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? ReaColors.darkCard : Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: isDark ? ReaColors.darkBorder : _rechargeHairline,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    _ResultRow(
-                      label: 'Montant',
-                      value: isCdf
-                          ? money(request['amount'], 'CDF')
-                          : 'À vérifier par le support',
-                      isDark: isDark,
-                    ),
-                    _ResultRow(
-                      label: 'Opérateur',
-                      value: operatorName('${request['operator']}'),
-                      isDark: isDark,
-                    ),
-                    _ResultRow(
-                      label: 'Numéro',
-                      value: displayPhone('${request['phone']}'),
-                      isDark: isDark,
-                    ),
-                    _ResultRow(
-                      label: 'Référence',
-                      value: '${request['reference'] ?? ''}',
-                      isDark: isDark,
-                    ),
-                    _ResultRow(
-                      label: 'Date',
-                      value: displayDate(request['created_at']),
-                      isDark: isDark,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              if (success)
-                ReaButton(
-                  label: tr('Retour au wallet'),
-                  icon: Icons.account_balance_wallet_outlined,
-                  onPressed: () => Navigator.of(context).pop(),
-                )
-              else if (!isCdf) ...[
-                TextButton.icon(
-                  onPressed: _support,
-                  icon: const Icon(Icons.support_agent_rounded, size: 17),
-                  label: Text(tr('Contacter le support')),
-                ),
-              ] else if (failed) ...[
-                ReaButton(
-                  label: tr('Réessayer'),
-                  icon: Icons.refresh_rounded,
-                  onPressed: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (_) => const RechargePage(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 6),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(tr('Retour au wallet')),
-                ),
-              ] else ...[
-                ReaButton(
-                  label: tr(
-                    _checking ? 'Vérification…' : 'Vérifier maintenant',
-                  ),
-                  icon: Icons.refresh_rounded,
-                  isLoading: _checking,
-                  onPressed: _checking ? null : _checkNow,
-                ),
-                if (unknown) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    tr(
-                      'Ne payez pas une seconde fois. Le support peut retrouver votre transaction.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      height: 1.4,
-                      color: isDark
-                          ? const Color(0xFFFCD34D)
-                          : const Color(0xFF92400E),
-                    ),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    tr(
-                      'Le statut sera actualisé automatiquement. Vous pouvez aussi vérifier maintenant.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      height: 1.4,
-                      color: isDark
-                          ? const Color(0xFF9CA3AF)
-                          : ReaColors.textMuted,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: _support,
-                  icon: const Icon(Icons.support_agent_rounded, size: 17),
-                  label: Text(tr('Contacter le support')),
-                ),
-              ],
-            ],
+          _previousRequest = request;
+          return _buildAttempt(
+            context,
+            request,
+            refreshError: snapshot.hasError ? snapshot.error : null,
           );
         },
       ),
+    );
+  }
+
+  Widget _buildAttempt(
+    BuildContext context,
+    Json request, {
+    Object? refreshError,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final status = '${request['status']}';
+    final isCdf = request['currency'] == 'CDF';
+    final success = status == 'success';
+    final failed = status == 'failed';
+    final unknown = status == 'unknown';
+    final color = success
+        ? ReaColors.success
+        : failed
+        ? ReaColors.error
+        : unknown
+        ? ReaColors.warning
+        : ReaColors.info;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      children: [
+        if (refreshError != null) ...[
+          Info(
+            'Actualisation impossible',
+            friendlyError(refreshError),
+            action: ActionButton('Réessayer', onPressed: _reload),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (widget.existingAttempt && !success && !failed) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: ReaColors.warning.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: ReaColors.warning.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Text(
+              tr(
+                'Cette recharge est encore en attente. Vous pouvez relancer depuis cet écran; si la première aboutit aussi, un second débit peut survenir.',
+              ),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                height: 1.4,
+                color: isDark
+                    ? const Color(0xFFFCD34D)
+                    : const Color(0xFF92400E),
+              ),
+            ),
+          ),
+        ],
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: isDark ? 0.12 : 0.08),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  success
+                      ? Icons.check_rounded
+                      : failed
+                      ? Icons.error_outline_rounded
+                      : unknown
+                      ? Icons.help_outline_rounded
+                      : Icons.phone_android_rounded,
+                  color: color,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(rechargeStatusName(status)),
+                      style: TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? ReaColors.white : ReaColors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      !isCdf
+                          ? (success
+                                ? 'Cette demande antérieure a été traitée. Contactez le support pour son rapprochement.'
+                                : 'Cette demande antérieure doit être vérifiée par le support. Ne relancez pas le paiement.')
+                          : success
+                          ? 'Votre wallet a été crédité en CDF.'
+                          : safeCurrencyMessage(
+                              request['message'] ??
+                                  (failed
+                                      ? 'Le paiement n’a pas abouti.'
+                                      : unknown
+                                      ? 'Nous vérifions votre paiement.'
+                                      : 'Confirmez le paiement sur votre téléphone.'),
+                            ),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        height: 1.4,
+                        color: isDark
+                            ? const Color(0xFFD4D4D8)
+                            : ReaColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? ReaColors.darkCard : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isDark ? ReaColors.darkBorder : _rechargeHairline,
+            ),
+          ),
+          child: Column(
+            children: [
+              _ResultRow(
+                label: 'Montant',
+                value: isCdf
+                    ? money(request['amount'], 'CDF')
+                    : 'À vérifier par le support',
+                isDark: isDark,
+              ),
+              _ResultRow(
+                label: 'Opérateur',
+                value: operatorName('${request['operator']}'),
+                isDark: isDark,
+              ),
+              _ResultRow(
+                label: 'Numéro',
+                value: displayPhone('${request['phone']}'),
+                isDark: isDark,
+              ),
+              _ResultRow(
+                label: 'Référence de cette tentative',
+                value: '${request['reference'] ?? ''}',
+                isDark: isDark,
+              ),
+              _ResultRow(
+                label: 'Date',
+                value: displayDate(request['created_at']),
+                isDark: isDark,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (success)
+          ReaButton(
+            label: tr('Retour au wallet'),
+            icon: Icons.account_balance_wallet_outlined,
+            onPressed: () => Navigator.of(context).pop(),
+          )
+        else if (!isCdf) ...[
+          TextButton.icon(
+            onPressed: _support,
+            icon: const Icon(Icons.support_agent_rounded, size: 17),
+            label: Text(tr('Contacter le support')),
+          ),
+        ] else if (failed) ...[
+          ReaButton(
+            label: tr('Réessayer'),
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => const RechargePage()),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Retour au wallet')),
+          ),
+        ] else ...[
+          ReaButton(
+            label: tr(_checking ? 'Vérification…' : 'Vérifier maintenant'),
+            icon: Icons.refresh_rounded,
+            isLoading: _checking,
+            onPressed: _checking ? null : _checkNow,
+          ),
+          const SizedBox(height: 8),
+          ReaButton(
+            label: tr('Relancer la recharge'),
+            icon: Icons.replay_rounded,
+            isSecondary: true,
+            onPressed: () => _startNewAttempt(request),
+          ),
+          if (unknown) ...[
+            const SizedBox(height: 12),
+            Text(
+              tr(
+                'Le résultat de la précédente recharge reste incertain. Une nouvelle tentative est possible, mais un second débit peut survenir si la première aboutit aussi.',
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                height: 1.4,
+                color: isDark
+                    ? const Color(0xFFFCD34D)
+                    : const Color(0xFF92400E),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Text(
+              tr(
+                'Le statut sera actualisé automatiquement. Vous pouvez aussi vérifier maintenant.',
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                height: 1.4,
+                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _support,
+            icon: const Icon(Icons.support_agent_rounded, size: 17),
+            label: Text(tr('Contacter le support')),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -993,7 +1171,7 @@ class _ResultRow extends StatelessWidget {
               tr(label),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 12,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
             ),
@@ -1007,7 +1185,7 @@ class _ResultRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: isDark ? ReaColors.white : ReaColors.black,
               ),

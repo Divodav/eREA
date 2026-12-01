@@ -60,7 +60,7 @@ void main() {
             code: 'unexpected_failure',
           ),
         ),
-        contains('déjà associé à un autre compte'),
+        contains('Vérifiez vos informations'),
       );
       expect(
         friendlyError(

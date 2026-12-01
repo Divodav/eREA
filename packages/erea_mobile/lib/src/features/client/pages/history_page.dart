@@ -40,7 +40,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 tr(title),
                 style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 26,
+                  fontSize: 24,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.7,
                   color: isDark ? ReaColors.white : ReaColors.black,
@@ -130,16 +130,14 @@ class _HistoryPageState extends State<HistoryPage> {
               // Seules les commandes en cours mènent au suivi sur la carte.
               onTap: activeOrder(order)
                   ? () => open(
-                        context,
-                        EstimateMapPage(
-                          service:
-                              '${order['service_type'] ?? 'coiffure_homme'}',
-                          travel:
-                              '${order['travel_option'] ?? 'pro_moves'}',
-                          currency: '${order['currency'] ?? 'CDF'}',
-                          orderId: '${order['id']}',
-                        ),
-                      )
+                      context,
+                      EstimateMapPage(
+                        service: '${order['service_type'] ?? 'coiffure_homme'}',
+                        travel: '${order['travel_option'] ?? 'pro_moves'}',
+                        currency: '${order['currency'] ?? 'CDF'}',
+                        orderId: '${order['id']}',
+                      ),
+                    )
                   : null,
             ),
           ),
@@ -181,7 +179,7 @@ class _HistoryPageState extends State<HistoryPage> {
                           '${tr('Page')} ${page + 1}',
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: isDark ? ReaColors.white : ReaColors.black,
                           ),
@@ -222,7 +220,7 @@ class _HistoryPageState extends State<HistoryPage> {
                           '${tr('Page')} ${page + 1}',
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: isDark ? ReaColors.white : ReaColors.black,
                           ),
@@ -272,6 +270,7 @@ class _HistoryPageState extends State<HistoryPage> {
         }),
         borderRadius: BorderRadius.circular(999),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
@@ -366,7 +365,7 @@ class _HistoryEmpty extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Montserrat',
-                fontSize: 16,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: isDark ? ReaColors.white : ReaColors.black,
               ),
@@ -400,11 +399,7 @@ class _HistoryCard extends StatelessWidget {
   final bool isDark;
   final VoidCallback? onTap;
 
-  const _HistoryCard({
-    required this.order,
-    required this.isDark,
-    this.onTap,
-  });
+  const _HistoryCard({required this.order, required this.isDark, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -502,7 +497,7 @@ class _HistoryCard extends StatelessWidget {
                               tr(isHome ? 'À domicile' : 'Au salon'),
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: isDark
                                     ? const Color(0xFF9CA3AF)
                                     : ReaColors.textMuted,
@@ -511,9 +506,9 @@ class _HistoryCard extends StatelessWidget {
                             Text(
                               '·',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: isDark
-                                    ? const Color(0xFF71717A)
+                                    ? ReaColors.textSubtle
                                     : ReaColors.textSubtle,
                               ),
                             ),
@@ -521,9 +516,9 @@ class _HistoryCard extends StatelessWidget {
                               displayDate(order['created_at']),
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: isDark
-                                    ? const Color(0xFF71717A)
+                                    ? ReaColors.textSubtle
                                     : ReaColors.textSubtle,
                               ),
                             ),
@@ -542,7 +537,7 @@ class _HistoryCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11,
+                    fontSize: 12,
                     color: isDark ? const Color(0xFFFCA5A5) : ReaColors.error,
                   ),
                 ),
@@ -586,7 +581,7 @@ class _HistoryCard extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontFamily: 'Montserrat',
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: FontWeight.w700,
         color: isDark ? ReaColors.white : ReaColors.black,
       ),
@@ -598,7 +593,7 @@ class _HistoryCard extends StatelessWidget {
       money(order['estimated_price'], '${order['currency']}'),
       style: TextStyle(
         fontFamily: 'Montserrat',
-        fontSize: 14.5,
+        fontSize: 14,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.2,
         color: isDark ? ReaColors.white : ReaColors.black,
@@ -614,7 +609,7 @@ class _HistoryCard extends StatelessWidget {
           tr(active ? 'Suivre' : 'Détails'),
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 11.5,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: isDark ? ReaColors.yellow : ReaColors.black,
           ),

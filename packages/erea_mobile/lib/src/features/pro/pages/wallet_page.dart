@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -59,154 +59,179 @@ class _WalletPageState extends State<WalletPage> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocBuilder<AppController, AppState>(
-    builder: (context, state) {
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      final professional = state.professional;
-      const active = 'CDF';
-      final live = professional?['is_live'] == true;
-      final wallet = state.wallets
-          .where((w) => w['currency'] == active)
-          .firstOrNull;
-      final balance = _number(wallet?['balance']);
-      final minimum = _number(
-        state.settings?['minimum_cdf'],
-      );
-      final enough = balance >= minimum;
-      final progress = minimum <= 0 ? 1.0 : (balance / minimum).clamp(0, 1);
+  Widget build(BuildContext context) =>
+      BlocSelector<
+        AppController,
+        AppState,
+        ({
+          Json? professional,
+          Json? wallet,
+          Json? settings,
+          bool dataLoaded,
+          bool offline,
+        })
+      >(
+        selector: (state) => (
+          professional: state.professional,
+          wallet: state.wallets
+              .where((w) => w['currency'] == 'CDF')
+              .firstOrNull,
+          settings: state.settings,
+          dataLoaded: state.walletDataLoaded,
+          offline: state.offline,
+        ),
+        builder: (context, state) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          if (!state.dataLoaded) {
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              color: ReaColors.yellow,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                children: [_WalletPageLoading(offline: state.offline)],
+              ),
+            );
+          }
+          final professional = state.professional;
+          const active = 'CDF';
+          final live = professional?['is_live'] == true;
+          final wallet = state.wallet;
+          final balance = _number(wallet?['balance']);
+          final minimum = _number(state.settings?['minimum_cdf']);
+          final enough = balance >= minimum;
+          final progress = minimum <= 0 ? 1.0 : (balance / minimum).clamp(0, 1);
 
-      return RefreshIndicator(
-        onRefresh: _refresh,
-        color: ReaColors.yellow,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          children: [
-            Row(
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            color: ReaColors.yellow,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
               children: [
-                Expanded(
-                  child: Text(
-                    tr('Wallet'),
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 27,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                      color: isDark ? ReaColors.white : ReaColors.black,
-                    ),
-                  ),
-                ),
-                if (live)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: ReaColors.success.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Text(
-                      tr('LIVE'),
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: ReaColors.success,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              tr('Votre solde professionnel et vos mouvements.'),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _ActiveWalletCard(
-              currency: active,
-              balance: balance,
-              minimum: minimum,
-              enough: enough,
-              progress: progress.toDouble(),
-              isDark: isDark,
-              onRecharge: () => open(context, const RechargePage()),
-              onTransactions: () => open(context, const TransactionsPage()),
-            ),
-            const SizedBox(height: 22),
-            _sectionTitle('DEVISE', isDark),
-            const SizedBox(height: 9),
-            _CurrencyTile(
-              currency: 'CDF',
-              balance: _number(
-                state.wallets
-                    .where((w) => w['currency'] == 'CDF')
-                    .firstOrNull?['balance'],
-              ),
-              active: true,
-              isDark: isDark,
-              disabled: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: 22),
-            _sectionTitle('DERNIERS MOUVEMENTS', isDark),
-            const SizedBox(height: 9),
-            _RecentCard(
-              rows: _recent,
-              loading: _loadingRecent,
-              error: _recentError,
-              isDark: isDark,
-              onRetry: _loadRecent,
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => open(context, const RechargeHistoryPage()),
-                style: TextButton.styleFrom(
-                  foregroundColor: isDark ? ReaColors.yellow : _accentInk,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                Row(
                   children: [
-                    const Icon(Icons.history_rounded, size: 16),
-                    const SizedBox(width: 8),
-                    Flexible(
+                    Expanded(
                       child: Text(
-                        tr('Recharges'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        tr('Wallet'),
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 26,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                          color: isDark ? ReaColors.white : ReaColors.black,
+                        ),
                       ),
                     ),
+                    if (live)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ReaColors.success.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          tr('LIVE'),
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: ReaColors.success,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Center(
-              child: Text(
-                tr('eREA Pro · Kinshasa'),
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 10.5,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                const SizedBox(height: 3),
+                Text(
+                  tr('Votre solde professionnel et vos mouvements.'),
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFFA1A1AA)
+                        : ReaColors.textMuted,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 16),
+                _ActiveWalletCard(
+                  currency: active,
+                  balance: balance,
+                  minimum: minimum,
+                  enough: enough,
+                  progress: progress.toDouble(),
+                  isDark: isDark,
+                  onRecharge: () => open(context, const RechargePage()),
+                  onTransactions: () => open(context, const TransactionsPage()),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle('DEVISE', isDark),
+                const SizedBox(height: 9),
+                _CurrencyTile(
+                  currency: 'CDF',
+                  balance: _number(wallet?['balance']),
+                  active: true,
+                  isDark: isDark,
+                  disabled: false,
+                  onTap: () {},
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle('DERNIERS MOUVEMENTS', isDark),
+                const SizedBox(height: 9),
+                _RecentCard(
+                  rows: _recent,
+                  loading: _loadingRecent,
+                  error: _recentError,
+                  isDark: isDark,
+                  onRetry: _loadRecent,
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => open(context, const RechargeHistoryPage()),
+                    style: TextButton.styleFrom(
+                      foregroundColor: isDark ? ReaColors.yellow : _accentInk,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.history_rounded, size: 16),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            tr('Recharges'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    tr('eREA Pro · Kinshasa'),
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10,
+                      color: isDark
+                          ? ReaColors.textSubtle
+                          : ReaColors.textSubtle,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       );
-    },
-  );
 
   Widget _sectionTitle(String title, bool isDark) {
     return Row(
@@ -216,16 +241,123 @@ class _WalletPageState extends State<WalletPage> {
             tr(title),
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 9.5,
+              fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
-              color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
             ),
           ),
         ),
       ],
     );
   }
+}
+
+class _WalletPageLoading extends StatelessWidget {
+  final bool offline;
+
+  const _WalletPageLoading({required this.offline});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const ReaSkeletonLine(width: 112, height: 24),
+      const SizedBox(height: 8),
+      const ReaSkeletonLine(width: 228, height: 10),
+      const SizedBox(height: 18),
+      ReaSkeletonPanel(
+        height: 164,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const ReaSkeletonLine(width: 48, height: 9),
+                const ReaSkeletonLine(width: 52, height: 9),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const ReaSkeletonLine(width: 152, height: 24),
+            const SizedBox(height: 13),
+            const ReaSkeleton(height: 6, radius: 5),
+            const SizedBox(height: 9),
+            const ReaSkeletonLine(width: 185, height: 9),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: ReaSkeleton(height: 40, radius: 11)),
+                const SizedBox(width: 10),
+                Expanded(child: ReaSkeleton(height: 40, radius: 11)),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 22),
+      const ReaSkeletonLine(width: 72, height: 10),
+      const SizedBox(height: 9),
+      const ReaSkeletonPanel(
+        height: 72,
+        child: Row(
+          children: [
+            ReaSkeleton(width: 36, height: 36, radius: 10),
+            SizedBox(width: 12),
+            Expanded(child: ReaSkeletonLine(width: 132, height: 12)),
+            ReaSkeletonLine(width: 74, height: 12),
+          ],
+        ),
+      ),
+      const SizedBox(height: 22),
+      const ReaSkeletonLine(width: 146, height: 10),
+      const SizedBox(height: 9),
+      const ReaSkeletonPanel(
+        height: 72,
+        child: Row(
+          children: [
+            ReaSkeleton(width: 32, height: 32, circle: true),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ReaSkeletonLine(width: 136, height: 10),
+                  SizedBox(height: 8),
+                  ReaSkeletonLine(width: 92, height: 8),
+                ],
+              ),
+            ),
+            ReaSkeletonLine(width: 52, height: 10),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      if (offline)
+        Text(
+          tr('Connexion en attente. Tirez vers le bas pour réessayer.'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12,
+            color: ReaColors.textMuted,
+          ),
+        )
+      else
+        const Center(
+          child: SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: ReaColors.yellow,
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 class _ActiveWalletCard extends StatelessWidget {
@@ -280,12 +412,10 @@ class _ActiveWalletCard extends StatelessWidget {
                 tr('WALLET ACTIF'),
                 style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ),
               Container(
@@ -298,7 +428,7 @@ class _ActiveWalletCard extends StatelessWidget {
                   currency,
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 9,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
                     color: isDark
                         ? ReaColors.yellow
@@ -313,7 +443,7 @@ class _ActiveWalletCard extends StatelessWidget {
             money(balance, currency),
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 30,
+              fontSize: 26,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.8,
               color: isDark ? ReaColors.white : ReaColors.black,
@@ -340,7 +470,7 @@ class _ActiveWalletCard extends StatelessWidget {
                 : '${tr('Il manque')} ${money(minimum - balance, currency)} ${tr('pour atteindre le minimum Live')}',
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 10.5,
+              fontSize: 10,
               color: enough
                   ? (isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted)
                   : ReaColors.warning,
@@ -399,7 +529,7 @@ class _ActiveWalletCard extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 10,
               height: 1.35,
-              color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
             ),
           ),
         ],
@@ -461,7 +591,7 @@ class _CurrencyTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w800,
                         color: isDark ? ReaColors.white : ReaColors.black,
                       ),
@@ -484,7 +614,7 @@ class _CurrencyTile extends StatelessWidget {
                         textAlign: TextAlign.right,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 9.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: disabled
                               ? (isDark
@@ -506,7 +636,7 @@ class _CurrencyTile extends StatelessWidget {
                   money(balance, currency),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
@@ -538,20 +668,26 @@ class _RecentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return Container(
+      return const ReaSkeletonPanel(
         height: 72,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isDark ? ReaColors.darkCard : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? ReaColors.darkBorder : _WalletPageState._hairline,
-          ),
-        ),
-        child: const SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
+        padding: EdgeInsets.all(16),
+        child: Row(
+          children: [
+            ReaSkeleton(width: 30, height: 30, radius: 9),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ReaSkeletonLine(width: 128, height: 10),
+                  SizedBox(height: 8),
+                  ReaSkeletonLine(width: 84, height: 8),
+                ],
+              ),
+            ),
+            ReaSkeleton(width: 55, height: 10),
+          ],
         ),
       );
     }
@@ -572,7 +708,7 @@ class _RecentCard extends StatelessWidget {
                 tr('Impossible de charger les mouvements.'),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
                 ),
               ),
@@ -601,7 +737,7 @@ class _RecentCard extends StatelessWidget {
           tr('Aucun mouvement pour le moment.'),
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 11.5,
+            fontSize: 12,
             color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
           ),
         ),
@@ -687,7 +823,7 @@ class _RecentRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
@@ -698,10 +834,8 @@ class _RecentRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    color: isDark
-                        ? const Color(0xFF71717A)
-                        : ReaColors.textSubtle,
+                    fontSize: 10,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                   ),
                 ),
               ],
@@ -712,7 +846,7 @@ class _RecentRow extends StatelessWidget {
             money(amount, row['currency']),
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
               color: positive ? ReaColors.success : ReaColors.error,
             ),

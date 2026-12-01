@@ -160,7 +160,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                             tr('NOUVELLE DEMANDE'),
                             style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 9,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 1,
                               color: isDark
@@ -181,7 +181,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                       ),
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 21,
+                        fontSize: 22,
                         height: 1.15,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -197,7 +197,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                       ),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11,
+                        fontSize: 12,
                         color: isDark
                             ? const Color(0xFF9CA3AF)
                             : ReaColors.textMuted,
@@ -238,7 +238,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                                   tr(serviceName(service)),
                                   style: TextStyle(
                                     fontFamily: 'Montserrat',
-                                    fontSize: 15,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: isDark
                                         ? ReaColors.white
@@ -250,7 +250,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                                   '$mode${distance == null ? '' : ' · $distance'}',
                                   style: TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 10.5,
+                                    fontSize: 12,
                                     color: isDark
                                         ? const Color(0xFF9CA3AF)
                                         : ReaColors.textMuted,
@@ -304,7 +304,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                           Icons.lock_outline_rounded,
                           size: 14,
                           color: isDark
-                              ? const Color(0xFF71717A)
+                              ? ReaColors.textSubtle
                               : ReaColors.textSubtle,
                         ),
                         const SizedBox(width: 6),
@@ -315,10 +315,10 @@ class _OfferOverlayState extends State<OfferOverlay> {
                             ),
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 10,
+                              fontSize: 12,
                               height: 1.35,
                               color: isDark
-                                  ? const Color(0xFF71717A)
+                                  ? ReaColors.textSubtle
                                   : ReaColors.textSubtle,
                             ),
                           ),
@@ -332,7 +332,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 12,
                           height: 1.35,
                           color: ReaColors.error,
                         ),
@@ -471,7 +471,7 @@ class _MoneyRow extends StatelessWidget {
             tr(label),
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11,
+              fontSize: 12,
               color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
             ),
           ),

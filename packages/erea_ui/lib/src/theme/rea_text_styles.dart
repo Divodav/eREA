@@ -8,7 +8,7 @@ class ReaTextStyles {
   // Montserrat — titres
   static const TextStyle h1 = TextStyle(
     fontFamily: 'Montserrat',
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: FontWeight.w700,
     color: ReaColors.black,
     letterSpacing: -0.5,
@@ -16,7 +16,7 @@ class ReaTextStyles {
 
   static const TextStyle h2 = TextStyle(
     fontFamily: 'Montserrat',
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: FontWeight.w700,
     color: ReaColors.black,
     letterSpacing: -0.3,
@@ -31,7 +31,7 @@ class ReaTextStyles {
 
   static const TextStyle h4 = TextStyle(
     fontFamily: 'Montserrat',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: FontWeight.w600,
     color: ReaColors.black,
   );
@@ -39,7 +39,7 @@ class ReaTextStyles {
   // Inter — interface
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: 'Inter',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: FontWeight.w400,
     color: ReaColors.black,
   );
@@ -55,7 +55,7 @@ class ReaTextStyles {
     fontFamily: 'Inter',
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    color: Color(0xFF6B7280),
+    color: ReaColors.textMuted,
   );
 
   static const TextStyle labelLarge = TextStyle(
@@ -67,7 +67,7 @@ class ReaTextStyles {
 
   static const TextStyle caption = TextStyle(
     fontFamily: 'Inter',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: FontWeight.w400,
     color: Color(0xFF9CA3AF),
   );

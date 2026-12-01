@@ -120,7 +120,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       widget.requiredProfile ? 'Finaliser mon inscription' : 'Mon profil',
       action: widget.requiredProfile
           ? TextButton.icon(
-              onPressed: () => app(context).repository.db.auth.signOut(),
+              onPressed: () => app(context).signOut(),
               icon: const Icon(Icons.logout, size: 16),
               label: Text(tr('Déconnexion')),
             )
@@ -172,13 +172,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       : const Color(0xFFE5E7EB),
                   backgroundImage: avatar == null
                       ? null
-                      : NetworkImage(app(context).repository.avatar(avatar!)),
+                      : ResizeImage(
+                          NetworkImage(app(context).repository.avatar(avatar!)),
+                          width: 288,
+                          height: 288,
+                        ),
                   child: avatar == null
                       ? Icon(
                           Icons.person,
                           size: 48,
                           color: isDark
-                              ? const Color(0xFF71717A)
+                              ? ReaColors.textSubtle
                               : const Color(0xFF9CA3AF),
                         )
                       : null,

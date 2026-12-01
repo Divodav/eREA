@@ -66,7 +66,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
           tr('Recadrer la photo'),
           style: const TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: 17,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
@@ -87,7 +87,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                     tr('Suivant'),
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: _ready ? ReaColors.yellow : Colors.white38,
                     ),
@@ -160,7 +160,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: Colors.white70,
                       ),
                     ),

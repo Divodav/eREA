@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../core/external_navigation.dart';
 import '../../domain.dart';
 import '../../ui.dart';
 import 'delete_account_page.dart';
@@ -37,9 +38,15 @@ class SettingsPage extends StatelessWidget {
             children: [
               _row(
                 context,
-                title: 'Autorisations et notifications',
-                subtitle:
-                    'Localisation, notifications et réglages du téléphone',
+                title: 'Activer les notifications',
+                subtitle: 'Commandes et mises à jour de vos dossiers',
+                icon: Icons.notifications_active_outlined,
+                onTap: () => _enablePushNotifications(context),
+              ),
+              _row(
+                context,
+                title: 'Autorisations du téléphone',
+                subtitle: 'Localisation, appareil photo et permissions',
                 icon: Icons.tune_rounded,
                 onTap: () => _openSystemSettings(context),
               ),
@@ -101,8 +108,8 @@ class SettingsPage extends StatelessWidget {
               tr(pro ? 'eREA Pro · Kinshasa' : 'eREA Client · Kinshasa'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                fontSize: 12,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ),
           ),
@@ -118,7 +125,7 @@ class SettingsPage extends StatelessWidget {
         tr(title),
         style: TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.1,
           color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
@@ -202,7 +209,7 @@ class SettingsPage extends StatelessWidget {
                       tr(title),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: color,
                       ),
@@ -214,7 +221,7 @@ class SettingsPage extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10.5,
+                        fontSize: 12,
                         height: 1.3,
                         color: isDark
                             ? const Color(0xFF9CA3AF)
@@ -230,7 +237,7 @@ class SettingsPage extends StatelessWidget {
                   tr(trailingText),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark
                         ? const Color(0xFFD4D4D8)
@@ -241,9 +248,7 @@ class SettingsPage extends StatelessWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 19,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
             ],
           ),
@@ -261,6 +266,50 @@ class SettingsPage extends StatelessWidget {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           content: Text(tr('Impossible d’ouvrir les réglages du téléphone.')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _enablePushNotifications(BuildContext context) async {
+    if (!EreaPushNotifications.isInitialized) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Le service de notifications est indisponible pour cette version.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    try {
+      final enabled = await app(context).enablePushNotifications();
+      if (!context.mounted) return;
+      if (enabled) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('Notifications activées.'))));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('Autorisez les notifications dans les réglages du téléphone.'),
+            ),
+          ),
+        );
+        await _openSystemSettings(context);
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Impossible d’activer les notifications. Vérifiez votre connexion puis réessayez.',
+            ),
+          ),
         ),
       );
     }
@@ -284,7 +333,7 @@ class SettingsPage extends StatelessWidget {
           // La déconnexion reste possible même si le LIVE est indisponible.
         }
       }
-      await controller.repository.db.auth.signOut();
+      await controller.signOut();
     });
   }
 }

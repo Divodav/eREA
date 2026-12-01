@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../domain.dart';
 import '../../ui.dart';
@@ -71,7 +71,7 @@ class HelpPage extends StatelessWidget {
                                   'SUPPORT WHATSAPP',
                                   style: TextStyle(
                                     fontFamily: 'Montserrat',
-                                    fontSize: 9,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.6,
                                     color: Colors.white,
@@ -96,7 +96,7 @@ class HelpPage extends StatelessWidget {
                   tr('Un problème ? Parlons-en.'),
                   style: const TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 21,
+                    fontSize: 20,
                     height: 1.12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -110,7 +110,7 @@ class HelpPage extends StatelessWidget {
                   ),
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 12.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: Color(0xFFD1FAE5),
                   ),
@@ -140,7 +140,7 @@ class HelpPage extends StatelessWidget {
                   tr('Questions fréquentes'),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
                     color: isDark ? ReaColors.white : ReaColors.black,
@@ -151,7 +151,7 @@ class HelpPage extends StatelessWidget {
                 isPro ? tr('Espace Pro') : tr('Espace Client'),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w600,
                   color: isDark
                       ? const Color(0xFFA1A1AA)
@@ -203,8 +203,8 @@ class HelpPage extends StatelessWidget {
               tr('eREA · Kinshasa'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                fontSize: 10,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ),
           ),
@@ -260,7 +260,7 @@ class _ReportCard extends StatelessWidget {
                       tr('Signaler un problème'),
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: isDark ? ReaColors.white : ReaColors.black,
                       ),
@@ -272,7 +272,7 @@ class _ReportCard extends StatelessWidget {
                       ),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11,
+                        fontSize: 10,
                         height: 1.35,
                         color: isDark
                             ? const Color(0xFF9CA3AF)
@@ -285,7 +285,7 @@ class _ReportCard extends StatelessWidget {
               Icon(
                 Icons.chevron_right_rounded,
                 size: 19,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ],
           ),
@@ -340,7 +340,7 @@ class _FaqGroup extends StatelessWidget {
                   tr(faqs[i].$1),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 12.5,
+                    fontSize: 12,
                     height: 1.35,
                     fontWeight: FontWeight.w600,
                     color: isDark ? ReaColors.white : ReaColors.black,

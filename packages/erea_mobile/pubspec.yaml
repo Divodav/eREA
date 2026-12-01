@@ -14,7 +14,12 @@ dependencies:
   flutter_bloc: ^8.1.6
   equatable: ^2.0.5
   supabase_flutter: ^2.5.0
+  flutter_secure_storage: ^9.2.4
   crypto: ^3.0.7
+  connectivity_plus: ^7.3.2
+  app_links: ^7.2.2
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^8.2.0
   font_awesome_flutter: ^11.0.0

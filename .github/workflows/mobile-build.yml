@@ -1,0 +1,139 @@
+name: Build mobile store artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Plateforme à compiler
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - android
+          - ios
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build-${{ github.ref }}-${{ inputs.platform }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: ${{ inputs.platform == 'android' || inputs.platform == 'both' }}
+    name: Android ${{ matrix.app }} AAB
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [client, pro]
+    env:
+      APP_DIR: apps/erea_${{ matrix.app }}
+      APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
+      EREA_PROD_PUBLIC_JSON_BASE64: ${{ secrets.EREA_PROD_PUBLIC_JSON_BASE64 }}
+      EREA_GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.EREA_GOOGLE_MAPS_ANDROID_KEY }}
+      EREA_CLIENT_ANDROID_KEYSTORE_BASE64: ${{ secrets.EREA_CLIENT_ANDROID_KEYSTORE_BASE64 }}
+      EREA_CLIENT_ANDROID_STORE_PASSWORD: ${{ secrets.EREA_CLIENT_ANDROID_STORE_PASSWORD }}
+      EREA_CLIENT_ANDROID_KEY_ALIAS: ${{ secrets.EREA_CLIENT_ANDROID_KEY_ALIAS }}
+      EREA_CLIENT_ANDROID_KEY_PASSWORD: ${{ secrets.EREA_CLIENT_ANDROID_KEY_PASSWORD }}
+      EREA_PRO_ANDROID_KEYSTORE_BASE64: ${{ secrets.EREA_PRO_ANDROID_KEYSTORE_BASE64 }}
+      EREA_PRO_ANDROID_STORE_PASSWORD: ${{ secrets.EREA_PRO_ANDROID_STORE_PASSWORD }}
+      EREA_PRO_ANDROID_KEY_ALIAS: ${{ secrets.EREA_PRO_ANDROID_KEY_ALIAS }}
+      EREA_PRO_ANDROID_KEY_PASSWORD: ${{ secrets.EREA_PRO_ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          channel: stable
+          cache: true
+          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Resolve Flutter packages
+        working-directory: apps/erea_${{ matrix.app }}
+        run: flutter pub get
+      - name: Prepare production config
+        run: node scripts/ci/prepare_release_config.mjs android ${{ matrix.app }}
+      - name: Prepare Android signing
+        run: bash scripts/ci/prepare_android_signing.sh ${{ matrix.app }}
+      - name: Build signed AAB without store upload
+        run: bundle exec fastlane android build_only
+      - name: Keep signed AAB as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: erea-${{ matrix.app }}-android-aab
+          path: apps/erea_${{ matrix.app }}/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    if: ${{ inputs.platform == 'ios' || inputs.platform == 'both' }}
+    name: iOS ${{ matrix.app }} IPA
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [client, pro]
+    env:
+      APP_DIR: apps/erea_${{ matrix.app }}
+      APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      EREA_PROD_PUBLIC_JSON_BASE64: ${{ secrets.EREA_PROD_PUBLIC_JSON_BASE64 }}
+      EREA_GOOGLE_MAPS_IOS_KEY: ${{ secrets.EREA_GOOGLE_MAPS_IOS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Xcode version
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          channel: stable
+          cache: true
+          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Validate iOS signing secrets
+        shell: bash
+        run: |
+          missing=()
+          for name in APPLE_TEAM_ID MATCH_GIT_URL MATCH_GIT_BASIC_AUTHORIZATION MATCH_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+      - name: Resolve Flutter packages
+        working-directory: apps/erea_${{ matrix.app }}
+        run: flutter pub get
+      - name: Prepare production config and Maps key
+        run: node scripts/ci/prepare_release_config.mjs ios ${{ matrix.app }}
+      - name: Build signed IPA without store upload
+        run: bundle exec fastlane ios build_only
+      - name: Keep signed IPA as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: erea-${{ matrix.app }}-ios-ipa
+          path: apps/erea_${{ matrix.app }}/build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 14

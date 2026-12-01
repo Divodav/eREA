@@ -20,6 +20,7 @@ class _ProSetupPageState extends State<ProSetupPage> {
   static const _accent = Color(0xFF7A5200);
 
   bool loading = true;
+  bool hasLoaded = false;
   String? error;
   String status = 'draft';
   String? reason;
@@ -40,21 +41,26 @@ class _ProSetupPageState extends State<ProSetupPage> {
     });
     try {
       final controller = app(context);
-      final documents = await controller.repository.rows(
-        'pro_documents',
-        field: 'pro_id',
-        value: controller.repository.uid,
-      );
-      final services = await controller.repository.rows(
-        'pro_services',
-        field: 'pro_id',
-        value: controller.repository.uid,
-      );
-      final salons = await controller.repository.rows(
-        'salons',
-        field: 'pro_id',
-        value: controller.repository.uid,
-      );
+      final results = await Future.wait([
+        controller.repository.rows(
+          'pro_documents',
+          field: 'pro_id',
+          value: controller.repository.uid,
+        ),
+        controller.repository.rows(
+          'pro_services',
+          field: 'pro_id',
+          value: controller.repository.uid,
+        ),
+        controller.repository.rows(
+          'salons',
+          field: 'pro_id',
+          value: controller.repository.uid,
+        ),
+      ]);
+      final documents = results[0];
+      final services = results[1];
+      final salons = results[2];
       if (!mounted) return;
 
       final professional = controller.state.professional;
@@ -64,7 +70,10 @@ class _ProSetupPageState extends State<ProSetupPage> {
       activeServices = services.where((row) => row['is_active'] == true).length;
       salonActive = salons.any((row) => row['is_active'] == true);
 
-      setState(() => loading = false);
+      setState(() {
+        loading = false;
+        hasLoaded = true;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -129,9 +138,9 @@ class _ProSetupPageState extends State<ProSetupPage> {
 
     return Screen(
       'Devenir prestataire',
-      child: loading
-          ? const Center(child: CircularProgressIndicator())
-          : error != null
+      child: loading && !hasLoaded
+          ? const ReaSkeletonForm(fieldCount: 4)
+          : error != null && !hasLoaded
           ? ListView(
               padding: const EdgeInsets.all(24),
               children: [
@@ -145,6 +154,18 @@ class _ProSetupPageState extends State<ProSetupPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
               children: [
+                if (loading) ...[
+                  const LinearProgressIndicator(minHeight: 2),
+                  const SizedBox(height: 10),
+                ],
+                if (error != null) ...[
+                  Info(
+                    'Actualisation impossible',
+                    error!,
+                    action: ActionButton('Réessayer', onPressed: _load),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _StatusHero(status: status, reason: reason, isDark: isDark),
                 const SizedBox(height: 14),
                 _ProgressCard(
@@ -157,12 +178,10 @@ class _ProSetupPageState extends State<ProSetupPage> {
                   tr('VOTRE PARCOURS'),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 9.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1,
-                    color: isDark
-                        ? const Color(0xFF71717A)
-                        : ReaColors.textSubtle,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                   ),
                 ),
                 const SizedBox(height: 9),
@@ -220,16 +239,14 @@ class _ProSetupPageState extends State<ProSetupPage> {
                   ),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     height: 1.4,
-                    color: isDark
-                        ? const Color(0xFF71717A)
-                        : ReaColors.textSubtle,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                   ),
                 ),
               ],
             ),
-      bottom: loading || error != null
+      bottom: !hasLoaded && (loading || error != null)
           ? null
           : ReaButton(
               label: approved
@@ -320,7 +337,7 @@ class _StatusHero extends StatelessWidget {
                   tr(title),
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
@@ -330,7 +347,7 @@ class _StatusHero extends StatelessWidget {
                   tr(body),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: isDark
                         ? const Color(0xFFD4D4D8)
@@ -378,7 +395,7 @@ class _ProgressCard extends StatelessWidget {
                   tr('Progression du dossier'),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
@@ -388,7 +405,7 @@ class _ProgressCard extends StatelessWidget {
                 '$completed/$total',
                 style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: completed == total
                       ? ReaColors.success
@@ -420,8 +437,8 @@ class _ProgressCard extends StatelessWidget {
               tr('3 étapes obligatoires · salon facultatif'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 9.5,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                fontSize: 12,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ),
           ),
@@ -457,7 +474,7 @@ class _SetupStep extends StatelessWidget {
     final color = complete
         ? ReaColors.success
         : optional
-        ? (isDark ? const Color(0xFF71717A) : ReaColors.textSubtle)
+        ? (isDark ? ReaColors.textSubtle : ReaColors.textSubtle)
         : ReaColors.warning;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -513,7 +530,7 @@ class _SetupStep extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10,
+                          fontSize: 12,
                           height: 1.3,
                           color: complete
                               ? ReaColors.success
@@ -529,9 +546,7 @@ class _SetupStep extends StatelessWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ],
             ),

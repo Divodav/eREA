@@ -25,11 +25,21 @@ class ClientHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AppController, AppState>(
+    return BlocSelector<
+      AppController,
+      AppState,
+      ({Json? profile, Json? order, bool homeDataLoaded, bool offline})
+    >(
+      selector: (state) => (
+        profile: state.profile,
+        order: state.currentOrder,
+        homeDataLoaded: state.clientHomeLoaded,
+        offline: state.offline,
+      ),
       builder: (context, state) {
         final firstName =
             state.profile?['full_name']?.toString().split(' ').first ?? '';
-        final activeOrder = state.currentOrder;
+        final activeOrder = state.order;
         final locked = activeOrder != null;
 
         return ColoredBox(
@@ -48,80 +58,100 @@ class ClientHome extends StatelessWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 32),
                   children: [
-                    if (activeOrder != null) ...[
-                      _ActiveOrderCard(
-                        order: activeOrder,
-                        onTap: () => open(
-                          context,
-                          EstimateMapPage(
-                            service:
-                                '${activeOrder['service_type'] ?? 'coiffure_homme'}',
-                            travel:
-                                '${activeOrder['travel_option'] ?? 'pro_moves'}',
-                            currency: '${activeOrder['currency'] ?? 'CDF'}',
-                            orderId: activeOrder['id'] as String,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                    _HomeHeader(
-                      firstName: firstName,
-                      onSalons: () => open(
-                        context,
-                        const EstimateMapPage(
-                          service: 'coiffure_homme',
-                          travel: 'client_moves',
-                          currency: 'CDF',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Prestations',
-                                style: TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.3,
-                                  color: ReaColors.black,
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: state.homeDataLoaded
+                          ? Column(
+                              key: const ValueKey('client-dashboard-loaded'),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (activeOrder != null) ...[
+                                  _ActiveOrderCard(
+                                    order: activeOrder,
+                                    onTap: () => open(
+                                      context,
+                                      EstimateMapPage(
+                                        service:
+                                            '${activeOrder['service_type'] ?? 'coiffure_homme'}',
+                                        travel:
+                                            '${activeOrder['travel_option'] ?? 'pro_moves'}',
+                                        currency:
+                                            '${activeOrder['currency'] ?? 'CDF'}',
+                                        orderId: activeOrder['id'] as String,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                ],
+                                _HomeHeader(
+                                  firstName: firstName,
+                                  onSalons: () => open(
+                                    context,
+                                    const EstimateMapPage(
+                                      service: 'coiffure_homme',
+                                      travel: 'client_moves',
+                                      currency: 'CDF',
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 3),
-                              Text(
-                                'À domicile ou en salon',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12.5,
-                                  color: ReaColors.textMuted,
+                                const SizedBox(height: 28),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    const Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Prestations',
+                                            style: TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -0.3,
+                                              color: ReaColors.black,
+                                            ),
+                                          ),
+                                          SizedBox(height: 3),
+                                          Text(
+                                            'À domicile ou en salon',
+                                            style: TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 12,
+                                              color: ReaColors.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                                const SizedBox(height: 8),
+                                _ServiceList(
+                                  locked: locked,
+                                  onSelect: (service) => open(
+                                    context,
+                                    RequestPage(service: service),
+                                  ),
+                                ),
+                                if (locked) ...[
+                                  const SizedBox(height: 12),
+                                  const _LockedNotice(),
+                                ],
+                                const SizedBox(height: 24),
+                                const _StepsStrip(),
+                                const SizedBox(height: 16),
+                                const _TrustLine(),
+                              ],
+                            )
+                          : _ClientHomeLoading(
+                              key: const ValueKey('client-dashboard-loading'),
+                              offline: state.offline,
+                            ),
                     ),
-                    const SizedBox(height: 8),
-                    _ServiceList(
-                      locked: locked,
-                      onSelect: (service) =>
-                          open(context, RequestPage(service: service)),
-                    ),
-                    if (locked) ...[
-                      const SizedBox(height: 12),
-                      const _LockedNotice(),
-                    ],
-                    const SizedBox(height: 24),
-                    const _StepsStrip(),
-                    const SizedBox(height: 16),
-                    const _TrustLine(),
                   ],
                 ),
               );
@@ -131,6 +161,80 @@ class ClientHome extends StatelessWidget {
       },
     );
   }
+}
+
+class _ClientHomeLoading extends StatelessWidget {
+  final bool offline;
+
+  const _ClientHomeLoading({super.key, required this.offline});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ReaSkeletonLine(width: 172, height: 26),
+                SizedBox(height: 9),
+                ReaSkeletonLine(width: 96, height: 11),
+              ],
+            ),
+          ),
+          ReaSkeletonPanel(
+            height: 44,
+            radius: 12,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: const ReaSkeleton(width: 42, height: 12),
+          ),
+        ],
+      ),
+      const SizedBox(height: 28),
+      const ReaSkeletonLine(width: 112, height: 18),
+      const SizedBox(height: 12),
+      for (var index = 0; index < 3; index++) ...[
+        ReaSkeletonPanel(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+          child: Row(
+            children: [
+              const ReaSkeleton(width: 76, height: 76, radius: 14),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ReaSkeletonLine(width: 140, height: 13),
+                    SizedBox(height: 10),
+                    ReaSkeletonLine(width: 178, height: 10),
+                    SizedBox(height: 12),
+                    ReaSkeletonLine(width: 74, height: 10),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (index < 2) const SizedBox(height: 10),
+      ],
+      if (offline) ...[
+        const SizedBox(height: 18),
+        Text(
+          tr(
+            'Connexion en attente. Les données s’afficheront dès la synchronisation.',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12,
+            color: ReaColors.textMuted,
+          ),
+        ),
+      ],
+    ],
+  );
 }
 
 class _HomeHeader extends StatelessWidget {
@@ -144,15 +248,30 @@ class _HomeHeader extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final narrow = MediaQuery.sizeOf(context).width < 360 || scale > 1.3;
 
-    final greeting = Text(
-      firstName.isEmpty ? 'Bonjour' : 'Bonjour, $firstName',
-      style: const TextStyle(
-        fontFamily: 'Montserrat',
-        fontSize: 27,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.6,
-        height: 1.1,
-        color: ReaColors.black,
+    final greetingText = firstName.isEmpty ? 'Bonjour' : 'Bonjour, $firstName';
+    final greeting = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.08),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: Text(
+        greetingText,
+        key: ValueKey(greetingText),
+        style: const TextStyle(
+          fontFamily: 'Montserrat',
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
+          height: 1.1,
+          color: ReaColors.black,
+        ),
       ),
     );
 
@@ -170,7 +289,7 @@ class _HomeHeader extends StatelessWidget {
             'Kinshasa',
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12.5,
+              fontSize: 12,
               color: ReaColors.textMuted,
             ),
           ),
@@ -184,14 +303,13 @@ class _HomeHeader extends StatelessWidget {
       label: const Text('Salons'),
       style: OutlinedButton.styleFrom(
         foregroundColor: ReaColors.black,
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        side: const BorderSide(color: Color(0xFFE5E7EB)),
+        side: const BorderSide(color: ReaColors.greyBorder),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(
           fontFamily: 'Inter',
-          fontSize: 12.5,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -271,7 +389,7 @@ class _ActiveOrderCard extends StatelessWidget {
                         'COMMANDE EN COURS',
                         style: TextStyle(
                           fontFamily: 'Montserrat',
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.0,
                           color: ClientHome._accentInk,
@@ -282,7 +400,7 @@ class _ActiveOrderCard extends StatelessWidget {
                         status,
                         style: const TextStyle(
                           fontFamily: 'Montserrat',
-                          fontSize: 16,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: ReaColors.black,
                         ),
@@ -292,7 +410,7 @@ class _ActiveOrderCard extends StatelessWidget {
                         'Suivre la prestation',
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 12.5,
+                          fontSize: 12,
                           color: ReaColors.textMuted,
                         ),
                       ),
@@ -481,6 +599,7 @@ class _ServiceRow extends StatelessWidget {
                       height: imageSize,
                       fit: BoxFit.cover,
                       cacheWidth: 264,
+                      cacheHeight: 264,
                       filterQuality: FilterQuality.medium,
                       excludeFromSemantics: true,
                       errorBuilder: (context, error, stackTrace) => Container(
@@ -506,7 +625,7 @@ class _ServiceRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 17,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.2,
                             color: ReaColors.black,
@@ -519,7 +638,7 @@ class _ServiceRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 12.5,
+                            fontSize: 12,
                             height: 1.35,
                             color: ReaColors.textMuted,
                           ),
@@ -529,7 +648,7 @@ class _ServiceRow extends StatelessWidget {
                           item.price,
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: ReaColors.black,
                           ),
@@ -655,7 +774,7 @@ class _Step extends StatelessWidget {
           number,
           style: const TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.4,
             color: ClientHome._accentInk,
@@ -689,7 +808,7 @@ class _TrustLine extends StatelessWidget {
       textAlign: TextAlign.center,
       style: TextStyle(
         fontFamily: 'Inter',
-        fontSize: 11.5,
+        fontSize: 12,
         height: 1.5,
         color: ReaColors.textMuted,
       ),

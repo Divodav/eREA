@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../controller.dart';
 import '../../domain.dart';
@@ -29,11 +30,64 @@ class OrderController extends Cubit<OrderState> {
   final EreaRepository repository;
   final String id;
   Timer? timer;
+  Timer? _refreshDebounce;
+  RealtimeChannel? _channel;
   bool loading = false;
+  bool _refreshAfterLoad = false;
 
   OrderController(this.repository, this.id) : super(const OrderState()) {
+    _channel = repository.db
+        .channel('order-view:$id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: id,
+          ),
+          callback: (_) => _scheduleRealtimeLoad(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'order_locations',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'order_id',
+            value: id,
+          ),
+          callback: (_) => _scheduleRealtimeLoad(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'order_events',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'order_id',
+            value: id,
+          ),
+          callback: (_) => _scheduleRealtimeLoad(),
+        )
+        .subscribe();
     unawaited(load());
-    timer = Timer.periodic(const Duration(seconds: 6), (_) => load());
+    timer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(load()),
+    );
+  }
+
+  void _scheduleRealtimeLoad() {
+    _refreshDebounce?.cancel();
+    _refreshDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (loading) {
+        _refreshAfterLoad = true;
+      } else {
+        unawaited(load());
+      }
+    });
   }
 
   Future<void> load() async {
@@ -51,31 +105,27 @@ class OrderController extends Cubit<OrderState> {
           await repository.rpc('refresh_order', {'p_order': id}) as Map,
         );
       }
-      final location = (await repository.rows(
-        'order_locations',
-        field: 'order_id',
-        value: id,
-        limit: 1,
-      )).firstOrNull;
-      final contact =
-          ['accepted', 'in_progress', 'completed'].contains(o['status'])
-          ? Json.from(
-              await repository.rpc('order_contact', {'p_order': id}) as Map,
-            )
-          : null;
-      final salon = o['salon_id'] == null
-          ? null
-          : (await repository.rows(
-              'salons',
-              field: 'id',
-              value: o['salon_id'],
-              limit: 1,
-            )).firstOrNull;
-      final events = await repository.rows(
-        'order_events',
-        field: 'order_id',
-        value: id,
-      );
+      final details = await Future.wait<dynamic>([
+        repository.rows(
+          'order_locations',
+          field: 'order_id',
+          value: id,
+          limit: 1,
+        ),
+        if (['accepted', 'in_progress', 'completed'].contains(o['status']))
+          repository.rpc('order_contact', {'p_order': id})
+        else
+          Future<dynamic>.value(null),
+        if (o['salon_id'] != null)
+          repository.rows('salons', field: 'id', value: o['salon_id'], limit: 1)
+        else
+          Future.value(<Json>[]),
+        repository.rows('order_events', field: 'order_id', value: id),
+      ]);
+      final location = (details[0] as List<Json>).firstOrNull;
+      final contact = details[1] == null ? null : Json.from(details[1] as Map);
+      final salon = (details[2] as List<Json>).firstOrNull;
+      final events = List<Json>.from(details[3] as List);
       if (!isClosed) {
         emit(
           OrderState(
@@ -102,12 +152,20 @@ class OrderController extends Cubit<OrderState> {
       }
     } finally {
       loading = false;
+      if (_refreshAfterLoad && !isClosed) {
+        _refreshAfterLoad = false;
+        unawaited(load());
+      }
     }
   }
 
   @override
   Future<void> close() async {
     timer?.cancel();
+    _refreshDebounce?.cancel();
+    final channel = _channel;
+    _channel = null;
+    if (channel != null) await repository.db.removeChannel(channel);
     return super.close();
   }
 }

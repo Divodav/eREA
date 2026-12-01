@@ -231,7 +231,7 @@ class _AuthPageState extends State<AuthPage> {
                           pro ? 'PRO' : 'CLIENT',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 9,
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1,
                             color: isDark ? ReaColors.yellow : ReaColors.black,
@@ -245,7 +245,7 @@ class _AuthPageState extends State<AuthPage> {
                     tr(isRegister ? 'Créer votre compte' : 'Bon retour'),
                     style: TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 30,
+                      fontSize: 26,
                       height: 1.08,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.9,
@@ -265,7 +265,7 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 13,
+                      fontSize: 14,
                       height: 1.45,
                       color: isDark
                           ? const Color(0xFFA1A1AA)
@@ -372,7 +372,7 @@ class _AuthPageState extends State<AuthPage> {
                                   ),
                                   style: TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     height: 1.35,
                                     color: isDark
                                         ? const Color(0xFFD4D4D8)
@@ -385,7 +385,7 @@ class _AuthPageState extends State<AuthPage> {
                                     tr('Consulter les conditions'),
                                     style: TextStyle(
                                       fontFamily: 'Inter',
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: isDark
                                           ? ReaColors.yellow
                                           : _accentInk,
@@ -434,9 +434,9 @@ class _AuthPageState extends State<AuthPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10.5,
+                        fontSize: 10,
                         color: isDark
-                            ? const Color(0xFF71717A)
+                            ? ReaColors.textSubtle
                             : ReaColors.textSubtle,
                       ),
                     ),
@@ -510,9 +510,9 @@ class _AuthPageState extends State<AuthPage> {
                         tr('Conditions générales & confidentialité'),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 10,
                           color: isDark
-                              ? const Color(0xFF71717A)
+                              ? ReaColors.textSubtle
                               : ReaColors.textSubtle,
                           decoration: TextDecoration.underline,
                         ),
@@ -586,7 +586,7 @@ class _AuthPageState extends State<AuthPage> {
             maxLines: 2,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               color: active
                   ? (isDark ? ReaColors.white : ReaColors.black)

@@ -25,11 +25,26 @@ class ProfilePage extends StatelessWidget {
     final pro = controller.product == Product.pro;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return BlocBuilder<AppController, AppState>(
+    return BlocSelector<
+      AppController,
+      AppState,
+      ({
+        Json? profile,
+        Json? professional,
+        int unread,
+        bool notificationsLoaded,
+      })
+    >(
+      selector: (state) => (
+        profile: state.profile,
+        professional: state.professional,
+        unread: state.notifications.where(notificationUnread).length,
+        notificationsLoaded: state.notificationsLoaded,
+      ),
       builder: (context, state) {
         final profile = state.profile;
         final professional = state.professional;
-        final unread = state.notifications.where(notificationUnread).length;
+        final unread = state.unread;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
@@ -38,7 +53,7 @@ class ProfilePage extends StatelessWidget {
               tr('Profil'),
               style: TextStyle(
                 fontFamily: 'Montserrat',
-                fontSize: 26,
+                fontSize: 24,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.7,
                 color: isDark ? ReaColors.white : ReaColors.black,
@@ -83,7 +98,9 @@ class ProfilePage extends StatelessWidget {
                   title: 'Notifications',
                   subtitle: 'Alertes de commande',
                   icon: Icons.notifications_none_outlined,
-                  badge: unread == 0 ? null : '$unread',
+                  badge: !state.notificationsLoaded || unread == 0
+                      ? null
+                      : '$unread',
                   onTap: () => open(context, const NotificationsPage()),
                 ),
                 _MenuEntry(
@@ -192,7 +209,7 @@ class ProfilePage extends StatelessWidget {
                       // indisponible.
                     }
                   }
-                  await controller.repository.db.auth.signOut();
+                  await controller.signOut();
                 });
               },
             ),
@@ -202,10 +219,8 @@ class ProfilePage extends StatelessWidget {
                 tr(pro ? 'eREA Pro · Kinshasa' : 'eREA Client · Kinshasa'),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10.5,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                  fontSize: 12,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ),
             ),
@@ -260,7 +275,11 @@ class _ProfileHeader extends StatelessWidget {
               backgroundColor: ReaColors.yellow.withValues(alpha: 0.2),
               backgroundImage: avatarUrl == null
                   ? null
-                  : NetworkImage(avatarUrl!),
+                  : ResizeImage(
+                      NetworkImage(avatarUrl!),
+                      width: 192,
+                      height: 192,
+                    ),
               child: avatarUrl == null
                   ? Text(
                       initial,
@@ -285,7 +304,7 @@ class _ProfileHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Montserrat',
-                    fontSize: 19,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
                     color: isDark ? ReaColors.white : ReaColors.black,
@@ -317,7 +336,7 @@ class _ProfileHeader extends StatelessWidget {
                         ),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: isDark
                               ? ReaColors.yellow
@@ -329,7 +348,7 @@ class _ProfileHeader extends StatelessWidget {
                         tr('Kinshasa'),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 12,
                           color: isDark
                               ? const Color(0xFF9CA3AF)
                               : ReaColors.textMuted,
@@ -416,7 +435,7 @@ class _MetaChip extends StatelessWidget {
             tr(label),
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: accent
                   ? (isDark ? ReaColors.yellow : const Color(0xFF7A5200))
@@ -443,7 +462,7 @@ class _SectionTitle extends StatelessWidget {
         tr(title),
         style: TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.1,
           color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
@@ -553,7 +572,7 @@ class _MenuRow extends StatelessWidget {
                       tr(item.title),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: color,
                       ),
@@ -566,7 +585,7 @@ class _MenuRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5,
+                          fontSize: 12,
                           height: 1.3,
                           color: isDark
                               ? const Color(0xFF9CA3AF)
@@ -591,7 +610,7 @@ class _MenuRow extends StatelessWidget {
                     item.badge!,
                     style: const TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 9,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: ReaColors.black,
                     ),
@@ -602,7 +621,7 @@ class _MenuRow extends StatelessWidget {
               Icon(
                 Icons.chevron_right_rounded,
                 size: 19,
-                color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ],
           ),

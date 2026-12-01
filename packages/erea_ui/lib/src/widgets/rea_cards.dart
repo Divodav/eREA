@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/rea_colors.dart';
 import '../theme/rea_text_styles.dart';
 
@@ -16,20 +17,20 @@ class ReaCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(24),
     this.backgroundColor,
     this.borderColor,
-    this.borderRadius = 18,
+    this.borderRadius = 16,
     this.hasGlow = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = backgroundColor ??
-        (isDark ? ReaColors.darkCard : ReaColors.white);
-    final border = borderColor ??
-        (isDark ? ReaColors.darkBorder : ReaColors.greyBorder);
+    final bg =
+        backgroundColor ?? (isDark ? ReaColors.darkCard : ReaColors.white);
+    final border =
+        borderColor ?? (isDark ? ReaColors.darkBorder : ReaColors.greyBorder);
 
     final boxDecoration = BoxDecoration(
       color: bg,
@@ -42,7 +43,7 @@ class ReaCard extends StatelessWidget {
                 blurRadius: 16,
                 spreadRadius: 2,
                 offset: const Offset(0, 4),
-              )
+              ),
             ]
           : [
               BoxShadow(
@@ -61,10 +62,7 @@ class ReaCard extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(borderRadius),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
+          child: Padding(padding: padding, child: child),
         ),
       );
     }
@@ -77,10 +75,7 @@ class ReaCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(borderRadius),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -114,12 +109,14 @@ class ReaServiceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isSelected
             ? (isDark
-                ? ReaColors.yellow.withValues(alpha: 0.12)
-                : ReaColors.yellow.withValues(alpha: 0.15))
+                  ? ReaColors.yellow.withValues(alpha: 0.12)
+                  : ReaColors.yellow.withValues(alpha: 0.15))
             : (isDark ? ReaColors.darkCard : ReaColors.white),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isSelected ? ReaColors.yellow : (isDark ? ReaColors.darkBorder : ReaColors.greyBorder),
+          color: isSelected
+              ? ReaColors.yellow
+              : (isDark ? ReaColors.darkBorder : ReaColors.greyBorder),
           width: isSelected ? 2 : 1,
         ),
         boxShadow: isSelected
@@ -128,21 +125,21 @@ class ReaServiceCard extends StatelessWidget {
                   color: ReaColors.yellow.withValues(alpha: 0.25),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
-                )
+                ),
               ]
             : [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
-                )
+                ),
               ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
             child: Column(
@@ -154,13 +151,17 @@ class ReaServiceCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isSelected
                         ? ReaColors.yellow
-                        : (isDark ? const Color(0xFF2A2A30) : const Color(0xFFF3F4F6)),
+                        : (isDark
+                              ? const Color(0xFF2A2A30)
+                              : const Color(0xFFF3F4F6)),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     icon,
                     size: 26,
-                    color: isSelected ? ReaColors.black : (isDark ? ReaColors.white : ReaColors.black),
+                    color: isSelected
+                        ? ReaColors.black
+                        : (isDark ? ReaColors.white : ReaColors.black),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -181,7 +182,9 @@ class ReaServiceCard extends StatelessWidget {
                     subtitle!,
                     textAlign: TextAlign.center,
                     style: ReaTextStyles.caption.copyWith(
-                      color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                      color: isDark
+                          ? const Color(0xFF9CA3AF)
+                          : ReaColors.textMuted,
                       fontWeight: FontWeight.w500,
                     ),
                   ),

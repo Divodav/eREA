@@ -88,7 +88,7 @@ class ConnectionButton extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  'Vos dernières données restent disponibles. La mise à jour reprendra automatiquement.',
+                  'Les dernières données déjà chargées restent visibles. Les actions qui nécessitent le serveur seront disponibles au retour du réseau.',
                 ),
                 style: const TextStyle(
                   fontFamily: 'Inter',
@@ -105,7 +105,7 @@ class ConnectionButton extends StatelessWidget {
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 10.5,
-                  color: Color(0xFF71717A),
+                  color: ReaColors.textSubtle,
                 ),
               ),
               const SizedBox(height: 16),

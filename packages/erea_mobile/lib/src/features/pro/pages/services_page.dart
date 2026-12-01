@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../../controller.dart';
 import '../../../domain.dart';
@@ -28,6 +28,7 @@ class _ServicesPageState extends State<ServicesPage> {
 
   late String currency;
   bool _loading = true;
+  bool _hasLoaded = false;
   bool _saving = false;
   bool _dirty = false;
   bool _allowPop = false;
@@ -97,6 +98,7 @@ class _ServicesPageState extends State<ServicesPage> {
 
       setState(() {
         _loading = false;
+        _hasLoaded = true;
         _dirty = false;
       });
     } catch (error) {
@@ -204,8 +206,10 @@ class _ServicesPageState extends State<ServicesPage> {
       child: Screen(
         'Services & tarifs',
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _loadError != null
+            ? _hasLoaded
+                  ? _servicesForm(isDark: isDark, hasMission: hasMission)
+                  : const ReaSkeletonForm(fieldCount: 3)
+            : _loadError != null && !_hasLoaded
             ? ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
@@ -216,77 +220,8 @@ class _ServicesPageState extends State<ServicesPage> {
                   ),
                 ],
               )
-            : Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                  children: [
-                    Text(
-                      tr('Vos prix, sans conversion automatique.'),
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        color: isDark
-                            ? const Color(0xFFA1A1AA)
-                            : ReaColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _CurrencyCard(
-                      currency: currency,
-                      activeCount: _selected.length,
-                      isDark: isDark,
-                    ),
-                    if (hasMission) ...[
-                      const SizedBox(height: 12),
-                      _MissionWarning(isDark: isDark),
-                    ],
-                    if (_dirty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        tr('Modifications non enregistrées'),
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10.5,
-                          color: isDark
-                              ? ReaColors.yellow
-                              : const Color(0xFF7A5200),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    for (final service in _services) ...[
-                      _ServiceCard(
-                        service: service.$1,
-                        icon: service.$2,
-                        currency: currency,
-                        active: _selected.contains(service.$1),
-                        controller: _values[service.$1]!,
-                        isDark: isDark,
-                        validator: (value) => _validatePrice(value, service.$1),
-                        onToggle: (active) =>
-                            _toggleService(service.$1, active),
-                      ),
-                      const SizedBox(height: 9),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      tr(
-                        'Ces tarifs s’appliquent aux demandes à domicile et en salon.',
-                      ),
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 10.5,
-                        height: 1.4,
-                        color: isDark
-                            ? const Color(0xFF71717A)
-                            : ReaColors.textSubtle,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-        bottom: _loading || _loadError != null
+            : _servicesForm(isDark: isDark, hasMission: hasMission),
+        bottom: !_hasLoaded && (_loading || _loadError != null)
             ? null
             : ReaButton(
                 label: hasMission
@@ -299,6 +234,83 @@ class _ServicesPageState extends State<ServicesPage> {
       ),
     );
   }
+
+  Widget _servicesForm({required bool isDark, required bool hasMission}) =>
+      Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          children: [
+            if (_loading) ...[
+              const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 10),
+            ],
+            if (_loadError != null) ...[
+              Info(
+                'Actualisation impossible',
+                _loadError!,
+                action: ActionButton('Réessayer', onPressed: _load),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              tr('Vos prix, sans conversion automatique.'),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _CurrencyCard(
+              currency: currency,
+              activeCount: _selected.length,
+              isDark: isDark,
+            ),
+            if (hasMission) ...[
+              const SizedBox(height: 12),
+              _MissionWarning(isDark: isDark),
+            ],
+            if (_dirty) ...[
+              const SizedBox(height: 10),
+              Text(
+                tr('Modifications non enregistrées'),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  color: isDark ? ReaColors.yellow : const Color(0xFF7A5200),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            for (final service in _services) ...[
+              _ServiceCard(
+                service: service.$1,
+                icon: service.$2,
+                currency: currency,
+                active: _selected.contains(service.$1),
+                controller: _values[service.$1]!,
+                isDark: isDark,
+                validator: (value) => _validatePrice(value, service.$1),
+                onToggle: (active) => _toggleService(service.$1, active),
+              ),
+              const SizedBox(height: 9),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                'Ces tarifs s’appliquent aux demandes à domicile et en salon.',
+              ),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 10.5,
+                height: 1.4,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
+              ),
+            ),
+          ],
+        ),
+      );
 
   static double _number(dynamic value) {
     if (value is num) return value.toDouble();
@@ -502,9 +514,7 @@ class _ServiceCard extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 10,
-                  color: isDark
-                      ? const Color(0xFF71717A)
-                      : ReaColors.textSubtle,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ),
             ),

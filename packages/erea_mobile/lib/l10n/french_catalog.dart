@@ -41,7 +41,6 @@ const frenchMessages = <String, String>{
   "Aucun élément pour le moment.": "Aucun élément pour le moment.",
   "Aucune notification": "Aucune notification",
   "Aujourd’hui": "Aujourd’hui",
-  "Autorisez la localisation dans les réglages. Vous pouvez aussi indiquer votre position manuellement.": "Autorisez la localisation dans les réglages. Vous pouvez aussi indiquer votre position manuellement.",
   "Autre": "Autre",
   "CDF": "CDF",
   "Carte d’électeur": "Carte d’électeur",

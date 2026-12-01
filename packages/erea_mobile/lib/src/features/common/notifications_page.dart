@@ -7,6 +7,7 @@ import '../../order_page.dart';
 import '../../pro_pages.dart';
 import '../../ui.dart';
 import '../client/pages/estimate_map_page.dart';
+import 'profile_page.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -25,16 +26,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return BlocBuilder<AppController, AppState>(
-      builder: (context, state) {
-        final unread = state.notifications.where(notificationUnread).length;
-        final visible = state.notifications
+    return BlocSelector<
+      AppController,
+      AppState,
+      ({List<Json> notifications, bool loaded})
+    >(
+      selector: (state) => (
+        notifications: state.notifications,
+        loaded: state.notificationsLoaded,
+      ),
+      builder: (context, data) {
+        final notifications = data.notifications;
+        final unread = notifications.where(notificationUnread).length;
+        final visible = notifications
             .where((n) => !unreadOnly || notificationUnread(n))
             .toList();
 
         return Screen(
           'Notifications',
-          action: unread == 0
+          action: !data.loaded || unread == 0
               ? null
               : TextButton.icon(
                   onPressed: () => app(context).perform(
@@ -49,85 +59,96 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         : ReaColors.black,
                   ),
                 ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Row(
+          child: !data.loaded
+              ? const ReaSkeletonList()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      child: Row(
                         children: [
-                          Text(
-                            tr(
-                              unread == 0
-                                  ? 'Tout est à jour'
-                                  : '$unread ${unread > 1 ? "notifications non lues" : "notification non lue"}',
-                            ),
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                              color: isDark ? ReaColors.white : ReaColors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            tr('Vos commandes et alertes eREA.'),
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11.5,
-                              color: isDark
-                                  ? const Color(0xFFA1A1AA)
-                                  : ReaColors.textMuted,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr(
+                                    unread == 0
+                                        ? 'Tout est à jour'
+                                        : '$unread ${unread > 1 ? "notifications non lues" : "notification non lue"}',
+                                  ),
+                                  style: TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                    color: isDark
+                                        ? ReaColors.white
+                                        : ReaColors.black,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tr('Vos commandes et alertes eREA.'),
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? const Color(0xFFA1A1AA)
+                                        : ReaColors.textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                child: Row(
-                  children: [
-                    _filter(
-                      'Toutes',
-                      !unreadOnly,
-                      isDark,
-                      () => setState(() => unreadOnly = false),
-                    ),
-                    const SizedBox(width: 8),
-                    _filter(
-                      'Non lues',
-                      unreadOnly,
-                      isDark,
-                      () => setState(() => unreadOnly = true),
-                      badge: unread == 0 ? null : '$unread',
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: visible.isEmpty
-                    ? _EmptyNotifications(
-                        isDark: isDark,
-                        unreadOnly: unreadOnly,
-                        onShowAll: () => setState(() => unreadOnly = false),
-                        onRefresh: () => app(context).refresh(forceWait: true),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: () => app(context).refresh(forceWait: true),
-                        child: _notificationList(context, visible, isDark),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                      child: Row(
+                        children: [
+                          _filter(
+                            'Toutes',
+                            !unreadOnly,
+                            isDark,
+                            () => setState(() => unreadOnly = false),
+                          ),
+                          const SizedBox(width: 8),
+                          _filter(
+                            'Non lues',
+                            unreadOnly,
+                            isDark,
+                            () => setState(() => unreadOnly = true),
+                            badge: unread == 0 ? null : '$unread',
+                          ),
+                        ],
                       ),
-              ),
-            ],
-          ),
+                    ),
+                    Expanded(
+                      child: visible.isEmpty
+                          ? _EmptyNotifications(
+                              isDark: isDark,
+                              unreadOnly: unreadOnly,
+                              onShowAll: () =>
+                                  setState(() => unreadOnly = false),
+                              onRefresh: () =>
+                                  app(context).refresh(forceWait: true),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: () =>
+                                  app(context).refresh(forceWait: true),
+                              child: _notificationList(
+                                context,
+                                visible,
+                                isDark,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
         );
       },
     );
@@ -138,27 +159,32 @@ class _NotificationsPageState extends State<NotificationsPage> {
     List<Json> notifications,
     bool isDark,
   ) {
-    final children = <Widget>[];
+    final children = <({String? header, Json? notification})>[];
     String? lastGroup;
     for (final n in notifications) {
       final group = _group(n['created_at']);
       if (group != lastGroup) {
-        children.add(_GroupHeader(label: group));
+        children.add((header: group, notification: null));
         lastGroup = group;
       }
-      children.add(
-        _NotificationCard(
-          notification: n,
-          isDark: isDark,
-          onTap: () => _onTap(context, n),
-        ),
-      );
+      children.add((header: null, notification: n));
     }
 
-    return ListView(
+    return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
-      children: children,
+      itemCount: children.length,
+      itemBuilder: (context, index) {
+        final entry = children[index];
+        final header = entry.header;
+        if (header != null) return _GroupHeader(label: header);
+        final notification = entry.notification!;
+        return _NotificationCard(
+          notification: notification,
+          isDark: isDark,
+          onTap: () => _onTap(context, notification),
+        );
+      },
     );
   }
 
@@ -170,45 +196,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
       );
     }
     if (!context.mounted) return;
-
-    final target = '${notification['target'] ?? ''}';
-    final targetId = '${notification['target_id'] ?? ''}';
-    final pro = app(context).product == Product.pro;
-
-    switch (target) {
-      case 'order':
-        if (targetId.isNotEmpty && targetId != 'null') {
-          if (pro) {
-            open(context, OrderPage(targetId));
-          } else {
-            // Côté client, le suivi reste sur la carte.
-            final rows = await app(context).repository.rows(
-              'orders',
-              field: 'id',
-              value: targetId,
-              limit: 1,
-            );
-            if (!context.mounted || rows.isEmpty) break;
-            final order = rows.first;
-            open(
-              context,
-              EstimateMapPage(
-                service: '${order['service_type'] ?? 'coiffure_homme'}',
-                travel: '${order['travel_option'] ?? 'pro_moves'}',
-                currency: '${order['currency'] ?? 'CDF'}',
-                orderId: targetId,
-              ),
-            );
-          }
-        }
-      case 'reviews':
-        if (pro) open(context, const ReviewsPage());
-      case 'kyc':
-        if (pro) open(context, const KycPage());
-      case 'recharge':
-        if (pro) open(context, const RechargeHistoryPage());
-      default:
-        break;
+    final opened = await openNotificationTarget(
+      context,
+      type: '${notification['target'] ?? ''}',
+      id: '${notification['target_id'] ?? ''}',
+    );
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Cette notification n’est plus accessible.')),
+        ),
+      );
     }
   }
 
@@ -260,7 +258,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 tr(label),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   color: active
                       ? ReaColors.black
@@ -286,7 +284,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     badge,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: active
                           ? Colors.white
@@ -303,6 +301,73 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 }
 
+/// Opens a supported in-app notification or verified external link target.
+Future<bool> openNotificationTarget(
+  BuildContext context, {
+  required String type,
+  required String id,
+}) async {
+  final controller = app(context);
+  final pro = controller.product == Product.pro;
+  switch (type) {
+    case 'order':
+      if (id.isEmpty || id == 'null') return false;
+      if (pro) {
+        open(context, OrderPage(id));
+        return true;
+      }
+      final orders = await controller.repository.rows(
+        'orders',
+        field: 'id',
+        value: id,
+        limit: 1,
+      );
+      if (!context.mounted || orders.isEmpty) return false;
+      final order = orders.first;
+      open(
+        context,
+        EstimateMapPage(
+          service: '${order['service_type'] ?? 'coiffure_homme'}',
+          travel: '${order['travel_option'] ?? 'pro_moves'}',
+          currency: '${order['currency'] ?? 'CDF'}',
+          orderId: id,
+        ),
+      );
+      return true;
+    case 'dispute':
+      if (id.isEmpty || id == 'null') return false;
+      final disputes = await controller.repository.rows(
+        'disputes',
+        field: 'id',
+        value: id,
+        limit: 1,
+      );
+      if (!context.mounted || disputes.isEmpty) return false;
+      return openNotificationTarget(
+        context,
+        type: 'order',
+        id: '${disputes.first['order_id'] ?? ''}',
+      );
+    case 'profile':
+      open(context, const ProfilePage());
+      return true;
+    case 'reviews':
+      if (!pro) return false;
+      open(context, const ReviewsPage());
+      return true;
+    case 'kyc':
+      if (!pro) return false;
+      open(context, const KycPage());
+      return true;
+    case 'recharge':
+      if (!pro) return false;
+      open(context, const RechargeHistoryPage());
+      return true;
+    default:
+      return false;
+  }
+}
+
 class _GroupHeader extends StatelessWidget {
   final String label;
 
@@ -316,11 +381,11 @@ class _GroupHeader extends StatelessWidget {
         tr(label),
         style: TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.1,
           color: Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF71717A)
+              ? ReaColors.textSubtle
               : ReaColors.textSubtle,
         ),
       ),
@@ -342,7 +407,9 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = notificationUnread(notification);
-    final title = safeCurrencyMessage(notification['title'] ?? tr('Notification'));
+    final title = safeCurrencyMessage(
+      notification['title'] ?? tr('Notification'),
+    );
     final body = safeCurrencyMessage(notification['body'] ?? '');
     final target = '${notification['target'] ?? ''}';
 
@@ -403,7 +470,7 @@ class _NotificationCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: 'Montserrat',
-                                fontSize: 13,
+                                fontSize: 14,
                                 fontWeight: unread
                                     ? FontWeight.w700
                                     : FontWeight.w600,
@@ -434,7 +501,7 @@ class _NotificationCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 11.5,
+                            fontSize: 12,
                             height: 1.4,
                             color: isDark
                                 ? const Color(0xFFD4D4D8)
@@ -449,7 +516,7 @@ class _NotificationCard extends StatelessWidget {
                           fontFamily: 'Inter',
                           fontSize: 10,
                           color: isDark
-                              ? const Color(0xFF71717A)
+                              ? ReaColors.textSubtle
                               : ReaColors.textSubtle,
                         ),
                       ),
@@ -537,7 +604,7 @@ class _EmptyNotifications extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Montserrat',
-                fontSize: 16,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: isDark ? ReaColors.white : ReaColors.black,
               ),

@@ -24,6 +24,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
   bool _loadingMore = false;
   bool _hasMore = false;
   String? _error;
+  String? _refreshError;
+  String? _loadedQuery;
   int _generation = 0;
 
   @override
@@ -34,13 +36,18 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   Future<void> _load({required bool reset}) async {
     final generation = ++_generation;
+    final query = '$type:$status';
+    final keepRows = reset && _loadedQuery == query && _rows.isNotEmpty;
     if (reset) {
       setState(() {
-        _initialLoading = true;
+        _initialLoading = !keepRows;
         _loadingMore = false;
         _error = null;
-        _hasMore = false;
-        _rows.clear();
+        _refreshError = null;
+        if (!keepRows) {
+          _hasMore = false;
+          _rows.clear();
+        }
       });
     } else {
       setState(() => _loadingMore = true);
@@ -60,13 +67,21 @@ class _TransactionsPageState extends State<TransactionsPage> {
         _hasMore = rows.length == _pageSize;
         _initialLoading = false;
         _loadingMore = false;
+        _loadedQuery = query;
+        _refreshError = null;
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
         _initialLoading = false;
         _loadingMore = false;
-        if (reset) _error = friendlyError(error);
+        if (reset) {
+          if (keepRows) {
+            _refreshError = friendlyError(error);
+          } else {
+            _error = friendlyError(error);
+          }
+        }
       });
       if (!reset) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -114,104 +129,192 @@ class _TransactionsPageState extends State<TransactionsPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final items = _items;
+    const typeFilters = [
+      ('all', 'Tout'),
+      ('recharge', 'Recharges'),
+      ('commission_deduction', 'Commissions'),
+      ('penalty', 'Pénalités'),
+      ('admin_adjustment', 'Ajustements'),
+    ];
+    const statusFilters = [
+      ('all', 'Tous statuts'),
+      ('pending', 'En attente'),
+      ('success', 'Réussies'),
+      ('failed', 'Échouées'),
+      ('unknown', 'À vérifier'),
+    ];
+    final selectedType = typeFilters.firstWhere((item) => item.$1 == type).$2;
+    final selectedStatus = statusFilters
+        .firstWhere((item) => item.$1 == status)
+        .$2;
 
     return Screen(
       'Transactions',
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 tr('Recharges, commissions et ajustements.'),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 13,
                   color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
                 ),
               ),
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Row(
               children: [
-                for (final entry in const [
-                  ('all', 'Tout'),
-                  ('recharge', 'Recharges'),
-                  ('commission_deduction', 'Commissions'),
-                  ('penalty', 'Pénalités'),
-                  ('admin_adjustment', 'Ajustements'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _FilterPill(
-                      label: entry.$2,
-                      selected: type == entry.$1,
-                      isDark: isDark,
-                      onTap: () => _selectType(entry.$1),
-                    ),
+                Expanded(
+                  child: _FilterSelector(
+                    label: 'Type',
+                    value: selectedType,
+                    selectedKey: type,
+                    isDark: isDark,
+                    options: typeFilters,
+                    onSelected: _selectType,
                   ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _FilterSelector(
+                    label: 'Statut',
+                    value: selectedStatus,
+                    selectedKey: status,
+                    isDark: isDark,
+                    options: statusFilters,
+                    onSelected: _selectStatus,
+                  ),
+                ),
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 9),
+          if (_refreshError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: ReaColors.warning.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: ReaColors.warning.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 17,
+                      color: ReaColors.warning,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        tr('Les données affichées peuvent être anciennes.'),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: ReaColors.warning,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _refresh,
+                      style: TextButton.styleFrom(
+                        foregroundColor: ReaColors.warning,
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: Text(tr('Réessayer')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
             child: Row(
               children: [
-                for (final entry in const [
-                  ('all', 'Tous statuts'),
-                  ('pending', 'En attente'),
-                  ('success', 'Réussies'),
-                  ('failed', 'Échouées'),
-                  ('unknown', 'À vérifier'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _FilterPill(
-                      label: entry.$2,
-                      selected: status == entry.$1,
-                      isDark: isDark,
-                      subtle: true,
-                      onTap: () => _selectStatus(entry.$1),
+                Expanded(
+                  child: Text(
+                    tr('MOUVEMENTS'),
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: isDark
+                          ? ReaColors.textSubtle
+                          : ReaColors.textMuted,
+                    ),
+                  ),
+                ),
+                if (_rows.isNotEmpty)
+                  Text(
+                    '${_rows.length}${_hasMore ? '+' : ''} ${tr(_rows.length == 1 && !_hasMore ? 'opération' : 'opérations')}',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      color: isDark
+                          ? ReaColors.textSubtle
+                          : ReaColors.textMuted,
                     ),
                   ),
               ],
             ),
           ),
           Expanded(
-            child: _initialLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
+            child: items.isEmpty && _initialLoading
+                ? const ReaSkeletonList(
+                    padding: EdgeInsets.fromLTRB(16, 2, 16, 24),
+                  )
+                : items.isEmpty && _error != null
                 ? _errorState()
                 : items.isEmpty
                 ? _emptyState(isDark)
-                : RefreshIndicator(
-                    onRefresh: _refresh,
-                    color: ReaColors.yellow,
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
-                      itemCount: items.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == items.length) {
-                          return _footer(isDark);
-                        }
-                        final item = items[index];
-                        if (item is _DayLabel) {
-                          return _DayHeader(day: item.day, isDark: isDark);
-                        }
-                        final row = item as Json;
-                        return _TransactionCard(
-                          row: row,
-                          isDark: isDark,
-                          onTap: () => _showTransaction(context, row),
-                        );
-                      },
-                    ),
+                : Column(
+                    children: [
+                      if (_initialLoading)
+                        const LinearProgressIndicator(minHeight: 2),
+                      Expanded(
+                        child: RefreshIndicator(
+                          onRefresh: _refresh,
+                          color: ReaColors.yellow,
+                          child: ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+                            itemCount: items.length + 1,
+                            itemBuilder: (context, index) {
+                              if (index == items.length) {
+                                return _footer(isDark);
+                              }
+                              final item = items[index];
+                              if (item is _DayLabel) {
+                                return _DayHeader(
+                                  day: item.day,
+                                  isDark: isDark,
+                                );
+                              }
+                              final row = item as Json;
+                              return _TransactionCard(
+                                row: row,
+                                isDark: isDark,
+                                onTap: () => _showTransaction(context, row),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -266,7 +369,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11.5,
+              fontSize: 13,
               height: 1.4,
               color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
             ),
@@ -308,8 +411,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
           tr('Fin de l’historique'),
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10.5,
-            color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+            fontSize: 12,
+            color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
           ),
         ),
       ),
@@ -373,10 +476,10 @@ class _DayHeader extends StatelessWidget {
         tr(label).toUpperCase(),
         style: TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 9.5,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
-          letterSpacing: 1,
-          color: isDark ? const Color(0xFF71717A) : ReaColors.textSubtle,
+          letterSpacing: 0.8,
+          color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
         ),
       ),
     );
@@ -407,7 +510,10 @@ class _TransactionCard extends StatelessWidget {
     final isRecharge = type == 'recharge';
     final status = '${row['status']}';
     final showStatus = isRecharge || status != 'success';
-    final color = isRecharge
+    final knownCurrency = row['currency'] == 'CDF';
+    final color = !knownCurrency
+        ? ReaColors.warning
+        : status != 'success'
         ? _rechargeStatusColor(status)
         : positive
         ? ReaColors.success
@@ -416,114 +522,113 @@ class _TransactionCard extends StatelessWidget {
     final subtitle = isRecharge
         ? '${operatorName('${row['operator']}')} · $time'
         : time;
+    final amountLabel = !knownCurrency
+        ? 'À rapprocher'
+        : positive
+        ? '+${money(amount)}'
+        : money(amount);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: isDark ? ReaColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(18),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 11, 10, 10),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: isDark
                     ? ReaColors.darkBorder
                     : _TransactionsPageState._hairline,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Icon(_typeIcon(type), size: 17, color: color),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(_typeIcon(type), size: 21, color: color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            tr(_typeLabel(type)),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? ReaColors.white : ReaColors.black,
+                          Expanded(
+                            child: Text(
+                              tr(_typeLabel(type)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? ReaColors.white
+                                    : ReaColors.black,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 10,
-                              height: 1.3,
-                              color: isDark
-                                  ? const Color(0xFF9CA3AF)
-                                  : ReaColors.textMuted,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              amountLabel,
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: color,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        row['currency'] == 'CDF'
-                            ? positive
-                                  ? '+${money(amount)}'
-                                  : money(amount)
-                            : 'À rapprocher',
-                        textAlign: TextAlign.right,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: color,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (showStatus) ...[
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 44),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: ReaBadge(
-                          label: tr(
-                            isRecharge
-                                ? rechargeStatusName(status)
-                                : _walletStatusName(status),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFFA1A1AA)
+                                    : ReaColors.textMuted,
+                              ),
+                            ),
                           ),
-                          color: color,
-                        ),
+                          if (showStatus) ...[
+                            const SizedBox(width: 8),
+                            ReaBadge(
+                              label: tr(
+                                isRecharge
+                                    ? rechargeStatusName(status)
+                                    : _walletStatusName(status),
+                              ),
+                              color: color,
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -533,57 +638,112 @@ class _TransactionCard extends StatelessWidget {
   }
 }
 
-class _FilterPill extends StatelessWidget {
+class _FilterSelector extends StatelessWidget {
   final String label;
-  final bool selected;
+  final String value;
+  final String selectedKey;
   final bool isDark;
-  final bool subtle;
-  final VoidCallback onTap;
+  final List<(String, String)> options;
+  final ValueChanged<String> onSelected;
 
-  const _FilterPill({
+  const _FilterSelector({
     required this.label,
-    required this.selected,
+    required this.value,
+    required this.selectedKey,
     required this.isDark,
-    required this.onTap,
-    this.subtle = false,
+    required this.options,
+    required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
+    final active = selectedKey != 'all';
+    return PopupMenuButton<String>(
+      tooltip: tr('Filtrer par $label'),
+      initialValue: selectedKey,
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final option in options)
+          PopupMenuItem<String>(
+            value: option.$1,
+            child: Row(
+              children: [
+                Expanded(child: Text(tr(option.$2))),
+                if (selectedKey == option.$1)
+                  const Icon(Icons.check_rounded, size: 18),
+              ],
+            ),
+          ),
+      ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: selected
-              ? (subtle
-                    ? ReaColors.yellow.withValues(alpha: 0.14)
-                    : ReaColors.yellow)
+          color: active
+              ? ReaColors.yellow.withValues(alpha: isDark ? 0.1 : 0.14)
               : (isDark ? ReaColors.darkCard : Colors.white),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected
-                ? ReaColors.yellow
+            color: active
+                ? ReaColors.yellow.withValues(alpha: 0.75)
                 : (isDark
                       ? ReaColors.darkBorder
                       : _TransactionsPageState._hairline),
           ),
         ),
-        child: Text(
-          tr(label),
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 10.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected && !subtle
-                ? ReaColors.black
-                : (selected
-                      ? ReaColors.yellow
-                      : (isDark
-                            ? const Color(0xFFD4D4D8)
-                            : ReaColors.textMuted)),
-          ),
+        child: Row(
+          children: [
+            Icon(
+              label == 'Type' ? Icons.tune_rounded : Icons.filter_alt_outlined,
+              size: 17,
+              color: active
+                  ? ReaColors.yellow
+                  : (isDark ? ReaColors.textSubtle : ReaColors.textMuted),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(label.toUpperCase()),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                      color: isDark
+                          ? ReaColors.textSubtle
+                          : ReaColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    tr(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: active
+                          ? ReaColors.yellow
+                          : (isDark ? ReaColors.white : ReaColors.black),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 3),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
+            ),
+          ],
         ),
       ),
     );
@@ -610,7 +770,10 @@ class _TransactionDetail extends StatelessWidget {
     final status = '${row['status']}';
     final amount = _TransactionCard._number(row['amount']);
     final positive = amount >= 0;
-    final color = isRecharge
+    final knownCurrency = row['currency'] == 'CDF';
+    final color = !knownCurrency
+        ? ReaColors.warning
+        : status != 'success'
         ? _rechargeStatusColor(status)
         : positive
         ? ReaColors.success
@@ -639,7 +802,7 @@ class _TransactionDetail extends StatelessWidget {
                     tr(_typeLabel(type)),
                     style: TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 17,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: isDark ? ReaColors.white : ReaColors.black,
                     ),
@@ -649,7 +812,7 @@ class _TransactionDetail extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              row['currency'] == 'CDF'
+              knownCurrency
                   ? positive
                         ? '+${money(amount)}'
                         : money(amount)
@@ -657,7 +820,7 @@ class _TransactionDetail extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Montserrat',
-                fontSize: 28,
+                fontSize: 26,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
@@ -678,9 +841,9 @@ class _TransactionDetail extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             Container(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: isDark ? ReaColors.darkCard : Colors.white,
                 borderRadius: BorderRadius.circular(16),
@@ -767,7 +930,7 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -776,7 +939,7 @@ class _DetailRow extends StatelessWidget {
               tr(label),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 12,
                 color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
               ),
             ),
@@ -790,7 +953,7 @@ class _DetailRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: isDark ? ReaColors.white : ReaColors.black,
               ),
@@ -870,6 +1033,7 @@ class _RechargeHistoryPageState extends State<RechargeHistoryPage> {
                     onTap: () => setState(() => filter = entry.$1),
                     borderRadius: BorderRadius.circular(999),
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
@@ -891,7 +1055,7 @@ class _RechargeHistoryPageState extends State<RechargeHistoryPage> {
                         tr(entry.$2),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: active
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -920,6 +1084,16 @@ class _RechargeHistoryPageState extends State<RechargeHistoryPage> {
                   ? rows
                   : rows.where((r) => r['status'] == filter).toList(),
               empty: 'Aucune recharge dans cette catégorie.',
+              emptyChild: Info(
+                'Aucune recharge',
+                'Vos recharges apparaîtront ici. Vous pouvez en démarrer une maintenant.',
+                icon: Icons.account_balance_wallet_outlined,
+                action: ActionButton(
+                  'Recharger mon wallet',
+                  icon: Icons.add_rounded,
+                  onPressed: () => open(context, const RechargePage()),
+                ),
+              ),
               item: (context, r) => _RechargeHistoryCard(
                 request: r,
                 isDark: isDark,
@@ -1013,7 +1187,7 @@ class _RechargeHistoryCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 10.5,
+                              fontSize: 10,
                               height: 1.3,
                               color: isDark
                                   ? const Color(0xFF9CA3AF)
@@ -1028,7 +1202,7 @@ class _RechargeHistoryCard extends StatelessWidget {
                       Icons.chevron_right_rounded,
                       size: 18,
                       color: isDark
-                          ? const Color(0xFF71717A)
+                          ? ReaColors.textSubtle
                           : ReaColors.textSubtle,
                     ),
                   ],

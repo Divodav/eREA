@@ -43,8 +43,10 @@ class ReaTheme {
         backgroundColor: ReaColors.yellow,
         foregroundColor: ReaColors.black,
         minimumSize: const Size(double.infinity, 54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: ReaTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: ReaTextStyles.labelLarge.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
         elevation: 0,
       ),
     ),
@@ -53,8 +55,10 @@ class ReaTheme {
         foregroundColor: ReaColors.black,
         minimumSize: const Size(double.infinity, 54),
         side: const BorderSide(color: ReaColors.greyBorder, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: ReaTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: ReaTextStyles.labelLarge.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -67,15 +71,15 @@ class ReaTheme {
       filled: true,
       fillColor: ReaColors.white,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ReaColors.greyBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ReaColors.greyBorder),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ReaColors.yellow, width: 2),
       ),
       errorBorder: OutlineInputBorder(
@@ -90,7 +94,7 @@ class ReaTheme {
       color: ReaColors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: ReaColors.greyBorder, width: 1),
       ),
       margin: EdgeInsets.zero,
@@ -117,22 +121,16 @@ class ReaTheme {
       indicatorColor: ReaColors.yellow,
       iconTheme: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return const IconThemeData(
-            color: ReaColors.black,
-            size: 24,
-          );
+          return const IconThemeData(color: ReaColors.black, size: 24);
         }
-        return const IconThemeData(
-          color: Color(0xFF6B7280),
-          size: 24,
-        );
+        return const IconThemeData(color: ReaColors.textMuted, size: 24);
       }),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return const TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: ReaColors.black,
           );
         }
@@ -140,7 +138,7 @@ class ReaTheme {
           fontFamily: 'Inter',
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: Color(0xFF6B7280),
+          color: ReaColors.textMuted,
         );
       }),
     ),
@@ -189,8 +187,10 @@ class ReaTheme {
         backgroundColor: ReaColors.yellow,
         foregroundColor: ReaColors.black,
         minimumSize: const Size(double.infinity, 54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: ReaTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: ReaTextStyles.labelLarge.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
         elevation: 0,
       ),
     ),
@@ -199,8 +199,10 @@ class ReaTheme {
         foregroundColor: ReaColors.white,
         minimumSize: const Size(double.infinity, 54),
         side: const BorderSide(color: ReaColors.darkBorder, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: ReaTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: ReaTextStyles.labelLarge.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -211,17 +213,17 @@ class ReaTheme {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF1E1E22),
+      fillColor: ReaColors.darkCard,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ReaColors.darkBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ReaColors.darkBorder),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ReaColors.yellow, width: 2),
       ),
       errorBorder: OutlineInputBorder(
@@ -229,20 +231,22 @@ class ReaTheme {
         borderSide: const BorderSide(color: ReaColors.error),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      labelStyle: ReaTextStyles.bodyMedium.copyWith(color: const Color(0xFF9CA3AF)),
-      hintStyle: ReaTextStyles.bodyMedium.copyWith(color: const Color(0xFF6B7280)),
+      labelStyle: ReaTextStyles.bodyMedium.copyWith(
+        color: ReaColors.textSubtle,
+      ),
+      hintStyle: ReaTextStyles.bodyMedium.copyWith(color: ReaColors.textSubtle),
     ),
     cardTheme: CardThemeData(
       color: ReaColors.darkCard,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: ReaColors.darkBorder, width: 1),
       ),
       margin: EdgeInsets.zero,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: const Color(0xFF1E1E22),
+      backgroundColor: ReaColors.darkCard,
       selectedColor: ReaColors.yellow,
       labelStyle: const TextStyle(color: ReaColors.white),
       shape: RoundedRectangleBorder(
@@ -265,7 +269,7 @@ class ReaTheme {
           return const TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: ReaColors.yellow,
           );
         }
@@ -283,10 +287,16 @@ class ReaTheme {
       displaySmall: ReaTextStyles.h3.copyWith(color: ReaColors.white),
       headlineMedium: ReaTextStyles.h4.copyWith(color: ReaColors.white),
       bodyLarge: ReaTextStyles.bodyLarge.copyWith(color: ReaColors.white),
-      bodyMedium: ReaTextStyles.bodyMedium.copyWith(color: const Color(0xFFD4D4D8)),
-      bodySmall: ReaTextStyles.bodySmall.copyWith(color: const Color(0xFF9CA3AF)),
+      bodyMedium: ReaTextStyles.bodyMedium.copyWith(
+        color: const Color(0xFFD4D4D8),
+      ),
+      bodySmall: ReaTextStyles.bodySmall.copyWith(
+        color: const Color(0xFF9CA3AF),
+      ),
       labelLarge: ReaTextStyles.labelLarge.copyWith(color: ReaColors.white),
-      labelSmall: ReaTextStyles.caption.copyWith(color: const Color(0xFF71717A)),
+      labelSmall: ReaTextStyles.caption.copyWith(
+        color: ReaColors.textSubtle,
+      ),
     ),
   );
 }
