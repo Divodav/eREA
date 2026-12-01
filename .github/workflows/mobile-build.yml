@@ -90,7 +90,7 @@ jobs:
       APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
-      MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+      MATCH_GIT_PRIVATE_KEY: ${{ secrets.MATCH_GIT_PRIVATE_KEY }}
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
       EREA_PROD_PUBLIC_JSON_BASE64: ${{ secrets.EREA_PROD_PUBLIC_JSON_BASE64 }}
       EREA_GOOGLE_MAPS_IOS_KEY: ${{ secrets.EREA_GOOGLE_MAPS_IOS_KEY }}
@@ -116,13 +116,20 @@ jobs:
         shell: bash
         run: |
           missing=()
-          for name in APPLE_TEAM_ID MATCH_GIT_URL MATCH_GIT_BASIC_AUTHORIZATION MATCH_PASSWORD; do
+          for name in APPLE_TEAM_ID MATCH_GIT_URL MATCH_GIT_PRIVATE_KEY MATCH_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
           if (( ${#missing[@]} > 0 )); then
             printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
           fi
+      - name: Install read-only Match deploy key
+        shell: bash
+        run: |
+          key_file="$RUNNER_TEMP/erea-match-deploy-key"
+          printf '%s\n' "$MATCH_GIT_PRIVATE_KEY" > "$key_file"
+          chmod 600 "$key_file"
+          echo "MATCH_GIT_PRIVATE_KEY=$key_file" >> "$GITHUB_ENV"
       - name: Resolve Flutter packages
         working-directory: apps/erea_${{ matrix.app }}
         run: flutter pub get

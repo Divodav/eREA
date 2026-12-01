@@ -36,10 +36,10 @@ Vérifier que chaque secret est bien enregistré dans les secrets du dépôt ava
 - `EREA_PROD_PUBLIC_JSON_BASE64`
 - `EREA_GOOGLE_MAPS_IOS_KEY`
 - `MATCH_GIT_URL`
-- `MATCH_GIT_BASIC_AUTHORIZATION`
+- `MATCH_GIT_PRIVATE_KEY`
 - `MATCH_PASSWORD`
 
-Les trois secrets `MATCH_*` doivent donner un accès en lecture au dépôt **privé** Fastlane Match. Celui-ci doit déjà contenir le certificat Apple Distribution et les profils App Store pour `com.erea.client` et `com.erea.pro`. La synchronisation est en lecture seule ; elle ne crée et ne révoque aucun certificat.
+`MATCH_GIT_PRIVATE_KEY` est la clé privée d’une deploy key en lecture seule attachée au dépôt **privé** Fastlane Match. `MATCH_PASSWORD` est la phrase secrète qui déchiffre les certificats et profils. Le dépôt Match doit déjà contenir le certificat Apple Distribution et les profils App Store pour `com.erea.client` et `com.erea.pro`. Le workflow de build lit ces fichiers sans les modifier.
 
 Les identifiants App Store Connect et le compte de service Google Play ne sont pas nécessaires pour produire les artefacts. Ils ne seront requis que pour un éventuel workflow d’envoi aux stores.
 
