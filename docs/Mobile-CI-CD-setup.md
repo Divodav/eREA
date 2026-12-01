@@ -41,7 +41,29 @@ Vérifier que chaque secret est bien enregistré dans les secrets du dépôt ava
 
 `MATCH_GIT_PRIVATE_KEY` est la clé privée d’une deploy key en lecture seule attachée au dépôt **privé** Fastlane Match. `MATCH_PASSWORD` est la phrase secrète qui déchiffre les certificats et profils. Le dépôt Match doit déjà contenir le certificat Apple Distribution et les profils App Store pour `com.erea.client` et `com.erea.pro`. Le workflow de build lit ces fichiers sans les modifier.
 
-Les identifiants App Store Connect et le compte de service Google Play ne sont pas nécessaires pour produire les artefacts. Ils ne seront requis que pour un éventuel workflow d’envoi aux stores.
+Les identifiants App Store Connect et le compte de service Google Play ne sont pas nécessaires pour compiler les artefacts avec les signatures déjà installées. Les secrets App Store Connect sont aussi nécessaires à l’initialisation des signatures iOS décrite ci-dessous et à un éventuel envoi aux stores.
+
+### Initialiser les signatures iOS une seule fois
+
+Le dépôt Match est privé et les builds utilisent une clé SSH en lecture seule. Pour le premier provisionnement, une deploy key SSH temporaire en écriture sera ajoutée au dépôt Match et son secret sera retiré après la réussite du workflow. Tu n’as pas à créer cette clé manuellement.
+
+Ajoute également les secrets du dépôt `Divodav/eREA` suivants :
+
+- `APP_STORE_KEY_ID` : identifiant de la Team API Key créée dans App Store Connect.
+- `APP_STORE_ISSUER_ID` : Issuer ID affiché dans App Store Connect.
+- `APP_STORE_KEY_CONTENT_BASE64` : contenu du fichier `.p8` encodé en Base64 sur une seule ligne.
+- `MATCH_PASSWORD` : phrase secrète aléatoire choisie par toi et conservée dans ton gestionnaire de mots de passe.
+
+Dans App Store Connect, sous **Users and Access → Integrations → App Store Connect API**, crée une **Team API Key** autorisée à gérer certificats et profils. La création d’une Team API Key requiert un compte Admin; Fastlane recommande une Team API Key pour l’accès aux API de provisioning. La clé privée `.p8` n’est téléchargeable qu’une seule fois : conserve-la en lieu sûr et ne la commets jamais dans Git. Le workflow manuel `Initialize iOS signing assets` utilisera cette clé et `MATCH_PASSWORD` pour créer les éléments App Store des deux bundle IDs et les chiffrer dans le dépôt Match.
+
+Dans PowerShell, tu peux enregistrer le `.p8` directement comme secret Base64 sans afficher son contenu :
+
+```powershell
+$p8Path = "$env:USERPROFILE\Downloads\AuthKey_<KEY_ID>.p8"
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($p8Path)) | gh secret set APP_STORE_KEY_CONTENT_BASE64 --repo Divodav/eREA
+```
+
+Pour `MATCH_PASSWORD`, ouvre **GitHub → Divodav/eREA → Settings → Secrets and variables → Actions → New repository secret**. Saisis `MATCH_PASSWORD` dans le champ **Name**, puis une phrase aléatoire longue dans **Secret**. Enregistre-la aussi dans ton gestionnaire de mots de passe : Match en aura besoin pour chaque déchiffrement futur. Ne la modifie pas après l’initialisation, sinon les certificats déjà stockés ne pourront plus être déchiffrés.
 
 ## Configuration publique Firebase
 
