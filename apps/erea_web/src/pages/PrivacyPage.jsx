@@ -3,6 +3,10 @@ import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import LegalLayout from '../components/LegalLayout';
 
+const DATA_RIGHTS_WHATSAPP = `https://wa.me/243817947605?text=${encodeURIComponent(
+  'Bonjour eREA, je souhaite exercer mes droits sur mes données personnelles.'
+)}`;
+
 const SECTIONS = [
   {
     id: 'engagement',
@@ -108,8 +112,10 @@ const SECTIONS = [
       <>
         <p>
           Vous pouvez demander l’accès à vos données, leur rectification et la désactivation
-          de votre compte depuis l’application, ou écrire à <strong>privacy@erea-app.com</strong>.
-          La demande bloque l’accès au compte et remplace ou efface certains éléments du
+          de votre compte depuis l’application ou contacter le support eREA sur{' '}
+          <a href={DATA_RIGHTS_WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp au +243 817 947 605</a>.
+          Pour demander la suppression de votre compte sans vous connecter, utilisez également
+          notre page Web dédiée. La demande bloque l’accès au compte et remplace ou efface certains éléments du
           profil, comme le nom affiché, le téléphone et la photo. L’adresse e-mail de
           connexion et l’enregistrement technique du compte restent conservés dans le
           fonctionnement actuel du service.
@@ -190,7 +196,7 @@ export default function PrivacyPage() {
             ['Floutage GPS', 'Position et téléphone masqués avant acceptation.'],
             [
               'Désactivation du compte',
-              'Depuis l’app ou par email; certains dossiers restent conservés selon leur nature.',
+              'Depuis l’app ou le Web; certains dossiers restent conservés selon leur nature.',
             ],
           ].map(([term, detail]) => (
             <div key={term}>
@@ -200,7 +206,7 @@ export default function PrivacyPage() {
           ))}
         </div>
       }
-      contactNote="Demandes relatives aux données personnelles : privacy@erea-app.com."
+      contactNote="Demandes relatives aux données personnelles : WhatsApp +243 817 947 605."
     />
   );
 }

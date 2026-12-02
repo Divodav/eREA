@@ -2,6 +2,10 @@ import React from 'react';
 import { Building2 } from 'lucide-react';
 import LegalLayout from '../components/LegalLayout';
 
+const DATA_RIGHTS_WHATSAPP = `https://wa.me/243817947605?text=${encodeURIComponent(
+  'Bonjour eREA, je souhaite exercer mes droits sur mes données personnelles.'
+)}`;
+
 const IDENTITY = [
   ['Dénomination sociale', 'eREA SARL'],
   ['Forme juridique', 'Société à responsabilité limitée'],
@@ -108,8 +112,9 @@ const SECTIONS = [
         <p>
           Pour toute question relative à l’exercice de vos droits d’accès, de rectification,
           d’opposition ou de suppression de vos données, vous pouvez consulter notre{' '}
-          <a href="/confidentialite">politique de confidentialité</a> ou contacter notre délégué
-          à la protection des données à l’adresse : <strong>privacy@erea-app.com</strong>.
+          <a href="/confidentialite">politique de confidentialité</a> ou adresser votre demande au
+          support eREA sur{' '}
+          <a href={DATA_RIGHTS_WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp au +243 817 947 605</a>.
         </p>
       </>
     ),
