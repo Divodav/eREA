@@ -1,24 +1,16 @@
 import React, { useEffect } from 'react';
-import { ArrowLeft, ArrowUpRight, Check, Mail, ShieldAlert, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, MessageCircle, ShieldAlert, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-const PRIVACY_EMAIL = 'privacy@erea-app.com';
-const EMAIL_SUBJECT = 'Demande de suppression de compte eREA';
-const EMAIL_BODY = [
-  'Bonjour eREA,',
-  '',
-  'Je souhaite demander la suppression de mon compte et des données associées.',
+const WHATSAPP_NUMBER = '243817947605';
+const WHATSAPP_MESSAGE = [
+  'Bonjour eREA, je souhaite demander la suppression de mon compte et des données associées.',
   '',
   'Application utilisée (eREA Client ou eREA Pro) :',
-  'Adresse e-mail du compte :',
-  'Numéro de téléphone lié au compte (facultatif) :',
-  '',
-  'Merci de me confirmer la réception de ma demande et de m’indiquer les données qui doivent éventuellement être conservées, ainsi que leur durée de conservation.',
-  '',
-  'Cordialement,',
+  'Adresse e-mail associée au compte :',
+  'Numéro de téléphone associé au compte (si différent de ce WhatsApp) :',
 ].join('\n');
-
-const EMAIL_LINK = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent(EMAIL_SUBJECT)}&body=${encodeURIComponent(EMAIL_BODY)}`;
+const WHATSAPP_LINK = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
 
 export default function DeleteAccountPage() {
   useEffect(() => {
@@ -74,11 +66,11 @@ export default function DeleteAccountPage() {
             <ol className="mt-6 space-y-5 text-sm leading-relaxed text-erea-muted">
               <li className="flex gap-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-erea-ink text-xs font-bold text-white">1</span>
-                <span>Ouvrez le message prérempli et indiquez si votre compte concerne eREA Client ou eREA Pro.</span>
+                <span>Ouvrez WhatsApp et indiquez si votre compte concerne eREA Client ou eREA Pro.</span>
               </li>
               <li className="flex gap-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-erea-ink text-xs font-bold text-white">2</span>
-                <span>Envoyez-le de préférence depuis l’adresse e-mail associée à votre compte. Vous pouvez ajouter le numéro de téléphone lié au compte pour aider à le retrouver.</span>
+                <span>Complétez le message avec l’adresse e-mail associée à votre compte. Si vous écrivez depuis un autre numéro, indiquez aussi le numéro lié au compte.</span>
               </li>
               <li className="flex gap-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-erea-ink text-xs font-bold text-white">3</span>
@@ -86,18 +78,18 @@ export default function DeleteAccountPage() {
               </li>
             </ol>
 
-            <a href={EMAIL_LINK} className="btn btn-primary mt-8 w-full sm:w-auto">
-              <Mail className="h-4 w-4" aria-hidden="true" />
-              Préparer ma demande par e-mail
+            <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-8 w-full sm:w-auto">
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Préparer ma demande sur WhatsApp
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </a>
             <p className="mt-4 text-xs leading-relaxed text-erea-muted">
-              Votre application e-mail va s’ouvrir. Le site ne transmet rien automatiquement : la demande est envoyée seulement lorsque vous appuyez sur « Envoyer » dans votre messagerie.
+              WhatsApp va s’ouvrir avec un message prérempli. Rien n’est transmis par ce site : votre demande part uniquement lorsque vous appuyez sur « Envoyer » dans WhatsApp.
             </p>
-            <p className="mt-3 break-all text-sm text-erea-muted">
-              Vous pouvez aussi écrire directement à{' '}
-              <a href={`mailto:${PRIVACY_EMAIL}`} className="font-semibold text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-4">
-                {PRIVACY_EMAIL}
+            <p className="mt-3 text-sm text-erea-muted">
+              Assistance eREA sur WhatsApp :{' '}
+              <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="font-semibold text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-4">
+                +243 817 947 605
               </a>.
             </p>
           </div>
