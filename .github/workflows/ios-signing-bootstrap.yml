@@ -22,7 +22,6 @@ concurrency:
 
 jobs:
   bootstrap:
-    if: ${{ inputs.app == 'both' || inputs.app == matrix.app }}
     name: Create App Store signing assets for ${{ matrix.app }}
     runs-on: macos-26
     timeout-minutes: 45
@@ -30,7 +29,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        app: [client, pro]
+        app: ${{ fromJSON(inputs.app == 'both' && '["client","pro"]' || inputs.app == 'client' && '["client"]' || '["pro"]') }}
     env:
       APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
