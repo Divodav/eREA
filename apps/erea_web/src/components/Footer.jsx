@@ -10,6 +10,7 @@ const PLATFORM_LINKS = [
 const LEGAL_LINKS = [
   ['Conditions Générales (CGU)', '/cgu'],
   ['Politique de Confidentialité', '/confidentialite'],
+  ['Suppression de compte', '/delete-account'],
   ['Mentions Légales', '/mentions-legales'],
   ['Contact & Support', '/contact'],
 ];

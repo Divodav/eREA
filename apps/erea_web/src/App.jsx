@@ -7,6 +7,7 @@ import CguPage from './pages/CguPage';
 import PrivacyPage from './pages/PrivacyPage';
 import LegalPage from './pages/LegalPage';
 import ContactPage from './pages/ContactPage';
+import DeleteAccountPage from './pages/DeleteAccountPage';
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/mentions-legales" element={<LegalPage />} />
           <Route path="/legal" element={<LegalPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </div>

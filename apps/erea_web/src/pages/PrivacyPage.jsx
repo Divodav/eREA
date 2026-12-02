@@ -1,5 +1,6 @@
 import React from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import LegalLayout from '../components/LegalLayout';
 
 const SECTIONS = [
@@ -121,6 +122,21 @@ const SECTIONS = [
           demande dans l’application. La désactivation ne signifie donc pas l’effacement
           immédiat de toutes les données.
         </p>
+        <p className="mt-5">
+          Vous pouvez aussi{' '}
+          <Link to="/delete-account" className="font-semibold text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-4">
+            demander la suppression de votre compte depuis le Web
+          </Link>
+          , sans vous connecter à l’application. La page explique les étapes et les
+          éventuelles données conservées.
+        </p>
+        <Link
+          to="/delete-account"
+          className="btn btn-primary btn-sm mt-5"
+        >
+          Demander la suppression du compte
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </>
     ),
   },
