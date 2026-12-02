@@ -97,7 +97,7 @@ export default function DeleteAccountPage() {
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-relaxed text-amber-950">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <p>
-              <strong>N’envoyez jamais votre mot de passe, code OTP, code PIN Mobile Money ni photo de pièce d’identité par e-mail.</strong>{' '}
+              <strong>N’envoyez jamais votre mot de passe, code OTP, code PIN Mobile Money ni photo de pièce d’identité dans ce chat.</strong>{' '}
               eREA ne vous les demandera pas pour recevoir une demande de suppression.
             </p>
           </div>
