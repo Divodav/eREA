@@ -23,7 +23,7 @@ concurrency:
 jobs:
   import_certificate:
     name: Import Apple Distribution certificate into Match
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     env:
       APP_IDENTIFIER: com.erea.client
@@ -82,7 +82,7 @@ jobs:
   create_profiles:
     name: Create App Store profile for ${{ matrix.app }}
     needs: import_certificate
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
       fail-fast: false
