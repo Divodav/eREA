@@ -416,3 +416,8 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # independently verifies every callback with Flexpaie before changing a payment.
 [functions.flexpaie-webhook]
 verify_jwt = false
+
+# This endpoint is called only by the notification trigger in Postgres and
+# checks the private x-erea-push-secret header before using Firebase Admin.
+[functions.send-push]
+verify_jwt = false

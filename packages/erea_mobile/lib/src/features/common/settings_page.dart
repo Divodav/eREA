@@ -39,7 +39,8 @@ class SettingsPage extends StatelessWidget {
               _row(
                 context,
                 title: 'Activer les notifications',
-                subtitle: 'Commandes et mises à jour de vos dossiers',
+                subtitle:
+                    'Alertes du téléphone pour les commandes et vos dossiers',
                 icon: Icons.notifications_active_outlined,
                 onTap: () => _enablePushNotifications(context),
               ),

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../repository.dart';
 
@@ -92,6 +94,8 @@ class EreaPushNotifications {
   static final StreamController<RemoteMessage> _foreground =
       StreamController.broadcast();
   static final Queue<RemoteMessage> _pending = Queue<RemoteMessage>();
+  static final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
   static StreamSubscription<RemoteMessage>? _openedSubscription;
   static StreamSubscription<RemoteMessage>? _foregroundSubscription;
   static StreamSubscription<String>? _registeredSubscription;
@@ -99,6 +103,7 @@ class EreaPushNotifications {
   static EreaRepository? _repository;
   static String? _registrationId;
   static bool _initialized = false;
+  static bool _localNotificationsInitialized = false;
 
   static Stream<RemoteMessage> get opened => _opened.stream;
   static Stream<RemoteMessage> get foreground => _foreground.stream;
@@ -108,19 +113,35 @@ class EreaPushNotifications {
     if (Firebase.apps.isEmpty) return false;
     try {
       final messaging = FirebaseMessaging.instance;
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _initializeAndroidNotifications();
+      }
       await messaging.setForegroundNotificationPresentationOptions(
-        alert: false,
-        badge: false,
-        sound: false,
+        alert: true,
+        badge: true,
+        sound: true,
       );
       _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
         _captureOpened,
       );
-      _foregroundSubscription ??= FirebaseMessaging.onMessage.listen(
-        _foreground.add,
-      );
+      _foregroundSubscription ??= FirebaseMessaging.onMessage.listen((message) {
+        _foreground.add(message);
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          unawaited(_showAndroidNotification(message));
+        }
+      });
       final initial = await messaging.getInitialMessage();
       if (initial != null) _captureOpened(initial);
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final localLaunch = await _localNotifications
+            .getNotificationAppLaunchDetails();
+        if (localLaunch?.didNotificationLaunchApp ?? false) {
+          final message = _messageFromLocalPayload(
+            localLaunch?.notificationResponse?.payload,
+          );
+          if (message != null) _captureOpened(message);
+        }
+      }
       _registeredSubscription ??= messaging.onRegistered.listen((id) {
         if (id.isEmpty) return;
         _registrationId = id;
@@ -153,6 +174,64 @@ class EreaPushNotifications {
     } else {
       _pending.clear();
       _pending.addLast(message);
+    }
+  }
+
+  static Future<void> _initializeAndroidNotifications() async {
+    if (_localNotificationsInitialized) return;
+    await _localNotifications.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_notification'),
+      ),
+      onDidReceiveNotificationResponse: (response) {
+        final message = _messageFromLocalPayload(response.payload);
+        if (message != null) _captureOpened(message);
+      },
+    );
+    _localNotificationsInitialized = true;
+  }
+
+  static Future<void> _showAndroidNotification(RemoteMessage message) async {
+    if (!_localNotificationsInitialized) return;
+    final notification = message.notification;
+    final title = notification?.title ?? '${message.data['title'] ?? ''}';
+    final body = notification?.body ?? '${message.data['body'] ?? ''}';
+    if (title.trim().isEmpty && body.trim().isEmpty) return;
+
+    final rawId = message.messageId ?? jsonEncode(message.data);
+    final id = rawId.hashCode & 0x7fffffff;
+    try {
+      await _localNotifications.show(
+        id: id,
+        title: title.trim().isEmpty ? 'eREA' : title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'erea_orders',
+            'Notifications eREA',
+            channelDescription:
+                'Commandes et mises à jour de votre compte eREA',
+            importance: Importance.max,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+          ),
+        ),
+        payload: jsonEncode(message.toMap()),
+      );
+    } catch (_) {
+      // An OS-level denial must not interrupt in-app notification handling.
+    }
+  }
+
+  static RemoteMessage? _messageFromLocalPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return null;
+      return RemoteMessage.fromMap(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
     }
   }
 
