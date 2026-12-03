@@ -66,19 +66,31 @@ jobs:
         shell: bash
         run: |
           cert_path="$RUNNER_TEMP/distribution.cer"
-          p12_path="$RUNNER_TEMP/distribution.p12"
+          source_p12_path="$RUNNER_TEMP/distribution-source.p12"
+          bundle_path="$RUNNER_TEMP/distribution-material.pem"
+          candidate_path="$RUNNER_TEMP/distribution-passworded.p12"
+          p12_path="$RUNNER_TEMP/distribution-apple.p12"
+          keychain_path="$RUNNER_TEMP/p12-normalize.keychain-db"
+          verify_keychain_path="$RUNNER_TEMP/p12-verify.keychain-db"
+          temporary_password="$(openssl rand -hex 32)"
+          trap 'security delete-keychain "$keychain_path" >/dev/null 2>&1 || true; security delete-keychain "$verify_keychain_path" >/dev/null 2>&1 || true; rm -f "$bundle_path" "$candidate_path" "$source_p12_path"' EXIT
           printf '%s' "$APPLE_DISTRIBUTION_CERTIFICATE_BASE64" | base64 --decode > "$cert_path"
-          printf '%s' "$APPLE_DISTRIBUTION_P12_BASE64" | base64 --decode > "$p12_path"
-          chmod 600 "$cert_path" "$p12_path"
+          printf '%s' "$APPLE_DISTRIBUTION_P12_BASE64" | base64 --decode > "$source_p12_path"
+          chmod 600 "$cert_path" "$source_p12_path"
+          openssl pkcs12 -in "$source_p12_path" -nodes -passin pass: -out "$bundle_path"
+          chmod 600 "$bundle_path"
+          openssl pkcs12 -export -legacy -in "$bundle_path" -out "$candidate_path" -passout "pass:$temporary_password"
+          security create-keychain -p "$temporary_password" "$keychain_path"
+          security unlock-keychain -p "$temporary_password" "$keychain_path"
+          security import "$candidate_path" -k "$keychain_path" -P "$temporary_password"
+          security export -k "$keychain_path" -t identities -f pkcs12 -P "" -o "$p12_path"
+          chmod 600 "$p12_path"
+          security create-keychain -p "" "$verify_keychain_path"
+          security unlock-keychain -p "" "$verify_keychain_path"
+          security import "$p12_path" -k "$verify_keychain_path" -P ""
+          security find-identity -v -p codesigning "$verify_keychain_path"
           echo "APPLE_DISTRIBUTION_CERT_PATH=$cert_path" >> "$GITHUB_ENV"
           echo "APPLE_DISTRIBUTION_P12_PATH=$p12_path" >> "$GITHUB_ENV"
-          openssl pkcs12 -in "$p12_path" -info -noout -passin pass:
-          keychain_path="$RUNNER_TEMP/p12-preflight.keychain-db"
-          security create-keychain -p "" "$keychain_path"
-          security unlock-keychain -p "" "$keychain_path"
-          security import "$p12_path" -k "$keychain_path" -P ""
-          security find-identity -v -p codesigning "$keychain_path"
-          security delete-keychain "$keychain_path"
       - name: Encrypt and import the certificate into Match
         run: bundle exec ruby scripts/ci/import_match_certificate.rb
 
