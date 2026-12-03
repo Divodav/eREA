@@ -14,11 +14,10 @@ end
 options = {
   type: "appstore",
   team_id: ENV.fetch("APPLE_TEAM_ID"),
-  git_url: ENV.fetch("MATCH_GIT_URL"),
-  import_provisioning_profile_file_path: profile_path
+  git_url: ENV.fetch("MATCH_GIT_URL")
 }
 
 params = FastlaneCore::Configuration.create(Match::Options.available_options, options)
 params.load_configuration_file("Matchfile")
 
-Match::Importer.new.import_cert(params)
+Match::Importer.new.import_cert(params, cert_path: "", p12_path: "", profile_path: profile_path)
