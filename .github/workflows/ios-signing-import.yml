@@ -70,14 +70,7 @@ jobs:
           echo "APPLE_DISTRIBUTION_CERT_PATH=$cert_path" >> "$GITHUB_ENV"
           echo "APPLE_DISTRIBUTION_P12_PATH=$p12_path" >> "$GITHUB_ENV"
       - name: Encrypt and import the certificate into Match
-        shell: bash
-        run: |
-          printf '%s\n%s\n\n' "$APPLE_DISTRIBUTION_CERT_PATH" "$APPLE_DISTRIBUTION_P12_PATH" \
-            | bundle exec fastlane match import \
-                --type appstore \
-                --team_id "$APPLE_TEAM_ID" \
-                --git_url "$MATCH_GIT_URL" \
-                --skip_certificate_matching true
+        run: bundle exec ruby scripts/ci/import_match_certificate.rb
 
   create_profiles:
     name: Create App Store profile for ${{ matrix.app }}
