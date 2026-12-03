@@ -1,0 +1,127 @@
+name: Import iOS signing certificate and create profiles
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App à préparer
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - client
+          - pro
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-signing-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  import_certificate:
+    name: Import Apple Distribution certificate into Match
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 }}
+      APPLE_DISTRIBUTION_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_WRITE_PRIVATE_KEY: ${{ secrets.MATCH_GIT_WRITE_PRIVATE_KEY }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          missing=()
+          for name in APPLE_TEAM_ID APPLE_DISTRIBUTION_CERTIFICATE_BASE64 APPLE_DISTRIBUTION_P12_BASE64 MATCH_GIT_URL MATCH_GIT_WRITE_PRIVATE_KEY MATCH_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+      - name: Install temporary Match write key
+        shell: bash
+        run: |
+          key_file="$RUNNER_TEMP/erea-match-write-key"
+          printf '%s\n' "$MATCH_GIT_WRITE_PRIVATE_KEY" > "$key_file"
+          chmod 600 "$key_file"
+          echo "MATCH_GIT_PRIVATE_KEY=$key_file" >> "$GITHUB_ENV"
+      - name: Decode Apple Distribution files
+        shell: bash
+        run: |
+          cert_path="$RUNNER_TEMP/distribution.cer"
+          p12_path="$RUNNER_TEMP/distribution.p12"
+          printf '%s' "$APPLE_DISTRIBUTION_CERTIFICATE_BASE64" | base64 --decode > "$cert_path"
+          printf '%s' "$APPLE_DISTRIBUTION_P12_BASE64" | base64 --decode > "$p12_path"
+          chmod 600 "$cert_path" "$p12_path"
+          echo "APPLE_DISTRIBUTION_CERT_PATH=$cert_path" >> "$GITHUB_ENV"
+          echo "APPLE_DISTRIBUTION_P12_PATH=$p12_path" >> "$GITHUB_ENV"
+      - name: Encrypt and import the certificate into Match
+        shell: bash
+        run: |
+          printf '%s\n%s\n\n' "$APPLE_DISTRIBUTION_CERT_PATH" "$APPLE_DISTRIBUTION_P12_PATH" \
+            | bundle exec fastlane match import \
+                --type appstore \
+                --team_id "$APPLE_TEAM_ID" \
+                --git_url "$MATCH_GIT_URL" \
+                --skip_certificate_matching true
+
+  create_profiles:
+    name: Create App Store profile for ${{ matrix.app }}
+    needs: import_certificate
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        app: ${{ inputs.app == 'both' && fromJSON('["client","pro"]') || fromJSON(format('["{0}"]', inputs.app)) }}
+    env:
+      APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+      APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+      APP_STORE_KEY_CONTENT_BASE64: ${{ secrets.APP_STORE_KEY_CONTENT_BASE64 }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_WRITE_PRIVATE_KEY: ${{ secrets.MATCH_GIT_WRITE_PRIVATE_KEY }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          missing=()
+          for name in APPLE_TEAM_ID APP_STORE_KEY_ID APP_STORE_ISSUER_ID APP_STORE_KEY_CONTENT_BASE64 MATCH_GIT_URL MATCH_GIT_WRITE_PRIVATE_KEY MATCH_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+      - name: Install temporary Match write key
+        shell: bash
+        run: |
+          key_file="$RUNNER_TEMP/erea-match-write-key"
+          printf '%s\n' "$MATCH_GIT_WRITE_PRIVATE_KEY" > "$key_file"
+          chmod 600 "$key_file"
+          echo "MATCH_GIT_PRIVATE_KEY=$key_file" >> "$GITHUB_ENV"
+      - name: Create and encrypt the App Store profile
+        run: bundle exec fastlane ios bootstrap_signing
