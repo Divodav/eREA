@@ -113,6 +113,7 @@ end
 platform :ios do
   desc "Créer et chiffrer les certificats et profils App Store dans le dépôt Match."
   lane :bootstrap_signing do
+    setup_ci
     match(
       type: "appstore",
       app_identifier: ENV.fetch("APP_IDENTIFIER"),
