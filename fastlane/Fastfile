@@ -70,12 +70,16 @@ def build_ios_ipa(require_app_store_connect_key: true)
   }
   match_options[:api_key] = api_key if api_key
   match(**match_options)
+  profile_mapping = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] || {}
+  profile_name = profile_mapping[identifier]
+  UI.user_error!("Fastlane Match n’a retourné aucun profil pour #{identifier}.") if profile_name.to_s.empty?
+
   update_code_signing_settings(
     path: File.join(app_path, "ios", "Runner.xcodeproj"),
     use_automatic_signing: false,
     team_id: ENV.fetch("APPLE_TEAM_ID"),
     code_sign_identity: "Apple Distribution",
-    profile_name: "match AppStore #{identifier}",
+    profile_name: profile_name,
     targets: ["Runner"]
   )
 
