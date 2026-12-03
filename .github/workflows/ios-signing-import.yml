@@ -72,6 +72,13 @@ jobs:
           chmod 600 "$cert_path" "$p12_path"
           echo "APPLE_DISTRIBUTION_CERT_PATH=$cert_path" >> "$GITHUB_ENV"
           echo "APPLE_DISTRIBUTION_P12_PATH=$p12_path" >> "$GITHUB_ENV"
+          openssl pkcs12 -in "$p12_path" -info -noout -passin pass:
+          keychain_path="$RUNNER_TEMP/p12-preflight.keychain-db"
+          security create-keychain -p "" "$keychain_path"
+          security unlock-keychain -p "" "$keychain_path"
+          security import "$p12_path" -k "$keychain_path" -P ""
+          security find-identity -v -p codesigning "$keychain_path"
+          security delete-keychain "$keychain_path"
       - name: Encrypt and import the certificate into Match
         run: bundle exec ruby scripts/ci/import_match_certificate.rb
 
