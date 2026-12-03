@@ -1,10 +1,18 @@
-name: Import iOS signing certificate and create profiles
+name: Manage iOS signing assets
 
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: Opération sur les fichiers de signature iOS
+        required: true
+        default: import_profiles
+        type: choice
+        options:
+          - import_profiles
+          - import_certificate
       app:
-        description: App à préparer
+        description: Application concernée
         required: true
         default: both
         type: choice
@@ -22,6 +30,7 @@ concurrency:
 
 jobs:
   import_certificate:
+    if: inputs.operation == 'import_certificate'
     name: Import Apple Distribution certificate into Match
     runs-on: macos-26-intel
     timeout-minutes: 30
@@ -94,9 +103,9 @@ jobs:
       - name: Encrypt and import the certificate into Match
         run: bundle exec ruby scripts/ci/import_match_certificate.rb
 
-  create_profiles:
-    name: Create App Store profile for ${{ matrix.app }}
-    needs: import_certificate
+  import_profiles:
+    if: inputs.operation == 'import_profiles'
+    name: Import App Store profile for ${{ matrix.app }}
     runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
@@ -107,12 +116,10 @@ jobs:
     env:
       APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
-      APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
-      APP_STORE_KEY_CONTENT_BASE64: ${{ secrets.APP_STORE_KEY_CONTENT_BASE64 }}
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
       MATCH_GIT_WRITE_PRIVATE_KEY: ${{ secrets.MATCH_GIT_WRITE_PRIVATE_KEY }}
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      APPLE_PROFILE_BASE64: ${{ matrix.app == 'client' && secrets.APPLE_PROFILE_CLIENT_BASE64 || secrets.APPLE_PROFILE_PRO_BASE64 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,7 +132,7 @@ jobs:
         shell: bash
         run: |
           missing=()
-          for name in APPLE_TEAM_ID APP_STORE_KEY_ID APP_STORE_ISSUER_ID APP_STORE_KEY_CONTENT_BASE64 MATCH_GIT_URL MATCH_GIT_WRITE_PRIVATE_KEY MATCH_PASSWORD; do
+          for name in APPLE_TEAM_ID MATCH_GIT_URL MATCH_GIT_WRITE_PRIVATE_KEY MATCH_PASSWORD APPLE_PROFILE_BASE64; do
             if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
           if (( ${#missing[@]} > 0 )); then
@@ -139,5 +146,12 @@ jobs:
           printf '%s\n' "$MATCH_GIT_WRITE_PRIVATE_KEY" > "$key_file"
           chmod 600 "$key_file"
           echo "MATCH_GIT_PRIVATE_KEY=$key_file" >> "$GITHUB_ENV"
-      - name: Create and encrypt the App Store profile
-        run: bundle exec fastlane ios bootstrap_signing
+      - name: Decode App Store profile
+        shell: bash
+        run: |
+          profile_path="$RUNNER_TEMP/appstore.mobileprovision"
+          printf '%s' "$APPLE_PROFILE_BASE64" | base64 --decode > "$profile_path"
+          chmod 600 "$profile_path"
+          echo "APPLE_PROFILE_PATH=$profile_path" >> "$GITHUB_ENV"
+      - name: Encrypt and import the App Store profile into Match
+        run: bundle exec ruby scripts/ci/import_match_profile.rb
