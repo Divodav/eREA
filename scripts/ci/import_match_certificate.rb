@@ -9,7 +9,7 @@ options = {
   api_key: {
     key_id: ENV.fetch("APP_STORE_KEY_ID"),
     issuer_id: ENV.fetch("APP_STORE_ISSUER_ID"),
-    key_content: ENV.fetch("APP_STORE_KEY_CONTENT_BASE64"),
+    key: ENV.fetch("APP_STORE_KEY_CONTENT_BASE64"),
     is_key_content_base64: true
   }
 }
