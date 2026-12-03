@@ -1,3 +1,4 @@
+require "fastlane"
 require "fastlane_core/configuration/configuration"
 require "match"
 
