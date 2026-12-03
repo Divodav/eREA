@@ -112,6 +112,8 @@ jobs:
         with:
           ruby-version: '3.3'
           bundler-cache: true
+      - name: Verify CocoaPods is available in the CI Ruby environment
+        run: bundle exec pod --version
       - name: Validate iOS signing secrets
         shell: bash
         run: |
