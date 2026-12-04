@@ -11,6 +11,8 @@ import '../../domain.dart';
 class SocialAuth {
   SocialAuth._();
 
+  static const _googleScopes = ['email', 'profile'];
+
   static Future<void>? _googleInitialization;
   static String? _googleConfiguration;
 
@@ -87,15 +89,26 @@ class SocialAuth {
     }
 
     try {
-      final account = await GoogleSignIn.instance.authenticate();
+      final account = await GoogleSignIn.instance.authenticate(
+        scopeHint: _googleScopes,
+      );
       final idToken = account.authentication.idToken;
       if (idToken == null) {
         throw const AuthException('Google n’a pas renvoyé de jeton ID.');
       }
 
+      // google_sign_in 7 separates authentication (ID token) from
+      // authorization (access token). Supabase requires both for Google.
+      final authorization =
+          await account.authorizationClient.authorizationForScopes(
+            _googleScopes,
+          ) ??
+          await account.authorizationClient.authorizeScopes(_googleScopes);
+
       await supabase.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
+        accessToken: authorization.accessToken,
       );
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
