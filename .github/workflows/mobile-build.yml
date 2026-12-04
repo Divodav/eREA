@@ -12,6 +12,14 @@ on:
           - both
           - android
           - ios
+      ios_distribution:
+        description: Distribution iOS
+        required: true
+        default: artifact
+        type: choice
+        options:
+          - artifact
+          - testflight
 
 permissions:
   contents: read
@@ -89,6 +97,9 @@ jobs:
       APP_DIR: apps/erea_${{ matrix.app }}
       APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+      APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+      APP_STORE_KEY_CONTENT_BASE64: ${{ secrets.APP_STORE_KEY_CONTENT_BASE64 }}
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
       MATCH_GIT_PRIVATE_KEY: ${{ secrets.MATCH_GIT_PRIVATE_KEY }}
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
@@ -125,6 +136,18 @@ jobs:
             printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
           fi
+      - name: Validate TestFlight upload secrets
+        if: ${{ inputs.ios_distribution == 'testflight' }}
+        shell: bash
+        run: |
+          missing=()
+          for name in APP_STORE_KEY_ID APP_STORE_ISSUER_ID APP_STORE_KEY_CONTENT_BASE64; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
       - name: Install read-only Match deploy key
         shell: bash
         run: |
@@ -138,7 +161,11 @@ jobs:
       - name: Prepare production config and Maps key
         run: node scripts/ci/prepare_release_config.mjs ios ${{ matrix.app }}
       - name: Build signed IPA without store upload
+        if: ${{ inputs.ios_distribution != 'testflight' }}
         run: bundle exec fastlane ios build_only
+      - name: Build signed IPA and upload to TestFlight
+        if: ${{ inputs.ios_distribution == 'testflight' }}
+        run: bundle exec fastlane ios beta
       - name: Keep signed IPA as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
