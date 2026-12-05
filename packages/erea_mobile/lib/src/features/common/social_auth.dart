@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,6 +16,15 @@ class SocialAuth {
     defaultValue: true,
   );
 
+  static const _googleWebClientId =
+      '502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com';
+  static const Map<Product, String> _googleIosClientIds = {
+    Product.client: '502233065175-k6e02nq350j4rnrg144r8qr3il2q7p3o.apps.googleusercontent.com',
+    Product.pro: '502233065175-s4qd8c4rs54gkvejo9fkgijg9m6gule9.apps.googleusercontent.com',
+  };
+
+  static Future<void>? _googleSignInInitialization;
+
   static bool get appleAvailable =>
       Platform.isIOS || (Platform.isAndroid && _appleOAuthOnAndroid);
 
@@ -22,15 +32,51 @@ class SocialAuth {
     SupabaseClient supabase,
     Product product,
   ) async {
-    // Keep Google nonce validation enabled in Supabase by using its OAuth/PKCE
-    // flow on iOS as well as Android instead of exchanging a native ID token.
-    final launched = await supabase.auth.signInWithOAuth(
-      OAuthProvider.google,
-      redirectTo: 'erea-${product.name}://auth-callback',
+    final googleSignIn = GoogleSignIn.instance;
+    _googleSignInInitialization ??= googleSignIn.initialize(
+      clientId: Platform.isIOS ? _googleIosClientIds[product] : null,
+      serverClientId: _googleWebClientId,
     );
-    if (!launched) {
-      throw const AuthException('Impossible d’ouvrir la connexion Google.');
+    try {
+      await _googleSignInInitialization;
+    } catch (_) {
+      _googleSignInInitialization = null;
+      rethrow;
     }
+
+    if (!googleSignIn.supportsAuthenticate()) {
+      throw const AuthException(
+        'La connexion Google native n’est pas disponible sur cet appareil.',
+      );
+    }
+
+    final GoogleSignInAccount googleUser;
+    try {
+      googleUser = await googleSignIn.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const AuthException('Connexion Google annulée.');
+      }
+      rethrow;
+    }
+
+    final idToken = googleUser.authentication.idToken;
+    if (idToken == null) {
+      throw const AuthException('Google n’a pas renvoyé de jeton ID.');
+    }
+
+    const scopes = ['email', 'profile'];
+    final authorization =
+        await googleUser.authorizationClient.authorizationForScopes(scopes) ??
+        await googleUser.authorizationClient.authorizeScopes(scopes);
+
+    await supabase.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+      accessToken: authorization.accessToken,
+    );
   }
 
   static Future<void> signInWithApple(
