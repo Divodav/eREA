@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain.dart';
 
@@ -92,6 +93,7 @@ class SocialAuth {
       final launched = await supabase.auth.signInWithOAuth(
         OAuthProvider.apple,
         redirectTo: 'erea-${product.name}://auth-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
       );
       if (!launched) {
         throw const AuthException('Impossible d’ouvrir la connexion Apple.');
