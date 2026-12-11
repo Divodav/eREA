@@ -14,6 +14,8 @@ import 'cancel_page.dart';
 import 'order_controller.dart';
 import 'review_page.dart';
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 typedef _OrderSelection = ({
   Json? order,
   Json? contact,
@@ -72,11 +74,13 @@ class _OrderPageState extends State<OrderPage> {
 
   Future<void> _complete(Json order) async {
     final currency = '${order['currency']}';
+    final proPlayBuild =
+        _hideProWalletForPlay && app(context).product == Product.pro;
     final ok = await confirm(
       context,
       'Terminer la prestation ?',
       '${tr('Montant en espèces')} : ${money(order['estimated_price'], currency)}\n'
-          '${tr('Commission prélevée sur votre wallet')} : ${money(order['commission_amount'], currency)}',
+          '${tr(proPlayBuild ? 'Commission eREA' : 'Commission prélevée sur votre wallet')} : ${money(order['commission_amount'], currency)}',
       action: 'Confirmer et encaisser',
     );
     if (ok) await progress('complete');

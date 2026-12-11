@@ -4,6 +4,8 @@ import '../../domain.dart';
 import '../../ui.dart';
 import 'dispute_page.dart';
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 class HelpPage extends StatelessWidget {
   const HelpPage({super.key});
 
@@ -164,20 +166,31 @@ class HelpPage extends StatelessWidget {
           _FaqGroup(
             isDark: isDark,
             faqs: isPro
-                ? const [
-                    (
-                      'Pourquoi ne puis-je pas passer en Live ?',
-                      'Le statut Live nécessite une identité validée (KYC), la localisation activée et un solde wallet suffisant. Vérifiez ces trois points depuis votre espace.',
-                    ),
-                    (
-                      'Comment fonctionne la commission eREA ?',
-                      'Le client règle la prestation en espèces. La commission eREA est prélevée sur votre wallet lorsque la prestation est terminée.',
-                    ),
-                    (
-                      'Ma recharge Mobile Money est en attente',
-                      'Une recharge peut prendre quelques instants. Ne relancez pas un deuxième paiement pendant la vérification.',
-                    ),
-                  ]
+                ? _hideProWalletForPlay
+                      ? const [
+                          (
+                            'Pourquoi ne puis-je pas passer en Live ?',
+                            'Pour activer votre disponibilité, votre identité doit être validée et votre position doit être activée. Si le bouton reste indisponible, réessayez ou contactez l’assistance eREA.',
+                          ),
+                          (
+                            'Comment fonctionne la commission eREA ?',
+                            'La commission de plateforme est calculée pour chaque prestation terminée. Son montant et ses modalités sont précisés dans les conditions professionnelles.',
+                          ),
+                        ]
+                      : const [
+                          (
+                            'Pourquoi ne puis-je pas passer en Live ?',
+                            'Le statut Live nécessite une identité validée (KYC), la localisation activée et un solde wallet suffisant. Vérifiez ces trois points depuis votre espace.',
+                          ),
+                          (
+                            'Comment fonctionne la commission eREA ?',
+                            'Le client règle la prestation en espèces. La commission eREA est prélevée sur votre wallet lorsque la prestation est terminée.',
+                          ),
+                          (
+                            'Ma recharge Mobile Money est en attente',
+                            'Une recharge peut prendre quelques instants. Ne relancez pas un deuxième paiement pendant la vérification.',
+                          ),
+                        ]
                 : const [
                     (
                       'Comment se passe le paiement ?',
