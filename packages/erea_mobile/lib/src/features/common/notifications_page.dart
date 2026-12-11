@@ -359,10 +359,6 @@ Future<bool> openNotificationTarget(
       if (!pro) return false;
       open(context, const KycPage());
       return true;
-    case 'recharge':
-      if (!pro) return false;
-      open(context, const RechargeHistoryPage());
-      return true;
     default:
       return false;
   }
@@ -538,7 +534,6 @@ class _NotificationCard extends StatelessWidget {
     'profile' => Icons.person_outline_rounded,
     'offer' => Icons.bolt_rounded,
     'dispute' => Icons.flag_outlined,
-    'recharge' => Icons.account_balance_wallet_outlined,
     _ => Icons.notifications_none_rounded,
   };
 
@@ -643,3 +638,4 @@ class _EmptyNotifications extends StatelessWidget {
     );
   }
 }
+
