@@ -352,6 +352,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> _openExternalTarget(EreaExternalTarget? target) async {
     if (target == null || !mounted) return;
+    if (target.type == 'wallet-return') {
+      if (app(context).product != Product.pro) return;
+      await app(context).refresh(forceWait: true);
+      if (!mounted) return;
+      final eligible =
+          app(context).state.professional?['wallet_eligible'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            eligible
+                ? 'Votre solde permet à nouveau de recevoir des commandes. Activez votre disponibilité.'
+                : 'La recharge est encore en cours de confirmation. Le statut sera actualisé automatiquement.',
+          ),
+        ),
+      );
+      return;
+    }
     try {
       final opened = await openNotificationTarget(
         context,
@@ -382,26 +399,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final pro = app(context).product == Product.pro;
     final pages = pro
-        ? const [ProHome(), WalletPage(), HistoryPage(), ProfilePage()]
+        ? const [ProHome(), HistoryPage(), ProfilePage()]
         : const [ClientHome(), HistoryPage(), ProfilePage()];
     final labels = pro
-        ? ['Accueil', 'Wallet', 'Historique', 'Profil']
+        ? ['Accueil', 'Historique', 'Profil']
         : ['Accueil', 'Activité', 'Profil'];
     final icons = pro
-        ? [
-            Icons.home_outlined,
-            Icons.account_balance_wallet_outlined,
-            Icons.history_outlined,
-            Icons.person_outline,
-          ]
+        ? [Icons.home_outlined, Icons.history_outlined, Icons.person_outline]
         : [Icons.home_outlined, Icons.history_outlined, Icons.person_outline];
     final selectedIcons = pro
-        ? [
-            Icons.home_rounded,
-            Icons.account_balance_wallet_rounded,
-            Icons.history_rounded,
-            Icons.person_rounded,
-          ]
+        ? [Icons.home_rounded, Icons.history_rounded, Icons.person_rounded]
         : [Icons.home_rounded, Icons.history_rounded, Icons.person_rounded];
     return Stack(
       children: [
