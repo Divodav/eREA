@@ -1,7 +1,7 @@
 name: erea_pro
 description: eREA Pro — reconstruction CDC 2026
 publish_to: none
-version: 1.0.2+6
+version: 1.0.3+100302
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:

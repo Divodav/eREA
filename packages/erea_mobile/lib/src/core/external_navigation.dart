@@ -30,6 +30,15 @@ class EreaDeepLinks {
   static Uri? takePending() => _pending.isEmpty ? null : _pending.removeFirst();
 
   static void _capture(Uri uri) {
+    if (uri.scheme == 'erea-pro' && uri.host == 'wallet-return') {
+      if (_events.hasListener) {
+        _events.add(uri);
+      } else {
+        _pending.clear();
+        _pending.addLast(uri);
+      }
+      return;
+    }
     if (uri.scheme != 'https' || !_hosts.contains(uri.host.toLowerCase())) {
       return;
     }
@@ -42,6 +51,12 @@ class EreaDeepLinks {
   }
 
   static EreaExternalTarget? targetFromUri(Uri uri) {
+    if (uri.scheme == 'erea-pro' &&
+        uri.host == 'wallet-return' &&
+        uri.pathSegments.isEmpty &&
+        uri.queryParameters.isEmpty) {
+      return (type: 'wallet-return', id: '');
+    }
     if (uri.scheme != 'https' || !_hosts.contains(uri.host.toLowerCase())) {
       return null;
     }
@@ -53,7 +68,6 @@ class EreaDeepLinks {
       'profile' => 'profile',
       'kyc' => 'kyc',
       'reviews' => 'reviews',
-      'recharge' => 'recharge',
       _ => '',
     };
     if (type.isEmpty) return null;
@@ -67,7 +81,7 @@ class EreaDeepLinks {
   static EreaExternalTarget? _targetFromData(Map<String, dynamic> data) {
     final type = '${data['target'] ?? ''}';
     final id = '${data['target_id'] ?? ''}';
-    const noIdTargets = {'profile', 'kyc', 'reviews', 'recharge'};
+    const noIdTargets = {'profile', 'kyc', 'reviews'};
     if (noIdTargets.contains(type) && (id.isEmpty || id == 'null')) {
       return (type: type, id: '');
     }

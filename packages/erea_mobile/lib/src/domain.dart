@@ -69,13 +69,6 @@ String statusName(String? status) => switch (status) {
   _ => status ?? '',
 };
 bool notificationUnread(Json notification) => notification['read_at'] == null;
-String rechargeStatusName(String? status) => switch (status) {
-  'pending' => 'En attente',
-  'success' => 'Recharge réussie',
-  'failed' => 'Recharge échouée',
-  'unknown' => 'À vérifier',
-  _ => status ?? '',
-};
 String operatorName(String? operator) => switch (operator) {
   'mpesa' => 'M-Pesa',
   'orange' => 'Orange Money',
@@ -104,11 +97,10 @@ class AppState extends Equatable {
       professionalLoaded,
       settingsLoaded,
       ordersLoaded,
-      walletsLoaded,
       offersLoaded,
       notificationsLoaded;
   final Json? profile, professional, settings;
-  final List<Json> orders, wallets, offers, notifications;
+  final List<Json> orders, offers, notifications;
   final String? error;
   final DateTime? lastSyncedAt;
   const AppState({
@@ -121,14 +113,12 @@ class AppState extends Equatable {
     this.professionalLoaded = false,
     this.settingsLoaded = false,
     this.ordersLoaded = false,
-    this.walletsLoaded = false,
     this.offersLoaded = false,
     this.notificationsLoaded = false,
     this.profile,
     this.professional,
     this.settings,
     this.orders = const [],
-    this.wallets = const [],
     this.offers = const [],
     this.notifications = const [],
     this.error,
@@ -137,13 +127,7 @@ class AppState extends Equatable {
   Json? get currentOrder => orders.where(activeOrder).firstOrNull;
   bool get clientHomeLoaded => profileLoaded && ordersLoaded;
   bool get proHomeLoaded =>
-      profileLoaded &&
-      professionalLoaded &&
-      settingsLoaded &&
-      ordersLoaded &&
-      walletsLoaded;
-  bool get walletDataLoaded =>
-      professionalLoaded && settingsLoaded && walletsLoaded;
+      profileLoaded && professionalLoaded && settingsLoaded && ordersLoaded;
 
   AppState copy({
     bool? ready,
@@ -155,14 +139,12 @@ class AppState extends Equatable {
     bool? professionalLoaded,
     bool? settingsLoaded,
     bool? ordersLoaded,
-    bool? walletsLoaded,
     bool? offersLoaded,
     bool? notificationsLoaded,
     Json? profile,
     Json? professional,
     Json? settings,
     List<Json>? orders,
-    List<Json>? wallets,
     List<Json>? offers,
     List<Json>? notifications,
     String? error,
@@ -177,14 +159,12 @@ class AppState extends Equatable {
     professionalLoaded: professionalLoaded ?? this.professionalLoaded,
     settingsLoaded: settingsLoaded ?? this.settingsLoaded,
     ordersLoaded: ordersLoaded ?? this.ordersLoaded,
-    walletsLoaded: walletsLoaded ?? this.walletsLoaded,
     offersLoaded: offersLoaded ?? this.offersLoaded,
     notificationsLoaded: notificationsLoaded ?? this.notificationsLoaded,
     profile: profile ?? this.profile,
     professional: professional ?? this.professional,
     settings: settings ?? this.settings,
     orders: orders ?? this.orders,
-    wallets: wallets ?? this.wallets,
     offers: offers ?? this.offers,
     notifications: notifications ?? this.notifications,
     error: error,
@@ -201,14 +181,12 @@ class AppState extends Equatable {
     professionalLoaded,
     settingsLoaded,
     ordersLoaded,
-    walletsLoaded,
     offersLoaded,
     notificationsLoaded,
     profile,
     professional,
     settings,
     orders,
-    wallets,
     offers,
     notifications,
     error,

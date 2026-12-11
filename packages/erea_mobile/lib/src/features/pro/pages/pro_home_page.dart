@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../controller.dart';
 import '../../../domain.dart';
@@ -8,7 +10,6 @@ import '../../../order_page.dart';
 import '../../../common_pages.dart';
 import 'kyc_page.dart';
 import 'pro_setup_page.dart';
-import 'recharge_page.dart';
 import 'reviews_page.dart';
 import 'salon_page.dart';
 import 'services_page.dart';
@@ -24,8 +25,6 @@ class ProHome extends StatelessWidget {
         ({
           Json? profile,
           Json? professional,
-          Json? wallet,
-          Json? settings,
           Json? currentOrder,
           bool busy,
           bool homeDataLoaded,
@@ -35,25 +34,19 @@ class ProHome extends StatelessWidget {
         selector: (state) => (
           profile: state.profile,
           professional: state.professional,
-          wallet: state.wallets
-              .where((w) => w['currency'] == 'CDF')
-              .firstOrNull,
-          settings: state.settings,
           currentOrder: state.currentOrder,
           busy: state.busy,
           homeDataLoaded: state.proHomeLoaded,
           offline: state.offline,
         ),
         builder: (context, state) {
+          final androidStoreBuild =
+              defaultTargetPlatform == TargetPlatform.android;
           final professional = state.professional;
-          const currency = 'CDF';
-          final wallet = state.wallet;
           final live = professional?['is_live'] == true;
+          final walletEligible = professional?['wallet_eligible'] == true;
           final approved = professional?['verification_status'] == 'approved';
           final currentOrder = state.currentOrder;
-          final minRequired = _number(state.settings?['minimum_cdf']);
-          final balance = _number(wallet?['balance']);
-          final balanceEnough = balance >= minRequired;
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final firstName =
               state.profile?['full_name']?.toString().trim().split(' ').first ??
@@ -63,10 +56,8 @@ class ProHome extends StatelessWidget {
               ? null
               : app(context).repository.avatar(avatarPath);
 
-          final promoLive = state.settings?['promo_live_enabled'] == true;
-
           final canToggleLive =
-              approved && !state.busy && (live || balanceEnough || promoLive);
+              approved && !state.busy && (live || walletEligible);
 
           return RefreshIndicator(
             onRefresh: () => app(context).refresh(forceWait: true),
@@ -158,21 +149,21 @@ class ProHome extends StatelessWidget {
                               live: live,
                               isInService: currentOrder != null,
                               approved: approved,
-                              balanceEnough: balanceEnough,
-                              minRequired: minRequired,
-                              currency: currency,
+                              walletEligible: walletEligible,
                               busy: state.busy,
                               canToggle: canToggleLive,
                               isDark: isDark,
-                              promoLive: promoLive,
                               verificationReason:
                                   '${professional?['verification_reason'] ?? ''}'
                                       .trim(),
-                              onToggle: (value) =>
-                                  _toggleLive(context, value, currency),
+                              onToggle: (value) => _toggleLive(context, value),
+                              onReceiveOrders: () => _receiveOrders(
+                                context,
+                                walletEligible,
+                                androidStoreBuild,
+                              ),
+                              hideFinancialDetails: androidStoreBuild,
                               onKyc: () => open(context, const ProSetupPage()),
-                              onRecharge: () =>
-                                  open(context, const RechargePage()),
                             ),
                             if (currentOrder != null) ...[
                               const SizedBox(height: 12),
@@ -185,15 +176,6 @@ class ProHome extends StatelessWidget {
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 14),
-                            _WalletCard(
-                              currency: currency,
-                              balance: balance,
-                              minimum: minRequired,
-                              isDark: isDark,
-                              onRecharge: () =>
-                                  open(context, const RechargePage()),
-                            ),
                             const SizedBox(height: 22),
                             Row(
                               children: [
@@ -301,11 +283,7 @@ class ProHome extends StatelessWidget {
         },
       );
 
-  Future<void> _toggleLive(
-    BuildContext context,
-    bool value,
-    String currency,
-  ) async {
+  Future<void> _toggleLive(BuildContext context, bool value) async {
     if (!value) {
       final keepTracking =
           app(context).state.professional?['is_in_service'] == true ||
@@ -319,29 +297,92 @@ class ProHome extends StatelessWidget {
 
     final result = await app(context).perform(() async {
       final position = await app(context).position();
-      final response = await app(context).repository.rpc('set_live', {
-        'p_live': true,
-        'p_currency': currency,
-        'p_lat': position.latitude,
-        'p_lng': position.longitude,
-      });
+      final response = await app(context).repository
+          .rpc('set_live', {
+            'p_live': true,
+            'p_lat': position.latitude,
+            'p_lng': position.longitude,
+          })
+          .catchError((Object error) {
+            if (defaultTargetPlatform == TargetPlatform.android) {
+              return <String, dynamic>{
+                'is_live': false,
+                'reason': 'unavailable',
+              };
+            }
+            throw error;
+          });
       if (response['is_live'] == true) {
         await app(context).watchPosition();
       }
       return response;
     });
 
-    if (result != null &&
-        result['reason'] == 'insufficient_balance' &&
-        context.mounted) {
-      final missing = _number(result['missing']);
-      open(context, RechargePage(minimum: missing));
+    if (result != null && result['is_live'] != true && context.mounted) {
+      if (result['reason'] == 'insufficient_balance') {
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          _showAvailabilityMessage(context);
+        } else {
+          await _openWalletPortal(context);
+        }
+        return;
+      }
+      _showAvailabilityMessage(context);
     }
   }
 
-  static double _number(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse('$value') ?? 0;
+  void _showAvailabilityMessage(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'La réception des demandes ne peut pas être activée pour le moment. Réessayez plus tard ou contactez l’assistance eREA.',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _receiveOrders(
+    BuildContext context,
+    bool walletEligible,
+    bool androidStoreBuild,
+  ) async {
+    if (walletEligible) {
+      await _toggleLive(context, true);
+      return;
+    }
+    if (androidStoreBuild) {
+      await _toggleLive(context, true);
+      return;
+    }
+    await _openWalletPortal(context);
+  }
+
+  Future<void> _openWalletPortal(BuildContext context) async {
+    try {
+      final response = await app(context).repository.db.functions
+          .invoke('create-pro-portal-handoff')
+          .timeout(const Duration(seconds: 15));
+      final data = response.data;
+      final url = data is Map ? Uri.tryParse('${data['url'] ?? ''}') : null;
+      if (url == null ||
+          url.scheme != 'https' ||
+          url.host != 'erea-app.com' ||
+          url.path != '/espace-pro' ||
+          !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        throw StateError('Le portail wallet ne peut pas être ouvert.');
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Impossible d’ouvrir la recharge sécurisée. Vérifiez votre connexion puis réessayez.',
+          ),
+        ),
+      );
+    }
   }
 }
 
@@ -563,39 +604,35 @@ class _LiveCard extends StatelessWidget {
   final bool live;
   final bool isInService;
   final bool approved;
-  final bool balanceEnough;
-  final double minRequired;
-  final String currency;
+  final bool walletEligible;
+  final bool hideFinancialDetails;
   final bool busy;
   final bool canToggle;
   final bool isDark;
-  final bool promoLive;
   final String verificationReason;
   final ValueChanged<bool> onToggle;
+  final VoidCallback onReceiveOrders;
   final VoidCallback onKyc;
-  final VoidCallback onRecharge;
 
   const _LiveCard({
     required this.live,
     required this.isInService,
     required this.approved,
-    required this.balanceEnough,
-    required this.minRequired,
-    required this.currency,
+    required this.walletEligible,
+    required this.hideFinancialDetails,
     required this.busy,
     required this.canToggle,
     required this.isDark,
-    required this.promoLive,
     required this.verificationReason,
     required this.onToggle,
+    required this.onReceiveOrders,
     required this.onKyc,
-    required this.onRecharge,
   });
 
   @override
   Widget build(BuildContext context) {
     final blockedByKyc = !approved;
-    final blockedByBalance = approved && !balanceEnough && !live && !promoLive;
+    final blockedByWallet = !walletEligible;
     final eyebrow = blockedByKyc
         ? 'VALIDATION'
         : isInService
@@ -607,8 +644,6 @@ class _LiveCard extends StatelessWidget {
         ? 'Validation en attente'
         : isInService
         ? (live ? 'Vous restez en ligne' : 'Prestation en cours')
-        : blockedByBalance
-        ? 'Rechargez pour passer en ligne'
         : live
         ? 'Vous êtes en ligne'
         : 'Passez en ligne';
@@ -620,12 +655,12 @@ class _LiveCard extends StatelessWidget {
         ? (live
               ? 'Aucune autre demande ne vous sera proposée avant la fin de cette prestation.'
               : 'Vous êtes hors ligne. La prestation en cours continue; aucune autre demande ne vous sera proposée.')
-        : blockedByBalance
-        ? 'Votre solde doit atteindre ${money(minRequired, currency)} avant de pouvoir recevoir des demandes.'
-        : (promoLive && !balanceEnough && !live)
-        ? 'Période promotionnelle active : vous pouvez passer en Live sans solde minimum.'
         : live
         ? 'Les demandes proches de vous peuvent vous être envoyées.'
+        : blockedByWallet
+        ? hideFinancialDetails
+              ? 'La réception des demandes n’est pas disponible pour le moment.'
+              : 'Un solde d’au moins 5 000 CDF est nécessaire. Rechargez votre wallet pour reprendre la réception des demandes.'
         : 'Activez votre disponibilité pour recevoir des demandes à Kinshasa.';
 
     return Container(
@@ -771,13 +806,14 @@ class _LiveCard extends StatelessWidget {
               height: 46,
               onPressed: onKyc,
             ),
-          ] else if (blockedByBalance) ...[
+          ],
+          if (!blockedByKyc && blockedByWallet && !isInService) ...[
             const SizedBox(height: 12),
             ReaButton(
-              label: tr('Recharger le wallet'),
-              icon: Icons.add_card_rounded,
-              height: 46,
-              onPressed: onRecharge,
+              label: tr('Recevoir des commandes'),
+              icon: Icons.notifications_active_outlined,
+              height: 48,
+              onPressed: busy ? null : onReceiveOrders,
             ),
           ],
         ],
@@ -875,146 +911,6 @@ class _MissionCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _WalletCard extends StatelessWidget {
-  final String currency;
-  final double balance;
-  final double minimum;
-  final bool isDark;
-  final VoidCallback onRecharge;
-
-  const _WalletCard({
-    required this.currency,
-    required this.balance,
-    required this.minimum,
-    required this.isDark,
-    required this.onRecharge,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final enough = balance >= minimum;
-    final progress = minimum <= 0 ? 1.0 : (balance / minimum).clamp(0, 1);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? ReaColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? ReaColors.darkBorder : _ProHomeColors.hairline,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                tr('WALLET'),
-                style: TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                currency,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? ReaColors.yellow : _ProHomeColors.accentInk,
-                ),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: onRecharge,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  foregroundColor: isDark ? ReaColors.yellow : ReaColors.black,
-                ),
-                child: Text(
-                  tr('Recharger'),
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.06),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            ),
-            child: Text(
-              money(balance, currency),
-              key: ValueKey(money(balance, currency)),
-              style: TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                color: isDark ? ReaColors.white : ReaColors.black,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: progress.toDouble()),
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutCubic,
-              builder: (context, animatedProgress, _) =>
-                  LinearProgressIndicator(
-                    value: animatedProgress,
-                    minHeight: 5,
-                    backgroundColor: isDark
-                        ? const Color(0xFF2E2E34)
-                        : const Color(0xFFE8E4DA),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      enough ? ReaColors.success : ReaColors.warning,
-                    ),
-                  ),
-            ),
-          ),
-          const SizedBox(height: 5),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: Text(
-              enough
-                  ? '${tr('Minimum Live atteint')} · ${money(minimum, currency)}'
-                  : '${tr('Il manque')} ${money(minimum - balance, currency)} ${tr('pour le Live')}',
-              key: ValueKey('$enough:$balance:$minimum'),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                color: enough
-                    ? (isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted)
-                    : ReaColors.warning,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

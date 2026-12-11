@@ -350,6 +350,27 @@ class AppController extends Cubit<AppState> {
           }
           professional = await repository.own('pro_profiles');
         }
+        final professionalRow = professional;
+        if (professionalRow != null) {
+          try {
+            final eligibility =
+                await repository.rpc('pro_order_eligibility') as Map;
+            professional = {
+              ...professionalRow,
+              'wallet_eligible': eligibility['eligible'] == true,
+              'wallet_minimum_cdf': eligibility['minimum_cdf'],
+              'wallet_eligibility_known': true,
+            };
+          } catch (_) {
+            // En cas d'indisponibilité, l'interface reste prudente ; le serveur
+            // reste l'autorité finale pour autoriser toute nouvelle commande.
+            professional = {
+              ...professionalRow,
+              'wallet_eligible': false,
+              'wallet_eligibility_known': false,
+            };
+          }
+        }
       }
       if (profile['is_suspended'] == true || profile['deleted_at'] != null) {
         await stopPosition();
@@ -410,9 +431,8 @@ class AppController extends Cubit<AppState> {
         listenToOwnRows('notifications', 'user_id');
         if (product == Product.pro) {
           listenToOwnRows('pro_profiles', 'id');
-          listenToOwnRows('dispatch_offers', 'pro_id');
           listenToOwnRows('wallet_accounts', 'pro_id');
-          listenToOwnRows('recharge_requests', 'pro_id');
+          listenToOwnRows('dispatch_offers', 'pro_id');
         }
         _channel = channel.subscribe();
       }
@@ -447,14 +467,6 @@ class AppController extends Cubit<AppState> {
       final secondaryData = await Future.wait<dynamic>([
         if (product == Product.pro)
           repository.rows(
-            'wallet_accounts',
-            field: 'pro_id',
-            value: repository.uid,
-          )
-        else
-          Future.value(<Json>[]),
-        if (product == Product.pro)
-          repository.rows(
             'dispatch_offers',
             field: 'pro_id',
             value: repository.uid,
@@ -462,8 +474,7 @@ class AppController extends Cubit<AppState> {
         else
           Future.value(<Json>[]),
       ]);
-      final wallets = List<Json>.from(secondaryData[0] as List);
-      final offers = List<Json>.from(secondaryData[1] as List)
+      final offers = List<Json>.from(secondaryData[0] as List)
           .where(
             (x) =>
                 x['status'] == 'offered' &&
@@ -510,8 +521,6 @@ class AppController extends Cubit<AppState> {
           settingsLoaded: true,
           orders: orders,
           ordersLoaded: true,
-          wallets: wallets,
-          walletsLoaded: true,
           offers: offers,
           offersLoaded: true,
           error: null,
@@ -554,12 +563,11 @@ class AppController extends Cubit<AppState> {
           .limit(50)
           .timeout(const Duration(seconds: 15));
       if (isClosed || repository.db.auth.currentUser?.id != userId) return;
-      emit(
-        state.copy(
-          notifications: rows.map((row) => Json.from(row as Map)).toList(),
-          notificationsLoaded: true,
-        ),
-      );
+      final notifications = rows
+          .map((row) => Json.from(row as Map))
+          .where((row) => product != Product.pro || row['target'] != 'recharge')
+          .toList();
+      emit(state.copy(notifications: notifications, notificationsLoaded: true));
     } catch (_) {
       // Notifications are secondary; the dashboard stays usable and the next refresh retries.
     } finally {
