@@ -353,6 +353,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _openExternalTarget(EreaExternalTarget? target) async {
     if (target == null || !mounted) return;
     if (target.type == 'wallet-return') {
+      if (const bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET')) return;
       if (app(context).product != Product.pro) return;
       await app(context).refresh(forceWait: true);
       if (!mounted) return;

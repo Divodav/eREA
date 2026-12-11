@@ -150,10 +150,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
           _Slide(
             eyebrow: 'VOTRE ACTIVITÉ',
-            title: 'Un suivi clair, un wallet maîtrisé',
-            body: 'Suivez vos courses, vos commissions et rechargez votre wallet via Mobile Money.',
-            feature: 'Mobile Money · CDF',
-            icon: Icons.account_balance_wallet_rounded,
+            title: 'Un suivi clair de votre activité',
+            body: 'Retrouvez vos demandes, vos prestations et leur progression dans votre espace professionnel.',
+            feature: 'Demandes · Prestations · Historique',
+            icon: Icons.assignment_outlined,
           ),
         ]
       : const [

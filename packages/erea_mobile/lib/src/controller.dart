@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -13,6 +14,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'domain.dart';
 import 'repository.dart';
 import 'core/external_navigation.dart';
+
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
 
 class AppController extends Cubit<AppState> {
   final Product product;
@@ -351,7 +354,7 @@ class AppController extends Cubit<AppState> {
           professional = await repository.own('pro_profiles');
         }
         final professionalRow = professional;
-        if (professionalRow != null) {
+        if (professionalRow != null && !_hideProWalletForPlay) {
           try {
             final eligibility =
                 await repository.rpc('pro_order_eligibility') as Map;
@@ -431,7 +434,9 @@ class AppController extends Cubit<AppState> {
         listenToOwnRows('notifications', 'user_id');
         if (product == Product.pro) {
           listenToOwnRows('pro_profiles', 'id');
-          listenToOwnRows('wallet_accounts', 'pro_id');
+          if (!_hideProWalletForPlay) {
+            listenToOwnRows('wallet_accounts', 'pro_id');
+          }
           listenToOwnRows('dispatch_offers', 'pro_id');
         }
         _channel = channel.subscribe();

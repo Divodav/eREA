@@ -14,6 +14,8 @@ import 'reviews_page.dart';
 import 'salon_page.dart';
 import 'services_page.dart';
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 class ProHome extends StatelessWidget {
   const ProHome({super.key});
 
@@ -44,7 +46,10 @@ class ProHome extends StatelessWidget {
               defaultTargetPlatform == TargetPlatform.android;
           final professional = state.professional;
           final live = professional?['is_live'] == true;
-          final walletEligible = professional?['wallet_eligible'] == true;
+          // Android Play builds do not expose or read wallet features. The
+          // server remains authoritative when the professional goes online.
+          final walletEligible =
+              _hideProWalletForPlay || professional?['wallet_eligible'] == true;
           final approved = professional?['verification_status'] == 'approved';
           final currentOrder = state.currentOrder;
           final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -162,7 +167,8 @@ class ProHome extends StatelessWidget {
                                 walletEligible,
                                 androidStoreBuild,
                               ),
-                              hideFinancialDetails: androidStoreBuild,
+                              hideFinancialDetails:
+                                  _hideProWalletForPlay || androidStoreBuild,
                               onKyc: () => open(context, const ProSetupPage()),
                             ),
                             if (currentOrder != null) ...[
@@ -320,7 +326,8 @@ class ProHome extends StatelessWidget {
 
     if (result != null && result['is_live'] != true && context.mounted) {
       if (result['reason'] == 'insufficient_balance') {
-        if (defaultTargetPlatform == TargetPlatform.android) {
+        if (_hideProWalletForPlay ||
+            defaultTargetPlatform == TargetPlatform.android) {
           _showAvailabilityMessage(context);
         } else {
           await _openWalletPortal(context);
@@ -352,7 +359,7 @@ class ProHome extends StatelessWidget {
       await _toggleLive(context, true);
       return;
     }
-    if (androidStoreBuild) {
+    if (_hideProWalletForPlay || androidStoreBuild) {
       await _toggleLive(context, true);
       return;
     }

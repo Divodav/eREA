@@ -260,7 +260,7 @@ class _AuthPageState extends State<AuthPage> {
                                 ? 'Présentez votre activité et commencez à recevoir des demandes.'
                                 : 'Quelques informations et votre espace beauté est prêt.'
                           : pro
-                          ? 'Connectez-vous pour gérer vos prestations et votre wallet.'
+                          ? 'Connectez-vous pour gérer vos prestations et votre profil professionnel.'
                           : 'Connectez-vous pour retrouver vos commandes et vos adresses.',
                     ),
                     style: TextStyle(
