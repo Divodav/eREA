@@ -53,7 +53,7 @@ class Info extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 14,
               height: 1.5,
-              color: isDark ? const Color(0xFFD4D4D8) : ReaColors.textMuted,
+              color: isDark ? ReaColors.darkTextSoft : ReaColors.textMuted,
             ),
           ),
           if (action != null) ...[const SizedBox(height: 28), action!],

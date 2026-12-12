@@ -27,7 +27,7 @@ class LegalPage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  'eREA met en relation clients et professionnels de beauté à Kinshasa. Le prix confirmé est payé en espèces au professionnel. Les professionnels rechargent leur wallet pour régler les commissions de la plateforme.',
+                  'eREA met en relation clients et professionnels de beauté à Kinshasa. Le prix confirmé est payé en espèces au professionnel. Le montant de la commission eREA est communiqué au professionnel avant l’acceptation de la demande.',
                 ),
                 style: const TextStyle(fontSize: 13, height: 1.5),
               ),
@@ -51,7 +51,7 @@ class LegalPage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés. La désactivation du compte anonymise certains champs du profil; l’e-mail de connexion et les dossiers de commande, wallet, KYC et litige restent conservés selon leur nature et les obligations applicables.',
+                  'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés. La désactivation du compte anonymise certains champs du profil; l’e-mail de connexion et les dossiers de commande, KYC et litige restent conservés selon leur nature et les obligations applicables.',
                 ),
                 style: const TextStyle(fontSize: 13, height: 1.5),
               ),

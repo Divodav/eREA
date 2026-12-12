@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/rea_colors.dart';
 
 /// Composant officiel du logo eREA.
@@ -44,7 +45,10 @@ class ReaLogo extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: ReaColors.yellow,
                     borderRadius: BorderRadius.circular(8),

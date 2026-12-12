@@ -16,7 +16,9 @@ class EreaAudioService {
       await _player.play(AssetSource('sounds/${sound.filename}'));
     } catch (e) {
       // Silencieux : mode avion, fichier absent, mode silencieux système.
-      debugPrint('[EreaAudio] Impossible de jouer ${sound.filename}: ${e.runtimeType}');
+      debugPrint(
+        '[EreaAudio] Impossible de jouer ${sound.filename}: ${e.runtimeType}',
+      );
     }
   }
 

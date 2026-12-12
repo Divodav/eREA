@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../ui.dart';
 
@@ -80,9 +81,7 @@ class _ReviewPageState extends State<ReviewPage> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark
-                        ? const Color(0xFF9CA3AF)
-                        : ReaColors.textMuted,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -100,7 +99,9 @@ class _ReviewPageState extends State<ReviewPage> {
                           duration: const Duration(milliseconds: 150),
                           scale: isFilled ? 1.08 : 0.95,
                           child: Icon(
-                            isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                            isFilled
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
                             color: ReaColors.yellow,
                             size: 42,
                           ),
@@ -158,8 +159,8 @@ class _ReviewPageState extends State<ReviewPage> {
                     color: selected
                         ? ReaColors.yellow
                         : (isDark
-                            ? ReaColors.darkBorder
-                            : ReaColors.greyBorder),
+                              ? ReaColors.darkBorder
+                              : ReaColors.greyBorder),
                   ),
                 ),
                 onSelected: (val) {
@@ -203,6 +204,7 @@ class _ReviewPageState extends State<ReviewPage> {
                 });
                 if (mounted) setState(() => isSubmitting = false);
                 if (ok == true && context.mounted) {
+                  HapticFeedback.mediumImpact();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       behavior: SnackBarBehavior.floating,

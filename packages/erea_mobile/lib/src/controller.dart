@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -335,7 +336,9 @@ class AppController extends Cubit<AppState> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('onboarding_seen', true);
       }
-      if (product == Product.pro) {
+      final hideWalletFeatures =
+          defaultTargetPlatform == TargetPlatform.android;
+      if (product == Product.pro && !hideWalletFeatures) {
         // Si la row pro_profiles n'existe pas encore (utilisateurs créés avant
         // la migration du trigger), on la crée automatiquement.
         if (professional == null && profile['role'] == 'pro') {
@@ -431,7 +434,9 @@ class AppController extends Cubit<AppState> {
         listenToOwnRows('notifications', 'user_id');
         if (product == Product.pro) {
           listenToOwnRows('pro_profiles', 'id');
-          listenToOwnRows('wallet_accounts', 'pro_id');
+          if (defaultTargetPlatform != TargetPlatform.android) {
+            listenToOwnRows('wallet_accounts', 'pro_id');
+          }
           listenToOwnRows('dispatch_offers', 'pro_id');
         }
         _channel = channel.subscribe();

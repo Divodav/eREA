@@ -87,7 +87,11 @@ class EreaMap extends StatelessWidget {
                       },
                 child: CustomPaint(
                   painter: _KinshasaStylizedMapPainter(isDark: isDark),
-                  child: Padding(
+                  // Hauteur imposée (carte plein écran) : le contenu se
+                  // découpe proprement au lieu de déborder en grand texte.
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    primary: false,
                     padding: const EdgeInsets.all(14),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

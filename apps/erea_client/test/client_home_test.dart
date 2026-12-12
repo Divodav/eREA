@@ -21,6 +21,9 @@ AppController _controller({List<Json> orders = const []}) {
     AppState(
       ready: true,
       onboardingSeen: true,
+      // L'accueil reste en squelette tant que ses données ne sont pas chargées.
+      profileLoaded: true,
+      ordersLoaded: true,
       profile: const {
         'full_name': 'Éric Mukendi',
         'phone_number': '+243 89 000 0000',

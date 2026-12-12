@@ -15,8 +15,8 @@ class RequestPage extends StatefulWidget {
 }
 
 class _RequestPageState extends State<RequestPage> {
-  static const _warmSurface = Color(0xFFF7F4EC);
-  static const _accentInk = Color(0xFF7A5200);
+  static const _warmSurface = ReaColors.warmSurface;
+  static const _accentInk = ReaColors.accentInk;
 
   String travel = 'pro_moves', currency = 'CDF';
 
@@ -47,7 +47,7 @@ class _RequestPageState extends State<RequestPage> {
                 'MODE DE PRESTATION',
                 style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.2,
                   color: ReaColors.textMuted,

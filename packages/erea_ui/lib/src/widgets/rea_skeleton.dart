@@ -212,7 +212,8 @@ class ReaSkeletonForm extends StatelessWidget {
       const SizedBox(height: 18),
       for (var index = 0; index < fieldCount; index++) ...[
         ReaSkeletonPanel(
-          height: 82,
+          // 14 + 14 de marge, 2 de bordure et 53 de contenu.
+          height: 84,
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

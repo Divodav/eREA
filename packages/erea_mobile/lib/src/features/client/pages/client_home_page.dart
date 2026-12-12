@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../controller.dart';
@@ -18,23 +19,31 @@ import 'request_page.dart';
 class ClientHome extends StatelessWidget {
   const ClientHome({super.key});
 
-  static const _warmSurface = Color(0xFFF7F4EC);
+  static const _warmSurface = ReaColors.warmSurface;
   static const _activeSurface = Color(0xFFFFF8E1);
-  static const _accentInk = Color(0xFF7A5200);
-  static const _hairline = Color(0xFFE8E4DA);
+  static const _accentInk = ReaColors.accentInk;
 
   @override
   Widget build(BuildContext context) {
     return BlocSelector<
       AppController,
       AppState,
-      ({Json? profile, Json? order, bool homeDataLoaded, bool offline})
+      ({
+        Json? profile,
+        Json? order,
+        bool homeDataLoaded,
+        bool offline,
+        Json? lastCompleted,
+      })
     >(
       selector: (state) => (
         profile: state.profile,
         order: state.currentOrder,
         homeDataLoaded: state.clientHomeLoaded,
         offline: state.offline,
+        lastCompleted: state.orders
+            .where((o) => o['status'] == 'completed')
+            .firstOrNull,
       ),
       builder: (context, state) {
         final firstName =
@@ -129,7 +138,20 @@ class ClientHome extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
+                                if (!locked && state.lastCompleted != null) ...[
+                                  const SizedBox(height: 14),
+                                  _ReorderCard(
+                                    order: state.lastCompleted!,
+                                    onTap: () => open(
+                                      context,
+                                      RequestPage(
+                                        service:
+                                            '${state.lastCompleted!['service_type'] ?? 'coiffure_homme'}',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 14),
                                 _ServiceList(
                                   locked: locked,
                                   onSelect: (service) => open(
@@ -515,32 +537,45 @@ class _ServiceListState extends State<_ServiceList>
 
   @override
   Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final largeText = scale > 1.3;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final narrow = MediaQuery.sizeOf(context).width < 340;
 
+    Widget animated(int i, {required bool hero}) => FadeTransition(
+      opacity: _fades[i],
+      child: SlideTransition(
+        position: _slides[i],
+        child: _ServiceCard(
+          item: _services[i],
+          hero: hero,
+          onTap: widget.locked ? null : () => widget.onSelect(_services[i].id),
+        ),
+      ),
+    );
+
+    // Une grande carte, puis deux côte à côte. Avec un texte agrandi ou un
+    // écran étroit, toutes les cartes passent en pleine largeur.
+    if (largeText || narrow) {
+      return Column(
+        children: [
+          for (var i = 0; i < _services.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            animated(i, hero: true),
+          ],
+        ],
+      );
+    }
     return Column(
       children: [
-        for (var i = 0; i < _services.length; i++) ...[
-          if (i > 0)
-            Divider(
-              height: 1,
-              thickness: 1,
-              indent: largeText ? 76 : 102,
-              color: ClientHome._hairline,
-            ),
-          FadeTransition(
-            opacity: _fades[i],
-            child: SlideTransition(
-              position: _slides[i],
-              child: _ServiceRow(
-                item: _services[i],
-                onTap: widget.locked
-                    ? null
-                    : () => widget.onSelect(_services[i].id),
-              ),
-            ),
-          ),
-        ],
+        animated(0, hero: true),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (var i = 1; i < _services.length; i++) ...[
+              if (i > 1) const SizedBox(width: 12),
+              Expanded(child: animated(i, hero: false)),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -562,108 +597,299 @@ class _ServiceItem {
   });
 }
 
-class _ServiceRow extends StatelessWidget {
+class _ServiceCard extends StatelessWidget {
   final _ServiceItem item;
+  final bool hero;
   final VoidCallback? onTap;
 
-  const _ServiceRow({required this.item, required this.onTap});
+  const _ServiceCard({
+    required this.item,
+    required this.hero,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final largeText = scale > 1.3;
-    final imageSize = largeText ? 64.0 : 88.0;
+    final height = hero ? 188.0 : 200.0;
 
     return Semantics(
       button: enabled,
       enabled: enabled,
       label: '${item.title}, ${item.price}. ${item.description}',
-      child: Opacity(
-        opacity: enabled ? 1 : 0.55,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
+      child: ExcludeSemantics(
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: enabled ? 1 : 0.55,
+          child: _PressScale(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+            child: Container(
+              height: height,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                color: const Color(0xFFF1EEE6),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                    spreadRadius: -6,
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      item.image,
-                      width: imageSize,
-                      height: imageSize,
-                      fit: BoxFit.cover,
-                      cacheWidth: 264,
-                      cacheHeight: 264,
-                      filterQuality: FilterQuality.medium,
-                      excludeFromSemantics: true,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        width: imageSize,
-                        height: imageSize,
-                        color: const Color(0xFFF1EEE6),
-                        child: const Icon(
-                          Icons.image_not_supported_outlined,
-                          size: 22,
-                          color: ReaColors.textSubtle,
+                  Image.asset(
+                    item.image,
+                    fit: BoxFit.cover,
+                    cacheWidth: hero ? 900 : 480,
+                    filterQuality: FilterQuality.medium,
+                    excludeFromSemantics: true,
+                    errorBuilder: (context, error, stackTrace) => const Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 26,
+                        color: ReaColors.textSubtle,
+                      ),
+                    ),
+                  ),
+                  // Dégradé pour garder le texte lisible sur la photo.
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0.35, 1],
+                        colors: [Color(0x00000000), Color(0xD9000000)],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: ReaColors.yellow,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        item.price,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: ReaColors.black,
                         ),
                       ),
                     ),
                   ),
-                  SizedBox(width: largeText ? 12 : 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 14,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          item.title,
-                          maxLines: largeText ? 2 : 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: ReaColors.black,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontSize: hero ? 20 : 16,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.4,
+                                  color: ReaColors.white,
+                                ),
+                              ),
+                              if (hero) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  item.description,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    height: 1.3,
+                                    color: Color(0xFFE4E4E7),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.description,
-                          maxLines: largeText ? 3 : 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            height: 1.35,
-                            color: ReaColors.textMuted,
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: enabled
+                                ? ReaColors.white
+                                : Colors.white.withValues(alpha: 0.6),
+                            shape: BoxShape.circle,
                           ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          item.price,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                          child: Icon(
+                            enabled
+                                ? Icons.arrow_forward_rounded
+                                : Icons.lock_outline,
+                            size: 18,
                             color: ReaColors.black,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    enabled ? Icons.chevron_right_rounded : Icons.lock_outline,
-                    size: enabled ? 22 : 18,
-                    color: enabled ? ReaColors.textMuted : ReaColors.textSubtle,
-                  ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Léger enfoncement au toucher, comme un bouton natif.
+class _PressScale extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const _PressScale({required this.onTap, required this.child});
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  void _set(bool value) {
+    if (widget.onTap != null && _down != value) setState(() => _down = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              widget.onTap!();
+            },
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Raccourci pour refaire la dernière prestation terminée.
+class _ReorderCard extends StatelessWidget {
+  final Json order;
+  final VoidCallback onTap;
+
+  const _ReorderCard({required this.order, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final service = '${order['service_type'] ?? ''}';
+    final title = serviceName(service);
+    final done = DateTime.tryParse('${order['completed_at'] ?? ''}');
+    final days = done == null ? null : DateTime.now().difference(done).inDays;
+    final when = days == null
+        ? ''
+        : days <= 0
+        ? tr('aujourd’hui')
+        : days == 1
+        ? tr('hier')
+        : '${tr('il y a')} $days ${tr('jours')}';
+    final price = money(order['estimated_price'], '${order['currency']}');
+
+    return Semantics(
+      button: true,
+      label: '${tr('Recommander')} $title',
+      child: ExcludeSemantics(
+        child: _PressScale(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: ReaColors.goldLight,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: ReaColors.yellow.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: ReaColors.yellow,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.replay_rounded,
+                    size: 22,
+                    color: ReaColors.black,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${tr('Recommander')} : ${tr(title)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                          color: ReaColors.black,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [if (when.isNotEmpty) when, price].join(' · '),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          color: Color(0xFF6B5A1E),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 20,
+                  color: ReaColors.black,
+                ),
+              ],
             ),
           ),
         ),

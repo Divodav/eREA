@@ -261,7 +261,7 @@ class AvatarPreviewPage extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 12,
               height: 1.45,
-              color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
             ),
           ),
         ],

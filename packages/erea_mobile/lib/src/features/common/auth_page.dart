@@ -18,9 +18,9 @@ class AuthPage extends StatefulWidget {
 }
 
 class _AuthPageState extends State<AuthPage> {
-  static const _warmSurface = Color(0xFFF7F4EC);
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _accentInk = Color(0xFF7A5200);
+  static const _warmSurface = ReaColors.warmSurface;
+  static const _hairline = ReaColors.hairline;
+  static const _accentInk = ReaColors.accentInk;
 
   final key = GlobalKey<FormState>();
   final name = TextEditingController(),
@@ -231,7 +231,7 @@ class _AuthPageState extends State<AuthPage> {
                           pro ? 'PRO' : 'CLIENT',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1,
                             color: isDark ? ReaColors.yellow : ReaColors.black,
@@ -260,7 +260,7 @@ class _AuthPageState extends State<AuthPage> {
                                 ? 'Présentez votre activité et commencez à recevoir des demandes.'
                                 : 'Quelques informations et votre espace beauté est prêt.'
                           : pro
-                          ? 'Connectez-vous pour gérer vos prestations et votre wallet.'
+                          ? 'Connectez-vous pour gérer vos prestations et votre profil professionnel.'
                           : 'Connectez-vous pour retrouver vos commandes et vos adresses.',
                     ),
                     style: TextStyle(
@@ -268,7 +268,7 @@ class _AuthPageState extends State<AuthPage> {
                       fontSize: 14,
                       height: 1.45,
                       color: isDark
-                          ? const Color(0xFFA1A1AA)
+                          ? ReaColors.darkTextMuted
                           : ReaColors.textMuted,
                     ),
                   ),
@@ -375,7 +375,7 @@ class _AuthPageState extends State<AuthPage> {
                                     fontSize: 12,
                                     height: 1.35,
                                     color: isDark
-                                        ? const Color(0xFFD4D4D8)
+                                        ? ReaColors.darkTextSoft
                                         : ReaColors.textMuted,
                                   ),
                                 ),
@@ -421,7 +421,7 @@ class _AuthPageState extends State<AuthPage> {
                             fontFamily: 'Inter',
                             fontSize: 12,
                             color: isDark
-                                ? const Color(0xFFD4D4D8)
+                                ? ReaColors.darkTextSoft
                                 : ReaColors.textMuted,
                           ),
                         ),
@@ -434,7 +434,7 @@ class _AuthPageState extends State<AuthPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10,
+                        fontSize: 12,
                         color: isDark
                             ? ReaColors.textSubtle
                             : ReaColors.textSubtle,
@@ -510,7 +510,7 @@ class _AuthPageState extends State<AuthPage> {
                         tr('Conditions générales & confidentialité'),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10,
+                          fontSize: 12,
                           color: isDark
                               ? ReaColors.textSubtle
                               : ReaColors.textSubtle,
@@ -590,7 +590,7 @@ class _AuthPageState extends State<AuthPage> {
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               color: active
                   ? (isDark ? ReaColors.white : ReaColors.black)
-                  : (isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted),
+                  : (isDark ? ReaColors.darkTextMuted : ReaColors.textMuted),
             ),
           ),
         ),

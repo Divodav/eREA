@@ -283,12 +283,31 @@ class AppGate extends StatelessWidget {
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
+
+  /// Onglets de la barre de navigation.
+  static const homeTab = 0, historyTab = 1, profileTab = 2;
+
+  /// Bascule sur un onglet de la coquille. Renvoie `false` hors coquille
+  /// (page ouverte par-dessus), pour que l'appelant ouvre la page lui-même.
+  static bool showTab(BuildContext context, int tab) {
+    final shell = context.findAncestorStateOfType<_AppShellState>();
+    if (shell == null || !shell.mounted) return false;
+    HapticFeedback.selectionClick();
+    shell._select(tab);
+    return true;
+  }
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int index = 0;
+
+  void _select(int tab) {
+    if (index != tab) setState(() => index = tab);
+  }
+
   StreamSubscription<Uri>? _deepLinkSubscription;
   StreamSubscription<RemoteMessage>? _pushOpenedSubscription;
   StreamSubscription<RemoteMessage>? _pushForegroundSubscription;
@@ -440,7 +459,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     pro ? 'PRO' : 'CLIENT',
                     style: TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.0,
                       color: pro ? ReaColors.yellow : ReaColors.black,

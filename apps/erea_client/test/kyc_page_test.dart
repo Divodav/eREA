@@ -102,10 +102,14 @@ void main() {
     expect(find.text('Brouillon'), findsOneWidget);
     expect(find.text('Recto'), findsOneWidget);
     expect(find.text('Document ajouté'), findsOneWidget);
-    expect(find.text('Photo requise'), findsNWidgets(2));
-    expect(find.text('Photo de profil'), findsOneWidget);
-    expect(find.text('Nom et téléphone'), findsOneWidget);
-    expect(find.text('Au moins un service actif'), findsOneWidget);
+    // La carte de progression décale la liste : on compte aussi hors écran.
+    expect(find.text('Photo requise', skipOffstage: false), findsNWidgets(2));
+    expect(find.text('Photo de profil', skipOffstage: false), findsOneWidget);
+    expect(find.text('Nom et téléphone', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Au moins un service actif', skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.text('Soumettre mon dossier'), findsOneWidget);
 
     final button = tester.widget<ReaButton>(find.byType(ReaButton).last);
@@ -199,7 +203,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Ajouter'), findsOneWidget);
+    expect(find.text('Ajouter', skipOffstage: false), findsOneWidget);
     final button = tester.widget<ReaButton>(find.byType(ReaButton).last);
     expect(button.onPressed, isNull);
 

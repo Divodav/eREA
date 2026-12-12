@@ -40,9 +40,7 @@ Widget _page() {
               onPressed: () async {
                 await Navigator.of(context).push<bool>(
                   MaterialPageRoute(
-                    builder: (_) => AvatarPreviewPage(
-                      imageBytes: _avatarBytes,
-                    ),
+                    builder: (_) => AvatarPreviewPage(imageBytes: _avatarBytes),
                   ),
                 );
               },

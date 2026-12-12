@@ -73,7 +73,7 @@ Future<BitmapDescriptor> buildProAvatarMarker({
   canvas.drawCircle(center, outerRadius, Paint()..color = Colors.white);
 
   // ── Disque intérieur (ambre en ligne, gris sinon) ───────────────────────
-  final innerColor = isOnline ? ReaColors.yellow : const Color(0xFF9CA3AF);
+  final innerColor = isOnline ? ReaColors.yellow : ReaColors.textSubtle;
   canvas.drawCircle(center, innerRadius, Paint()..color = innerColor);
 
   if (photo != null) {

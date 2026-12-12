@@ -25,7 +25,7 @@ class ConnectionButton extends StatelessWidget {
               size: 21,
               color: Theme.of(context).brightness == Brightness.dark
                   ? ReaColors.yellow
-                  : const Color(0xFF7A5200),
+                  : ReaColors.accentInk,
             ),
             Positioned(
               right: -2,
@@ -92,9 +92,9 @@ class ConnectionButton extends StatelessWidget {
                 ),
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.45,
-                  color: Color(0xFF9CA3AF),
+                  color: ReaColors.textSubtle,
                 ),
               ),
               const SizedBox(height: 8),
@@ -104,7 +104,7 @@ class ConnectionButton extends StatelessWidget {
                     : '${tr('Dernière mise à jour')} : ${displayDate(lastSync)}',
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10.5,
+                  fontSize: 12,
                   color: ReaColors.textSubtle,
                 ),
               ),

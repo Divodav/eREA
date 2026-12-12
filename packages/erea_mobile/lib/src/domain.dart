@@ -193,3 +193,43 @@ class AppState extends Equatable {
     lastSyncedAt,
   ];
 }
+
+/// Gains nets (prix estimé moins commission) des prestations terminées par le
+/// prestataire, aujourd'hui et sur les 7 derniers jours, en heure de Kinshasa.
+({double today, double week, int todayCount, int weekCount}) proEarnings(
+  List<Json> orders,
+  String? proId,
+  DateTime now,
+) {
+  final kin = now.toUtc().add(const Duration(hours: 1));
+  final today = DateTime.utc(kin.year, kin.month, kin.day);
+  final weekStart = today.subtract(const Duration(days: 6));
+  var dayTotal = 0.0, weekTotal = 0.0;
+  var dayCount = 0, weekCount = 0;
+  for (final order in orders) {
+    if (order['status'] != 'completed' || order['currency'] != 'CDF') continue;
+    if (proId != null && order['pro_id'] != proId) continue;
+    final done = DateTime.tryParse('${order['completed_at'] ?? ''}')
+        ?.toUtc()
+        .add(const Duration(hours: 1));
+    if (done == null) continue;
+    final day = DateTime.utc(done.year, done.month, done.day);
+    if (day.isBefore(weekStart) || day.isAfter(today)) continue;
+    double number(dynamic v) =>
+        v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+    final net =
+        number(order['estimated_price']) - number(order['commission_amount']);
+    weekTotal += net;
+    weekCount++;
+    if (day == today) {
+      dayTotal += net;
+      dayCount++;
+    }
+  }
+  return (
+    today: dayTotal,
+    week: weekTotal,
+    todayCount: dayCount,
+    weekCount: weekCount,
+  );
+}

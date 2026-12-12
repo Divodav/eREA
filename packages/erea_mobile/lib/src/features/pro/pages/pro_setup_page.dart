@@ -16,8 +16,8 @@ class ProSetupPage extends StatefulWidget {
 }
 
 class _ProSetupPageState extends State<ProSetupPage> {
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _accent = Color(0xFF7A5200);
+  static const _hairline = ReaColors.hairline;
+  static const _accent = ReaColors.accentInk;
 
   bool loading = true;
   bool hasLoaded = false;
@@ -350,7 +350,7 @@ class _StatusHero extends StatelessWidget {
                     fontSize: 12,
                     height: 1.4,
                     color: isDark
-                        ? const Color(0xFFD4D4D8)
+                        ? ReaColors.darkTextSoft
                         : ReaColors.textMuted,
                   ),
                 ),
@@ -424,7 +424,7 @@ class _ProgressCard extends StatelessWidget {
               minHeight: 5,
               backgroundColor: isDark
                   ? const Color(0xFF2E2E34)
-                  : const Color(0xFFE8E4DA),
+                  : ReaColors.hairline,
               valueColor: AlwaysStoppedAnimation<Color>(
                 completed == total ? ReaColors.success : ReaColors.yellow,
               ),
@@ -535,7 +535,7 @@ class _SetupStep extends StatelessWidget {
                           color: complete
                               ? ReaColors.success
                               : (isDark
-                                    ? const Color(0xFF9CA3AF)
+                                    ? ReaColors.textSubtle
                                     : ReaColors.textMuted),
                         ),
                       ),

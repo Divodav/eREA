@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app.dart';
 import '../../../controller.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
@@ -29,6 +33,7 @@ class ProHome extends StatelessWidget {
           bool busy,
           bool homeDataLoaded,
           bool offline,
+          List<Json> orders,
         })
       >(
         selector: (state) => (
@@ -38,13 +43,17 @@ class ProHome extends StatelessWidget {
           busy: state.busy,
           homeDataLoaded: state.proHomeLoaded,
           offline: state.offline,
+          orders: state.orders,
         ),
         builder: (context, state) {
           final androidStoreBuild =
               defaultTargetPlatform == TargetPlatform.android;
           final professional = state.professional;
           final live = professional?['is_live'] == true;
-          final walletEligible = professional?['wallet_eligible'] == true;
+          // Android Play builds do not expose or read wallet features. The
+          // server remains authoritative when the professional goes online.
+          final walletEligible =
+              androidStoreBuild || professional?['wallet_eligible'] == true;
           final approved = professional?['verification_status'] == 'approved';
           final currentOrder = state.currentOrder;
           final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -84,8 +93,14 @@ class ProHome extends StatelessWidget {
                                       : firstName.characters.first
                                             .toUpperCase(),
                                   isDark: isDark,
-                                  onTap: () =>
-                                      open(context, const ProfilePage()),
+                                  onTap: () {
+                                    if (!AppShell.showTab(
+                                      context,
+                                      AppShell.profileTab,
+                                    )) {
+                                      open(context, const ProfilePage());
+                                    }
+                                  },
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -135,7 +150,7 @@ class ProHome extends StatelessWidget {
                                           fontFamily: 'Inter',
                                           fontSize: 12,
                                           color: isDark
-                                              ? const Color(0xFFA1A1AA)
+                                              ? ReaColors.darkTextMuted
                                               : ReaColors.textMuted,
                                         ),
                                       ),
@@ -176,6 +191,21 @@ class ProHome extends StatelessWidget {
                                 ),
                               ),
                             ],
+                            const SizedBox(height: 12),
+                            _EarningsRow(
+                              earnings: proEarnings(
+                                state.orders,
+                                '${state.profile?['id'] ?? ''}'.isEmpty
+                                    ? null
+                                    : '${state.profile!['id']}',
+                                DateTime.now(),
+                              ),
+                              isDark: isDark,
+                              onHistory: () => AppShell.showTab(
+                                context,
+                                AppShell.historyTab,
+                              ),
+                            ),
                             const SizedBox(height: 22),
                             Row(
                               children: [
@@ -192,14 +222,18 @@ class ProHome extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                Text(
-                                  tr('Espace prestataire'),
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? ReaColors.textSubtle
-                                        : ReaColors.textSubtle,
+                                Flexible(
+                                  child: Text(
+                                    tr('Espace prestataire'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? ReaColors.textSubtle
+                                          : ReaColors.textSubtle,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -284,6 +318,7 @@ class ProHome extends StatelessWidget {
       );
 
   Future<void> _toggleLive(BuildContext context, bool value) async {
+    HapticFeedback.mediumImpact();
     if (!value) {
       final keepTracking =
           app(context).state.professional?['is_in_service'] == true ||
@@ -313,6 +348,7 @@ class ProHome extends StatelessWidget {
             throw error;
           });
       if (response['is_live'] == true) {
+        unawaited(HapticFeedback.heavyImpact());
         await app(context).watchPosition();
       }
       return response;
@@ -634,12 +670,12 @@ class _LiveCard extends StatelessWidget {
     final blockedByKyc = !approved;
     final blockedByWallet = !walletEligible;
     final eyebrow = blockedByKyc
-        ? 'VALIDATION'
+        ? 'Validation'
         : isInService
-        ? (live ? 'EN PRESTATION · EN LIGNE' : 'EN PRESTATION · HORS LIGNE')
+        ? (live ? 'En prestation · en ligne' : 'En prestation · hors ligne')
         : live
-        ? 'EN LIGNE'
-        : 'HORS LIGNE';
+        ? 'En ligne'
+        : 'Hors ligne';
     final title = blockedByKyc
         ? 'Validation en attente'
         : isInService
@@ -656,167 +692,456 @@ class _LiveCard extends StatelessWidget {
               ? 'Aucune autre demande ne vous sera proposée avant la fin de cette prestation.'
               : 'Vous êtes hors ligne. La prestation en cours continue; aucune autre demande ne vous sera proposée.')
         : live
-        ? 'Les demandes proches de vous peuvent vous être envoyées.'
+        ? 'Recherche active autour de votre position. Les demandes proches peuvent vous être envoyées.'
         : blockedByWallet
         ? hideFinancialDetails
               ? 'La réception des demandes n’est pas disponible pour le moment.'
               : 'Un solde d’au moins 5 000 CDF est nécessaire. Rechargez votre wallet pour reprendre la réception des demandes.'
-        : 'Activez votre disponibilité pour recevoir des demandes à Kinshasa.';
+        : 'Touchez le bouton pour recevoir des demandes à Kinshasa.';
+    final enabled = canToggle && !busy;
+    final statusColor = blockedByKyc
+        ? ReaColors.warning
+        : live
+        ? ReaColors.success
+        : ReaColors.darkTextMuted;
 
-    return Container(
-      padding: const EdgeInsets.all(18),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: isDark ? ReaColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        color: ReaColors.darkHero,
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: live
-              ? ReaColors.yellow.withValues(alpha: 0.5)
-              : (isDark ? ReaColors.darkBorder : _ProHomeColors.hairline),
+              ? ReaColors.yellow.withValues(alpha: 0.55)
+              : const Color(0xFF232328),
           width: live ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: live
+                ? ReaColors.yellow.withValues(alpha: 0.16)
+                : Colors.black.withValues(alpha: isDark ? 0.3 : 0.18),
+            blurRadius: 30,
+            offset: const Offset(0, 14),
+            spreadRadius: -12,
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -80,
+            top: -100,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 500),
+                opacity: live ? 1 : 0.45,
+                child: Container(
+                  width: 260,
+                  height: 260,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        ReaColors.yellow.withValues(alpha: 0.3),
+                        ReaColors.yellow.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _StatusPill(label: eyebrow, color: statusColor),
+                          const SizedBox(height: 10),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 250),
+                            child: Text(
+                              tr(title),
+                              key: ValueKey(title),
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 22,
+                                height: 1.12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.6,
+                                color: ReaColors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            tr(body),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              height: 1.42,
+                              color: Color(0xFFB4B4BB),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _LivePowerButton(
+                      live: live,
+                      enabled: enabled,
+                      busy: busy,
+                      onPressed: () => onToggle(!live),
+                    ),
+                  ],
+                ),
+                if (blockedByKyc) ...[
+                  const SizedBox(height: 16),
+                  ReaButton(
+                    label: tr('Compléter mon dossier'),
+                    icon: Icons.badge_outlined,
+                    height: 50,
+                    onPressed: onKyc,
+                  ),
+                ],
+                if (!blockedByKyc && blockedByWallet && !isInService) ...[
+                  const SizedBox(height: 16),
+                  ReaButton(
+                    label: tr(
+                      hideFinancialDetails
+                          ? 'Recevoir des commandes'
+                          : 'Recharger mon wallet',
+                    ),
+                    icon: hideFinancialDetails
+                        ? Icons.notifications_active_outlined
+                        : Icons.account_balance_wallet_outlined,
+                    height: 50,
+                    onPressed: busy ? null : onReceiveOrders,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _StatusPill({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              tr(label),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gros bouton de disponibilité : halo radar quand le prestataire est en
+/// ligne, gris quand il est hors ligne.
+class _LivePowerButton extends StatelessWidget {
+  final bool live;
+  final bool enabled;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  const _LivePowerButton({
+    required this.live,
+    required this.enabled,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const outer = 112.0;
+    const inner = 78.0;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+
+    final core = AnimatedContainer(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      width: inner,
+      height: inner,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: live ? ReaColors.yellow : const Color(0xFF1F1F24),
+        border: Border.all(
+          color: live
+              ? ReaColors.yellow
+              : enabled
+              ? ReaColors.yellow.withValues(alpha: 0.55)
+              : const Color(0xFF34343B),
+          width: 2,
         ),
         boxShadow: live
             ? [
                 BoxShadow(
-                  color: ReaColors.yellow.withValues(alpha: 0.09),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+                  color: ReaColors.yellow.withValues(alpha: 0.45),
+                  blurRadius: 22,
+                  spreadRadius: -2,
                 ),
               ]
             : null,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: ReaColors.yellow.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(13),
+      child: Center(
+        child: busy
+            ? SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.6,
+                  color: live ? ReaColors.black : ReaColors.yellow,
                 ),
-                child: Icon(
-                  live ? Icons.sensors_rounded : Icons.sensors_off_rounded,
-                  color: isDark ? ReaColors.yellow : _ProHomeColors.accentInk,
-                  size: 22,
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.power_settings_new_rounded,
+                    size: 30,
+                    color: live
+                        ? ReaColors.black
+                        : enabled
+                        ? ReaColors.yellow
+                        : const Color(0xFF6B6B73),
+                  ),
+                  Text(
+                    live ? 'LIVE' : 'OFF',
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                      color: live
+                          ? ReaColors.black
+                          : enabled
+                          ? ReaColors.yellow
+                          : const Color(0xFF6B6B73),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      toggled: live,
+      enabled: enabled,
+      label: tr(live ? 'Passer hors ligne' : 'Passer en ligne'),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: outer,
+          height: outer,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (live && !reduceMotion)
+                const IgnorePointer(
+                  child: ReaRadarWave(size: outer, waveColor: ReaColors.yellow),
+                ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: enabled ? onPressed : null,
+                  child: core,
                 ),
               ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr(eyebrow),
-                      style: TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EarningsRow extends StatelessWidget {
+  final ({double today, double week, int todayCount, int weekCount}) earnings;
+  final bool isDark;
+  final VoidCallback onHistory;
+
+  const _EarningsRow({
+    required this.earnings,
+    required this.isDark,
+    required this.onHistory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    String missions(int n) => n == 0
+        ? tr('Aucune mission')
+        : '$n ${tr(n > 1 ? 'missions' : 'mission')}';
+    return Row(
+      children: [
+        Expanded(
+          child: _EarningTile(
+            label: 'Aujourd’hui',
+            amount: money(earnings.today),
+            detail: missions(earnings.todayCount),
+            icon: Icons.today_rounded,
+            isDark: isDark,
+            onTap: onHistory,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _EarningTile(
+            label: '7 derniers jours',
+            amount: money(earnings.week),
+            detail: missions(earnings.weekCount),
+            icon: Icons.insights_rounded,
+            isDark: isDark,
+            onTap: onHistory,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EarningTile extends StatelessWidget {
+  final String label, amount, detail;
+  final IconData icon;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _EarningTile({
+    required this.label,
+    required this.amount,
+    required this.detail,
+    required this.icon,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = isDark ? ReaColors.white : ReaColors.black;
+    final muted = isDark ? ReaColors.darkTextMuted : ReaColors.textMuted;
+    return Semantics(
+      button: true,
+      label: '${tr(label)} : $amount, $detail',
+      child: ExcludeSemantics(
+        child: Material(
+          color: isDark ? ReaColors.darkCard : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark
+                      ? ReaColors.darkBorder
+                      : _ProHomeColors.hairline,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        icon,
+                        size: 16,
                         color: isDark
                             ? ReaColors.yellow
                             : _ProHomeColors.accentInk,
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr(title),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          tr(label),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      amount,
                       style: TextStyle(
                         fontFamily: 'Montserrat',
-                        fontSize: 18,
-                        height: 1.15,
+                        fontSize: 19,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
-                        color: isDark ? ReaColors.white : ReaColors.black,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: live,
-                onChanged: canToggle && !busy ? onToggle : null,
-                activeThumbColor: ReaColors.yellow,
-                activeTrackColor: ReaColors.yellow.withValues(alpha: 0.35),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            tr(body),
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              height: 1.45,
-              color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
-            ),
-          ),
-          if (live && approved) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                SizedBox(
-                  width: 76,
-                  height: 76,
-                  child: ReaRadarWave(
-                    size: 76,
-                    waveColor: ReaColors.yellow,
-                    centerChild: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: const BoxDecoration(
-                        color: ReaColors.yellow,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.sensors,
-                        size: 16,
-                        color: ReaColors.black,
+                        color: ink,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    tr(
-                      isInService
-                          ? 'Votre position est partagée pour cette prestation. Aucune autre demande ne vous sera proposée.'
-                          : 'Recherche active autour de votre position.',
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12,
-                      color: isDark
-                          ? const Color(0xFFD4D4D8)
-                          : ReaColors.textMuted,
+                      color: muted,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ],
-          if (blockedByKyc) ...[
-            const SizedBox(height: 12),
-            ReaButton(
-              label: tr('Compléter mon dossier'),
-              icon: Icons.badge_outlined,
-              height: 46,
-              onPressed: onKyc,
-            ),
-          ],
-          if (!blockedByKyc && blockedByWallet && !isInService) ...[
-            const SizedBox(height: 12),
-            ReaButton(
-              label: tr('Recevoir des commandes'),
-              icon: Icons.notifications_active_outlined,
-              height: 48,
-              onPressed: busy ? null : onReceiveOrders,
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -896,7 +1221,7 @@ class _MissionCard extends StatelessWidget {
                         fontFamily: 'Inter',
                         fontSize: 12,
                         color: isDark
-                            ? const Color(0xFFA1A1AA)
+                            ? ReaColors.darkTextMuted
                             : ReaColors.textMuted,
                       ),
                     ),
@@ -985,6 +1310,6 @@ class _QuickTile extends StatelessWidget {
 }
 
 class _ProHomeColors {
-  static const hairline = Color(0xFFE8E4DA);
-  static const accentInk = Color(0xFF7A5200);
+  static const hairline = ReaColors.hairline;
+  static const accentInk = ReaColors.accentInk;
 }

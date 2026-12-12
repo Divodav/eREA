@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../domain.dart';
 import '../../ui.dart';
@@ -53,18 +53,15 @@ class _CancelPageState extends State<CancelPage> {
         ? Map<String, dynamic>.from(rawSettings)
         : <String, dynamic>{};
     final currency = '${widget.order['currency'] ?? 'CDF'}';
-    final graceSeconds =
-        int.tryParse('${settings['grace_seconds']}') ?? 180;
+    final graceSeconds = int.tryParse('${settings['grace_seconds']}') ?? 180;
     const penaltyKey = 'penalty_cdf';
-    final penalty =
-        double.tryParse('${settings[penaltyKey]}') ??
-        4000.0;
+    final penalty = double.tryParse('${settings[penaltyKey]}') ?? 4000.0;
     final graceCondition = graceSeconds == 0
         ? 'dès l’acceptation'
         : 'après le délai de grâce de $graceSeconds secondes suivant l’acceptation';
     final cancellationNotice = widget.professional
         ? penalty > 0
-              ? 'Si vous annulez $graceCondition, une pénalité de ${money(penalty, currency)} sera prélevée sur votre wallet et 5 points seront retirés de votre score de fiabilité.'
+              ? 'Si vous annulez $graceCondition, une pénalité de ${money(penalty, currency)} peut s’appliquer et 5 points seront retirés de votre score de fiabilité.'
               : 'Si vous annulez $graceCondition, 5 points seront retirés de votre score de fiabilité.'
         : 'Vous pouvez annuler gratuitement tant que la prestation n’a pas commencé. Une fois commencée, contactez le support.';
 
@@ -93,8 +90,7 @@ class _CancelPageState extends State<CancelPage> {
                   widget.professional
                       ? Icons.warning_amber_rounded
                       : Icons.info_outline_rounded,
-                  color:
-                      widget.professional ? ReaColors.error : ReaColors.info,
+                  color: widget.professional ? ReaColors.error : ReaColors.info,
                   size: 22,
                 ),
                 const SizedBox(width: 12),
@@ -106,11 +102,11 @@ class _CancelPageState extends State<CancelPage> {
                       height: 1.4,
                       color: widget.professional
                           ? (isDark
-                              ? const Color(0xFFFCA5A5)
-                              : const Color(0xFF991B1B))
+                                ? const Color(0xFFFCA5A5)
+                                : const Color(0xFF991B1B))
                           : (isDark
-                              ? const Color(0xFFBFDBFE)
-                              : const Color(0xFF1E3A8A)),
+                                ? const Color(0xFFBFDBFE)
+                                : const Color(0xFF1E3A8A)),
                     ),
                   ),
                 ),

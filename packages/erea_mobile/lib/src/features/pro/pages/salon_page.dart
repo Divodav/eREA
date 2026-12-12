@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../controller.dart';
+import '../../../core/form_draft.dart';
 import '../../../ui.dart';
+
+part 'salon_widgets.dart';
+part 'salon_photos_hours.dart';
 
 class SalonPage extends StatefulWidget {
   const SalonPage({super.key});
@@ -13,8 +17,8 @@ class SalonPage extends StatefulWidget {
 }
 
 class _SalonPageState extends State<SalonPage> {
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _accentInk = Color(0xFF7A5200);
+  static const _hairline = ReaColors.hairline;
+  static const _accentInk = ReaColors.accentInk;
   static const _days = [
     ('Lun', 'Lundi'),
     ('Mar', 'Mardi'),
@@ -45,10 +49,13 @@ class _SalonPageState extends State<SalonPage> {
   String? loadError;
   String? hoursError;
   String? coordinatesError;
+  late final FormDraft _draft;
+  bool _draftChecked = false;
 
   @override
   void initState() {
     super.initState();
+    _draft = FormDraft('salon', app(context).repository.uid);
     _resetHours();
     for (final controller in [name, address, lat, lng]) {
       controller.addListener(_markDirty);
@@ -58,6 +65,7 @@ class _SalonPageState extends State<SalonPage> {
 
   @override
   void dispose() {
+    _draft.dispose();
     name.dispose();
     address.dispose();
     lat.dispose();
@@ -144,6 +152,10 @@ class _SalonPageState extends State<SalonPage> {
         dirty = false;
         hoursError = null;
       });
+      if (!_draftChecked) {
+        _draftChecked = true;
+        await _restoreDraft();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -151,6 +163,64 @@ class _SalonPageState extends State<SalonPage> {
         loadError = friendlyError(error);
       });
     }
+  }
+
+  Map<String, dynamic> _snapshot() => {
+    'enabled': enabled,
+    'share': share,
+    'name': name.text,
+    'address': address.text,
+    'lat': lat.text,
+    'lng': lng.text,
+    'photos': List<String>.from(_photos),
+    'hours': hours,
+  };
+
+  Future<void> _restoreDraft() async {
+    final draft = await _draft.read();
+    if (draft == null || !mounted) return;
+    applying = true;
+    enabled = draft['enabled'] == true;
+    share = draft['share'] == true;
+    name.text = '${draft['name'] ?? ''}';
+    address.text = '${draft['address'] ?? ''}';
+    lat.text = '${draft['lat'] ?? ''}';
+    lng.text = '${draft['lng'] ?? ''}';
+    final photos = draft['photos'];
+    if (photos is List) {
+      _photos
+        ..clear()
+        ..addAll(photos.whereType<String>());
+    }
+    final savedHours = draft['hours'];
+    if (savedHours is Map) {
+      for (final entry in savedHours.entries) {
+        final value = entry.value;
+        if (!hours.containsKey(entry.key) || value is! Map) continue;
+        hours['${entry.key}'] = {
+          'open': value['open'] == true,
+          'start': '${value['start'] ?? '09:00'}',
+          'end': '${value['end'] ?? '18:00'}',
+        };
+      }
+    }
+    applying = false;
+    setState(() => dirty = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          tr('Vos modifications non enregistrées ont été restaurées.'),
+        ),
+        action: SnackBarAction(
+          label: tr('Annuler'),
+          onPressed: () async {
+            await _draft.clear();
+            if (mounted) await _load();
+          },
+        ),
+      ),
+    );
   }
 
   void _toggleSalon(bool value) {
@@ -327,6 +397,7 @@ class _SalonPageState extends State<SalonPage> {
     if (ok == true) {
       dirty = false;
       allowPop = true;
+      unawaited(_draft.clear());
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).pop();
@@ -343,6 +414,7 @@ class _SalonPageState extends State<SalonPage> {
       action: 'Quitter',
     );
     if (!leave || !mounted) return;
+    unawaited(_draft.clear());
     allowPop = true;
     dirty = false;
     setState(() {});
@@ -353,6 +425,7 @@ class _SalonPageState extends State<SalonPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (dirty && !saving && !allowPop) _draft.schedule(_snapshot);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasMission = app(context).state.currentOrder != null;
     final canSave = !loading && !saving && !hasMission;
@@ -379,269 +452,288 @@ class _SalonPageState extends State<SalonPage> {
               )
             : Form(
                 key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                  children: [
-                    if (loading) ...[
-                      const LinearProgressIndicator(minHeight: 2),
-                      const SizedBox(height: 10),
-                    ],
-                    if (loadError != null) ...[
-                      Info(
-                        'Actualisation impossible',
-                        loadError!,
-                        action: ActionButton('Réessayer', onPressed: _load),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    _SalonHero(
-                      enabled: enabled,
-                      isDark: isDark,
-                      onChanged: _toggleSalon,
-                    ),
-                    if (hasMission) ...[
-                      const SizedBox(height: 10),
-                      _MissionWarning(isDark: isDark),
-                    ],
-                    if (dirty) ...[
-                      const SizedBox(height: 9),
-                      Text(
-                        tr('Modifications non enregistrées'),
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10,
-                          color: isDark ? ReaColors.yellow : _accentInk,
+                child: RefreshIndicator(
+                  color: ReaColors.black,
+                  backgroundColor: ReaColors.yellow,
+                  // Pas d'actualisation pendant une saisie : elle écraserait les
+                  // modifications non enregistrées.
+                  notificationPredicate: (n) => n.depth == 0 && !dirty,
+                  onRefresh: _load,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    children: [
+                      if (loading) ...[
+                        const LinearProgressIndicator(minHeight: 2),
+                        const SizedBox(height: 10),
+                      ],
+                      if (loadError != null) ...[
+                        Info(
+                          'Actualisation impossible',
+                          loadError!,
+                          action: ActionButton('Réessayer', onPressed: _load),
                         ),
-                      ),
-                    ],
-                    if (enabled) ...[
-                      const SizedBox(height: 18),
-                      _sectionTitle('IDENTITÉ', isDark),
-                      const SizedBox(height: 9),
-                      _Surface(
+                        const SizedBox(height: 12),
+                      ],
+                      _SalonHero(
+                        enabled: enabled,
                         isDark: isDark,
-                        child: Column(
-                          children: [
-                            Field(
-                              'Nom du salon',
-                              name,
-                              icon: Icons.storefront_outlined,
-                              validator: (value) {
-                                final length = (value ?? '').trim().length;
-                                if (length < 2) {
-                                  return tr('Indiquez le nom du salon.');
-                                }
-                                if (length > 120) {
-                                  return tr('Le nom est trop long.');
-                                }
-                                return null;
-                              },
-                            ),
-                            Field(
-                              'Adresse du salon',
-                              address,
-                              icon: Icons.place_outlined,
-                              validator: (value) {
-                                if ((value ?? '').trim().length < 3) {
-                                  return tr('Indiquez l’adresse du salon.');
-                                }
-                                return null;
-                              },
-                            ),
-                          ],
+                        onChanged: _toggleSalon,
+                      ),
+                      if (hasMission) ...[
+                        const SizedBox(height: 10),
+                        _MissionWarning(isDark: isDark),
+                      ],
+                      if (dirty) ...[
+                        const SizedBox(height: 9),
+                        Text(
+                          tr('Modifications non enregistrées'),
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            color: isDark ? ReaColors.yellow : _accentInk,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      _sectionTitle('LOCALISATION', isDark),
-                      const SizedBox(height: 9),
-                      _Surface(
-                        isDark: isDark,
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          children: [
-                            EreaMap(
-                              lat: double.tryParse(
-                                lat.text.replaceAll(',', '.'),
+                      ],
+                      if (enabled) ...[
+                        const SizedBox(height: 18),
+                        _sectionTitle('IDENTITÉ', isDark),
+                        const SizedBox(height: 9),
+                        _Surface(
+                          isDark: isDark,
+                          child: Column(
+                            children: [
+                              Field(
+                                'Nom du salon',
+                                name,
+                                icon: Icons.storefront_outlined,
+                                validator: (value) {
+                                  final length = (value ?? '').trim().length;
+                                  if (length < 2) {
+                                    return tr('Indiquez le nom du salon.');
+                                  }
+                                  if (length > 120) {
+                                    return tr('Le nom est trop long.');
+                                  }
+                                  return null;
+                                },
                               ),
-                              lng: double.tryParse(
-                                lng.text.replaceAll(',', '.'),
+                              Field(
+                                'Adresse du salon',
+                                address,
+                                icon: Icons.place_outlined,
+                                validator: (value) {
+                                  if ((value ?? '').trim().length < 3) {
+                                    return tr('Indiquez l’adresse du salon.');
+                                  }
+                                  return null;
+                                },
                               ),
-                              height: 190,
-                              label: 'Position du salon',
-                              showOpenMaps: false,
-                              onTap: (point) {
-                                setState(() {
-                                  lat.text = point.latitude.toStringAsFixed(6);
-                                  lng.text = point.longitude.toStringAsFixed(6);
-                                  dirty = true;
-                                  coordinatesError = null;
-                                });
-                              },
-                            ),
-                            if (coordinatesError != null)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                                child: Text(
-                                  coordinatesError!,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 10,
-                                    color: ReaColors.error,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        _sectionTitle('LOCALISATION', isDark),
+                        const SizedBox(height: 9),
+                        _Surface(
+                          isDark: isDark,
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            children: [
+                              EreaMap(
+                                lat: double.tryParse(
+                                  lat.text.replaceAll(',', '.'),
+                                ),
+                                lng: double.tryParse(
+                                  lng.text.replaceAll(',', '.'),
+                                ),
+                                height: 190,
+                                label: 'Position du salon',
+                                showOpenMaps: false,
+                                onTap: (point) {
+                                  setState(() {
+                                    lat.text = point.latitude.toStringAsFixed(
+                                      6,
+                                    );
+                                    lng.text = point.longitude.toStringAsFixed(
+                                      6,
+                                    );
+                                    dirty = true;
+                                    coordinatesError = null;
+                                  });
+                                },
+                              ),
+                              if (coordinatesError != null)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    4,
+                                    8,
+                                    0,
+                                  ),
+                                  child: Text(
+                                    coordinatesError!,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      color: ReaColors.error,
+                                    ),
                                   ),
                                 ),
+                              const SizedBox(height: 8),
+                              ReaButton(
+                                label: tr('Utiliser ma position'),
+                                icon: Icons.my_location_rounded,
+                                isSecondary: true,
+                                height: 44,
+                                onPressed: _usePosition,
                               ),
-                            const SizedBox(height: 8),
-                            ReaButton(
-                              label: tr('Utiliser ma position'),
-                              icon: Icons.my_location_rounded,
-                              isSecondary: true,
-                              height: 44,
-                              onPressed: _usePosition,
-                            ),
-                            ExpansionTile(
-                              tilePadding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              childrenPadding: const EdgeInsets.fromLTRB(
-                                8,
-                                0,
-                                8,
-                                8,
-                              ),
-                              title: Text(
-                                tr('Coordonnées GPS'),
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? const Color(0xFFD4D4D8)
-                                      : ReaColors.textMuted,
+                              ExpansionTile(
+                                tilePadding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
                                 ),
-                              ),
-                              iconColor: ReaColors.yellow,
-                              collapsedIconColor: isDark
-                                  ? ReaColors.textSubtle
-                                  : ReaColors.textSubtle,
-                              children: [
-                                if (MediaQuery.textScalerOf(context).scale(1) >
-                                    1.3)
-                                  Column(
-                                    children: [
-                                      _coordinateField(
-                                        'Latitude',
-                                        lat,
-                                        true,
-                                        isDark,
-                                      ),
-                                      _coordinateField(
-                                        'Longitude',
-                                        lng,
-                                        false,
-                                        isDark,
-                                      ),
-                                    ],
-                                  )
-                                else
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: _coordinateField(
+                                childrenPadding: const EdgeInsets.fromLTRB(
+                                  8,
+                                  0,
+                                  8,
+                                  8,
+                                ),
+                                title: Text(
+                                  tr('Coordonnées GPS'),
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? ReaColors.darkTextSoft
+                                        : ReaColors.textMuted,
+                                  ),
+                                ),
+                                iconColor: ReaColors.yellow,
+                                collapsedIconColor: isDark
+                                    ? ReaColors.textSubtle
+                                    : ReaColors.textSubtle,
+                                children: [
+                                  if (MediaQuery.textScalerOf(context)
+                                          .scale(1) >
+                                      1.3)
+                                    Column(
+                                      children: [
+                                        _coordinateField(
                                           'Latitude',
                                           lat,
                                           true,
                                           isDark,
                                         ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: _coordinateField(
+                                        _coordinateField(
                                           'Longitude',
                                           lng,
                                           false,
                                           isDark,
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                            ),
-                          ],
+                                      ],
+                                    )
+                                  else
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: _coordinateField(
+                                            'Latitude',
+                                            lat,
+                                            true,
+                                            isDark,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: _coordinateField(
+                                            'Longitude',
+                                            lng,
+                                            false,
+                                            isDark,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      _sectionTitle('PHOTOS', isDark),
-                      const SizedBox(height: 9),
-                      _PhotosGrid(
-                        photos: _photos,
-                        isDark: isDark,
-                        uploading: uploadingPhoto,
-                        disabled: hasMission,
-                        onAdd: _uploadPhoto,
-                        onRemove: (path) {
-                          setState(() {
-                            _photos.remove(path);
-                            dirty = true;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 18),
-                      _sectionTitle('HORAIRES', isDark),
-                      const SizedBox(height: 9),
-                      for (final day in _days) ...[
-                        _DayHours(
-                          key: ValueKey(day.$1),
-                          dayKey: day.$1,
-                          label: day.$2,
-                          value: hours[day.$1]!,
+                        const SizedBox(height: 18),
+                        _sectionTitle('PHOTOS', isDark),
+                        const SizedBox(height: 9),
+                        _PhotosGrid(
+                          photos: _photos,
                           isDark: isDark,
-                          onToggle: (open) => _toggleDay(day.$1, open),
-                          onStart: () => _pickTime(day.$1, 'start'),
-                          onEnd: () => _pickTime(day.$1, 'end'),
+                          uploading: uploadingPhoto,
+                          disabled: hasMission,
+                          onAdd: _uploadPhoto,
+                          onRemove: (path) {
+                            setState(() {
+                              _photos.remove(path);
+                              dirty = true;
+                            });
+                          },
                         ),
-                        const SizedBox(height: 7),
-                      ],
-                      if (hoursError != null) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 18),
+                        _sectionTitle('HORAIRES', isDark),
+                        const SizedBox(height: 9),
+                        for (final day in _days) ...[
+                          _DayHours(
+                            key: ValueKey(day.$1),
+                            dayKey: day.$1,
+                            label: day.$2,
+                            value: hours[day.$1]!,
+                            isDark: isDark,
+                            onToggle: (open) => _toggleDay(day.$1, open),
+                            onStart: () => _pickTime(day.$1, 'start'),
+                            onEnd: () => _pickTime(day.$1, 'end'),
+                          ),
+                          const SizedBox(height: 7),
+                        ],
+                        if (hoursError != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            hoursError!,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              color: ReaColors.error,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        _ShareHours(
+                          value: share,
+                          isDark: isDark,
+                          onChanged: (value) {
+                            setState(() {
+                              share = value;
+                              dirty = true;
+                            });
+                          },
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 14),
                         Text(
-                          hoursError!,
-                          style: const TextStyle(
+                          tr(
+                            'Sans salon, vous recevez uniquement les demandes à domicile.',
+                          ),
+                          style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 12,
-                            color: ReaColors.error,
+                            height: 1.4,
+                            color: isDark
+                                ? ReaColors.textSubtle
+                                : ReaColors.textMuted,
                           ),
                         ),
                       ],
-                      const SizedBox(height: 6),
-                      _ShareHours(
-                        value: share,
-                        isDark: isDark,
-                        onChanged: (value) {
-                          setState(() {
-                            share = value;
-                            dirty = true;
-                          });
-                        },
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 14),
-                      Text(
-                        tr(
-                          'Sans salon, vous recevez uniquement les demandes à domicile.',
-                        ),
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          height: 1.4,
-                          color: isDark
-                              ? const Color(0xFF9CA3AF)
-                              : ReaColors.textMuted,
-                        ),
-                      ),
                     ],
-                  ],
+                  ),
                 ),
               ),
         bottom: !hasLoaded && (loading || loadError != null)
@@ -664,7 +756,7 @@ class _SalonPageState extends State<SalonPage> {
     tr(title),
     style: TextStyle(
       fontFamily: 'Montserrat',
-      fontSize: 10,
+      fontSize: 11,
       fontWeight: FontWeight.w800,
       letterSpacing: 1,
       color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
@@ -696,499 +788,5 @@ class _SalonPageState extends State<SalonPage> {
   static String _numberText(dynamic value) {
     if (value is num) return value.toStringAsFixed(6);
     return '${value ?? ''}';
-  }
-}
-
-class _SalonHero extends StatelessWidget {
-  final bool enabled;
-  final bool isDark;
-  final ValueChanged<bool> onChanged;
-
-  const _SalonHero({
-    required this.enabled,
-    required this.isDark,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: enabled
-            ? ReaColors.yellow.withValues(alpha: 0.1)
-            : (isDark ? ReaColors.darkCard : Colors.white),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: enabled
-              ? ReaColors.yellow.withValues(alpha: 0.45)
-              : (isDark ? ReaColors.darkBorder : _SalonPageState._hairline),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: ReaColors.yellow.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              enabled ? Icons.storefront_rounded : Icons.home_work_outlined,
-              size: 19,
-              color: isDark ? ReaColors.yellow : _SalonPageState._accentInk,
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Salon actif'),
-                  style: TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? ReaColors.white : ReaColors.black,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  enabled
-                      ? tr('Votre salon est visible par les clients.')
-                      : tr('Vous proposez uniquement à domicile.'),
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10,
-                    height: 1.35,
-                    color: isDark
-                        ? const Color(0xFF9CA3AF)
-                        : ReaColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: enabled,
-            onChanged: onChanged,
-            activeThumbColor: ReaColors.yellow,
-            activeTrackColor: ReaColors.yellow.withValues(alpha: 0.35),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Surface extends StatelessWidget {
-  final bool isDark;
-  final Widget child;
-  final EdgeInsets padding;
-
-  const _Surface({
-    required this.isDark,
-    required this.child,
-    this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 0),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: isDark ? ReaColors.darkCard : Colors.white,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isDark ? ReaColors.darkBorder : _SalonPageState._hairline,
-        ),
-      ),
-      child: Padding(padding: padding, child: child),
-    );
-  }
-}
-
-class _MissionWarning extends StatelessWidget {
-  final bool isDark;
-
-  const _MissionWarning({required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: ReaColors.warning.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ReaColors.warning.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            color: ReaColors.warning,
-            size: 18,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              tr('Le salon ne peut pas être modifié pendant une mission.'),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 10,
-                height: 1.35,
-                color: isDark
-                    ? const Color(0xFFFCD34D)
-                    : const Color(0xFF92400E),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PhotosGrid extends StatelessWidget {
-  final List<String> photos;
-  final bool isDark;
-  final bool uploading;
-  final bool disabled;
-  final VoidCallback onAdd;
-  final ValueChanged<String> onRemove;
-
-  const _PhotosGrid({
-    required this.photos,
-    required this.isDark,
-    required this.uploading,
-    required this.disabled,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = (constraints.maxWidth - 16) / 3;
-        final cacheSize = (size * MediaQuery.devicePixelRatioOf(context))
-            .round();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final path in photos)
-                  SizedBox(
-                    width: size,
-                    height: size,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
-                          child: Image.network(
-                            app(context).repository.salonPhoto(path),
-                            cacheWidth: cacheSize,
-                            cacheHeight: cacheSize,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) => Container(
-                              color: isDark
-                                  ? const Color(0xFF26262B)
-                                  : ReaColors.grey,
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                color: isDark
-                                    ? ReaColors.textSubtle
-                                    : ReaColors.textSubtle,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (!disabled)
-                          Positioned(
-                            top: 4,
-                            right: 4,
-                            child: InkWell(
-                              onTap: () => onRemove(path),
-                              borderRadius: BorderRadius.circular(99),
-                              child: Container(
-                                width: 24,
-                                height: 24,
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.65),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.close_rounded,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (photos.length < 5)
-                  SizedBox(
-                    width: size,
-                    height: size,
-                    child: Material(
-                      color: isDark ? ReaColors.darkCard : Colors.white,
-                      borderRadius: BorderRadius.circular(11),
-                      child: InkWell(
-                        onTap: disabled || uploading ? null : onAdd,
-                        borderRadius: BorderRadius.circular(11),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: isDark
-                                  ? ReaColors.darkBorder
-                                  : _SalonPageState._hairline,
-                            ),
-                          ),
-                          child: uploading
-                              ? const Center(
-                                  child: SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.add_photo_alternate_outlined,
-                                  color: isDark
-                                      ? ReaColors.yellow
-                                      : _SalonPageState._accentInk,
-                                  size: 24,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${photos.length}/5 · ${tr('JPG, PNG ou WebP')}',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 10,
-                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _DayHours extends StatelessWidget {
-  final String dayKey;
-  final String label;
-  final Map<String, dynamic> value;
-  final bool isDark;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onStart;
-  final VoidCallback onEnd;
-
-  const _DayHours({
-    super.key,
-    required this.dayKey,
-    required this.label,
-    required this.value,
-    required this.isDark,
-    required this.onToggle,
-    required this.onStart,
-    required this.onEnd,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final open = value['open'] == true;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
-      decoration: BoxDecoration(
-        color: isDark ? ReaColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: isDark ? ReaColors.darkBorder : _SalonPageState._hairline,
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr(label),
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? ReaColors.white : ReaColors.black,
-                  ),
-                ),
-              ),
-              Switch(
-                value: open,
-                onChanged: onToggle,
-                activeThumbColor: ReaColors.yellow,
-                activeTrackColor: ReaColors.yellow.withValues(alpha: 0.35),
-              ),
-            ],
-          ),
-          if (open)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TimePill(
-                      value: '${value['start']}',
-                      label: 'Ouverture',
-                      isDark: isDark,
-                      onTap: onStart,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: _TimePill(
-                      value: '${value['end']}',
-                      label: 'Fermeture',
-                      isDark: isDark,
-                      onTap: onEnd,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8, right: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  tr('Fermé'),
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10,
-                    color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TimePill extends StatelessWidget {
-  final String value;
-  final String label;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _TimePill({
-    required this.value,
-    required this.label,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(9),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF26262B) : ReaColors.grey,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr(label),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 10,
-                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
-              ),
-            ),
-            const SizedBox(height: 1),
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isDark ? ReaColors.white : ReaColors.black,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ShareHours extends StatelessWidget {
-  final bool value;
-  final bool isDark;
-  final ValueChanged<bool> onChanged;
-
-  const _ShareHours({
-    required this.value,
-    required this.isDark,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 2, 6, 2),
-      decoration: BoxDecoration(
-        color: isDark ? ReaColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: isDark ? ReaColors.darkBorder : _SalonPageState._hairline,
-        ),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.share_outlined, size: 17, color: ReaColors.yellow),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              tr('Partager mes horaires d’ouverture'),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                color: isDark ? ReaColors.white : ReaColors.black,
-              ),
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: ReaColors.yellow,
-            activeTrackColor: ReaColors.yellow.withValues(alpha: 0.35),
-          ),
-        ],
-      ),
-    );
   }
 }

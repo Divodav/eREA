@@ -9,9 +9,6 @@ class Panel extends StatelessWidget {
   const Panel({super.key, required this.child, this.color, this.onTap});
 
   @override
-  Widget build(BuildContext context) => ReaCard(
-    backgroundColor: color,
-    onTap: onTap,
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      ReaCard(backgroundColor: color, onTap: onTap, child: child);
 }

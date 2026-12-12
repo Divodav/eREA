@@ -64,14 +64,14 @@ class HelpPage extends StatelessWidget {
                                 Icon(
                                   Icons.circle,
                                   size: 7,
-                                  color: Color(0xFF25D366),
+                                  color: ReaColors.whatsapp,
                                 ),
                                 SizedBox(width: 5),
                                 Text(
                                   'SUPPORT WHATSAPP',
                                   style: TextStyle(
                                     fontFamily: 'Montserrat',
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.6,
                                     color: Colors.white,
@@ -120,7 +120,7 @@ class HelpPage extends StatelessWidget {
                   label: tr('Discuter sur WhatsApp'),
                   icon: Icons.chat_bubble_outline_rounded,
                   height: 48,
-                  customBackground: const Color(0xFF25D366),
+                  customBackground: ReaColors.whatsapp,
                   customForeground: Colors.white,
                   onPressed: () => contact(context, supportPhone),
                 ),
@@ -151,10 +151,10 @@ class HelpPage extends StatelessWidget {
                 isPro ? tr('Espace Pro') : tr('Espace Client'),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: isDark
-                      ? const Color(0xFFA1A1AA)
+                      ? ReaColors.darkTextMuted
                       : ReaColors.textSubtle,
                 ),
               ),
@@ -167,15 +167,11 @@ class HelpPage extends StatelessWidget {
                 ? const [
                     (
                       'Pourquoi ne puis-je pas passer en Live ?',
-                      'Le statut Live nécessite une identité validée (KYC), la localisation activée et un solde wallet suffisant. Vérifiez ces trois points depuis votre espace.',
+                      'Le statut Live nécessite une identité validée (KYC), une position disponible à Kinshasa et l’absence de prestation en cours.',
                     ),
                     (
                       'Comment fonctionne la commission eREA ?',
-                      'Le client règle la prestation en espèces. La commission eREA est prélevée sur votre wallet lorsque la prestation est terminée.',
-                    ),
-                    (
-                      'Ma recharge Mobile Money est en attente',
-                      'Une recharge peut prendre quelques instants. Ne relancez pas un deuxième paiement pendant la vérification.',
+                      'Le client règle la prestation en espèces. Le montant de la commission eREA et votre net estimé sont affichés avant que vous acceptiez la demande.',
                     ),
                   ]
                 : const [
@@ -203,7 +199,7 @@ class HelpPage extends StatelessWidget {
               tr('eREA · Kinshasa'),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10,
+                fontSize: 12,
                 color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
               ),
             ),
@@ -272,10 +268,10 @@ class _ReportCard extends StatelessWidget {
                       ),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10,
+                        fontSize: 12,
                         height: 1.35,
                         color: isDark
-                            ? const Color(0xFF9CA3AF)
+                            ? ReaColors.textSubtle
                             : ReaColors.textMuted,
                       ),
                     ),
@@ -334,7 +330,7 @@ class _FaqGroup extends StatelessWidget {
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 15),
                 iconColor: isDark ? ReaColors.yellow : ReaColors.black,
                 collapsedIconColor: isDark
-                    ? const Color(0xFF9CA3AF)
+                    ? ReaColors.textSubtle
                     : ReaColors.textMuted,
                 title: Text(
                   tr(faqs[i].$1),
@@ -356,7 +352,7 @@ class _FaqGroup extends StatelessWidget {
                         fontSize: 12,
                         height: 1.5,
                         color: isDark
-                            ? const Color(0xFFD4D4D8)
+                            ? ReaColors.darkTextSoft
                             : ReaColors.textMuted,
                       ),
                     ),
@@ -372,5 +368,5 @@ class _FaqGroup extends StatelessWidget {
 }
 
 class _HelpPage {
-  static const _hairline = Color(0xFFE8E4DA);
+  static const _hairline = ReaColors.hairline;
 }

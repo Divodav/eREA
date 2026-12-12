@@ -41,7 +41,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
           title: Text(tr('Confirmer la désactivation')),
           content: Text(
             tr(
-              'Cette action désactive l’accès à votre compte. L’e-mail de connexion et les dossiers liés aux commandes, au wallet, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Vous ne pourrez plus vous connecter à ce compte.',
+              'Cette action désactive l’accès à votre compte. L’e-mail de connexion et les dossiers liés aux commandes, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Vous ne pourrez plus vous connecter à ce compte.',
             ),
           ),
           actions: [
@@ -98,7 +98,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                 Expanded(
                   child: Text(
                     tr(
-                      'La demande désactive votre accès et anonymise le nom, le téléphone et la photo de votre profil. L’e-mail de connexion et les données liées aux commandes, au wallet, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Une commande en cours ou un solde non nul doit être régularisé avant la demande.',
+                      'La demande désactive votre accès et anonymise le nom, le téléphone et la photo de votre profil. L’e-mail de connexion et les données liées aux commandes, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Une opération ou une commande en cours peut devoir être régularisée avant la demande.',
                     ),
                     style: const TextStyle(fontSize: 13, height: 1.4),
                   ),
