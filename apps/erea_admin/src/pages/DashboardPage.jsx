@@ -260,7 +260,7 @@ export function Dashboard() {
               title="Activité des prestations"
               subtitle="Demandes créées et commandes terminées par jour."
               actions={
-                <span className="muted" style={{ fontSize: 11 }}>
+                <span className="muted" style={{ fontSize: 12 }}>
                   Kinshasa · GMT+1
                 </span>
               }
@@ -292,7 +292,7 @@ export function Dashboard() {
               title="Répartition par service"
               subtitle="Volume de commandes sur la période."
               actions={
-                <span className="muted" style={{ fontSize: 11 }}>
+                <span className="muted" style={{ fontSize: 12 }}>
                   {serviceTotal} commande{serviceTotal > 1 ? 's' : ''}
                 </span>
               }
@@ -315,7 +315,7 @@ export function Dashboard() {
             )}
           </div>
 
-          <p className="muted" style={{ marginTop: 16, fontSize: 11 }}>
+          <p className="muted" style={{ marginTop: 16, fontSize: 12 }}>
             Dernière actualisation : {lastUpdate ? timeOnly(lastUpdate) : '—'} ·{' '}
             {import.meta.env.VITE_APP_ENV === 'production'
               ? 'Données PROD'

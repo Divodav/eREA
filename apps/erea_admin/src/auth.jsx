@@ -265,7 +265,7 @@ export function Login() {
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode('reset')}>
                 Mot de passe oublié ?
               </button>
-              <span className="muted" style={{ fontSize: 10.5 }}>
+              <span className="muted" style={{ fontSize: 12 }}>
                 Accès AAL2 requis
               </span>
             </div>
@@ -276,6 +276,9 @@ export function Login() {
                 journalisée ; les comptes partagés sont interdits.
               </span>
             </div>
+            <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
+              Pour protéger votre session, vous devrez vous reconnecter après avoir actualisé cette page.
+            </p>
             <small>
               eREA Admin · Kinshasa · Console d’exploitation
               <br />
@@ -432,7 +435,7 @@ export function Mfa() {
             {totp ? (
               <>
                 <img className="qr" alt="QR code de configuration TOTP" src={totp.qr_code} />
-                <p className="muted" style={{ fontSize: 11, textAlign: 'center' }}>
+                <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
                   Scannez le QR code, ou saisissez cette clé :
                 </p>
                 <code className="secret">{totp.secret}</code>
@@ -455,7 +458,7 @@ export function Mfa() {
                 maxLength={6}
                 value={code}
                 onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-                style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.3em', textAlign: 'center', fontSize: 16 }}
+                style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.3em', textAlign: 'center', fontSize: 14 }}
                 required
                 autoFocus
               />
@@ -471,7 +474,7 @@ export function Mfa() {
             <LogOut size={12} aria-hidden="true" />
             Se déconnecter
           </button>
-          <span className="muted" style={{ fontSize: 10.5 }}>
+          <span className="muted" style={{ fontSize: 12 }}>
             Perte du facteur : contactez un super admin
           </span>
         </div>

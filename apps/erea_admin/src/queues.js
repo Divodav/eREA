@@ -1,6 +1,7 @@
 import { db } from './backend.js';
 import { canRead } from './capabilities.js';
 import { money } from './format.js';
+import { profileTableFor } from './profile-source.js';
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -79,16 +80,16 @@ export const QUEUES = [
   },
 ];
 
-async function namesFor(table, ids) {
+async function namesFor(role, ids) {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return new Map();
-  const { data, error } = await db.from(table).select('id,full_name').in('id', unique);
+  const { data, error } = await db.from(profileTableFor(role)).select('id,full_name').in('id', unique);
   if (error) throw error;
   return new Map((data ?? []).map((row) => [row.id, row.full_name]));
 }
 
 const LOADERS = {
-  async kyc(limit) {
+  async kyc(limit, role) {
     const { data, count, error } = await db
       .from('pro_profiles')
       .select('id,updated_at,document_type', { count: 'exact' })
@@ -96,7 +97,7 @@ const LOADERS = {
       .order('updated_at', { ascending: true })
       .limit(limit);
     if (error) throw error;
-    const names = await namesFor('profiles', (data ?? []).map((row) => row.id));
+    const names = await namesFor(role, (data ?? []).map((row) => row.id));
     return {
       count: count ?? 0,
       items: (data ?? []).map((row) => ({
@@ -149,7 +150,7 @@ const LOADERS = {
     };
   },
 
-  async recharges(limit) {
+  async recharges(limit, role) {
     const { data, count, error } = await db
       .from('recharge_requests')
       .select('id,created_at,reference,amount,currency,status,operator,pro_id', { count: 'exact' })
@@ -157,7 +158,7 @@ const LOADERS = {
       .order('created_at', { ascending: true })
       .limit(limit);
     if (error) throw error;
-    const names = await namesFor('profiles', (data ?? []).map((row) => row.pro_id));
+    const names = await namesFor(role, (data ?? []).map((row) => row.pro_id));
     return {
       count: count ?? 0,
       items: (data ?? []).map((row) => ({
@@ -190,9 +191,9 @@ const LOADERS = {
     };
   },
 
-  async suspended(limit) {
+  async suspended(limit, role) {
     const { data, count, error } = await db
-      .from('profiles')
+      .from(profileTableFor(role))
       .select('id,created_at,full_name,suspension_reason', { count: 'exact' })
       .eq('is_suspended', true)
       .eq('role', 'client')
@@ -211,7 +212,7 @@ const LOADERS = {
     };
   },
 
-  async stale_live(limit) {
+  async stale_live(limit, role) {
     const threshold = new Date(Date.now() - 2 * 60 * 1000).toISOString();
     const { data, count, error } = await db
       .from('pro_profiles')
@@ -221,7 +222,7 @@ const LOADERS = {
       .order('heartbeat_at', { ascending: true })
       .limit(limit);
     if (error) throw error;
-    const names = await namesFor('profiles', (data ?? []).map((row) => row.id));
+    const names = await namesFor(role, (data ?? []).map((row) => row.id));
     return {
       count: count ?? 0,
       items: (data ?? []).map((row) => ({
@@ -238,7 +239,7 @@ const LOADERS = {
 export function queuesFor(role) {
   return QUEUES.filter((queue) => canRead(role, queue.section)).map((queue) => ({
     ...queue,
-    load: LOADERS[queue.id],
+    load: (limit) => LOADERS[queue.id](limit, role),
   }));
 }
 

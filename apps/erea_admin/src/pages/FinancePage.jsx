@@ -285,7 +285,7 @@ export function Finance() {
             title="Clôture en CDF"
             subtitle="Rapprochement des totaux ledger et des recharges reçues en CDF sur la période."
             actions={
-              <span className="muted" style={{ fontSize: 11 }}>
+              <span className="muted" style={{ fontSize: 12 }}>
                 Généré le {date(new Date().toISOString())}
               </span>
             }
@@ -353,14 +353,14 @@ export function Finance() {
               </div>
             </Card>
             <Card title="Règle de paiement" icon={ShieldAlert}>
-              <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
                 Le wallet sert à prépayer la commission. Aucun retrait automatisé des gains
                 du professionnel n’est exposé dans cette version : le modèle de paiement
                 sortant reste à définir avant toute action de ce type.
               </p>
             </Card>
             <Card title="Rapprochement" icon={Smartphone}>
-              <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
                 Un paiement « à vérifier » doit être réinterrogé auprès de Flexpaie depuis
                 le dossier de recharge avant toute correction manuelle. Les corrections
                 manuelles exigent une référence de dossier et une clé d’idempotence.

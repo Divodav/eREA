@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -35,13 +35,13 @@ const GROUPS = [
     id: 'promo',
     title: 'Promotion de lancement',
     icon: Zap,
-    description: 'Autorise les professionnels validés à passer en Live sans seuil minimum de wallet. À activer pendant la période de lancement.',
+    description: 'Contrôle la dérogation temporaire au seuil wallet pour les professionnels validés.',
     fields: [
       {
         key: 'promo_live_enabled',
         label: 'Autoriser le mode Live sans solde minimum',
         type: 'boolean',
-        hint: 'Les professionnels validés peuvent ainsi passer en Live sans solde minimum. Désactivez ce réglage pour rétablir le seuil.',
+        hint: 'Activée, cette promotion permet aux professionnels validés de recevoir des commandes sous le seuil de 5 000 CDF. Désactivée, le seuil s’applique.',
       },
     ],
   },
@@ -61,7 +61,7 @@ const GROUPS = [
         max: 1,
         hint: '0,20 correspond à 20 %. Chaque nouveau devis conserve son taux; mettre à jour les informations publiques avant toute modification.',
       },
-      { key: 'minimum_cdf', label: 'Seuil wallet minimum Live', unit: 'CDF', type: 'number', step: 1, min: 0 },
+      { key: 'minimum_cdf', label: 'Seuil wallet minimum Live', unit: 'CDF', type: 'number', step: 1, min: 5000, max: 5000, locked: true, hint: 'Seuil fixe : 5 000 CDF. Il ne peut pas être modifié depuis la console.' },
       { key: 'km_cdf', label: 'Tarif kilométrique', unit: 'CDF/km', type: 'number', step: 1, min: 0 },
       { key: 'penalty_cdf', label: 'Pénalité annulation', unit: 'CDF', type: 'number', step: 1, min: 0 },
     ],
@@ -255,7 +255,7 @@ export function Settings() {
     <>
       <PageHead
         title="Paramètres système"
-        subtitle="Configuration de la marketplace : tarifs, majoration de nuit, dispatch et support. Chaque publication est auditée."
+        subtitle="Configuration de la marketplace : promotion de lancement, tarifs, majoration de nuit, dispatch et support. Chaque publication est auditée."
         meta={<Badge tone={editable ? 'gold' : 'neutral'}>{editable ? 'Modifiable' : 'Lecture seule'}</Badge>}
         actions={
           <>
@@ -342,17 +342,17 @@ export function Settings() {
                                   transition: 'left 0.2s', display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,.3)',
                                 }} />
                               </button>
-                              <span style={{ fontSize: 13, fontWeight: 600, color: values[field.key] ? 'var(--gold, #F5A623)' : 'var(--text-2, #888)' }}>
+                              <span style={{ fontSize: 14, fontWeight: 600, color: values[field.key] ? 'var(--gold, #F5A623)' : 'var(--text-2, #888)' }}>
                                 {values[field.key] ? 'Activé' : 'Désactivé'}
                               </span>
-                              {promoBusy && <span style={{ fontSize: 11, color: 'var(--text-2)' }}>Enregistrement…</span>}
+                              {promoBusy && <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Enregistrement…</span>}
                               {promoError && <span className="field-error">{promoError}</span>}
                             </div>
                           ) : field.type === 'textarea' ? (
                             <textarea
                               id={`setting-${field.key}`}
                               className="textarea"
-                              disabled={!editable}
+                              disabled={!editable || field.locked}
                               value={values[field.key] ?? ''}
                               onChange={(event) =>
                                 setDraft({ ...values, [field.key]: event.target.value || null })
@@ -366,7 +366,7 @@ export function Settings() {
                               step={field.step}
                               min={field.min}
                               max={field.max}
-                              disabled={!editable}
+                              disabled={!editable || field.locked}
                               value={values[field.key] ?? ''}
                               onChange={(event) =>
                                 setDraft({
@@ -386,9 +386,6 @@ export function Settings() {
                           ) : field.hint ? (
                             <span className="field-hint">
                               {field.hint}
-                              {field.key === 'promo_live_enabled' && !editable
-                                ? ' Modification réservée au super administrateur.'
-                                : ''}
                             </span>
                           ) : null}
                         </div>
@@ -459,7 +456,7 @@ export function Settings() {
                           {sanitizeCurrencyHistory(entry.justification) || 'Sans justification.'}
                         </p>
                         {changedKeys.length ? (
-                          <p className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>
+                          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                             Valeurs publiées :{' '}
                             {changedKeys
                               .slice(0, 6)
@@ -476,13 +473,13 @@ export function Settings() {
             </Card>
 
             <Card title="Procédure" icon={ShieldCheck}>
-              <ol className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6, fontSize: 11.5, color: 'var(--text-2)' }}>
+              <ol className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6, fontSize: 12, color: 'var(--text-2)' }}>
                 <li>Vérifier l’aperçu avant/après et les bornes métier.</li>
                 <li>Publier avec une justification compréhensible par un auditeur.</li>
                 <li>Contrôler le résultat sur une commande de recette.</li>
                 <li>Restaurer les valeurs précédentes en cas d’écart inattendu.</li>
               </ol>
-              <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+              <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                 Une restauration crée une nouvelle entrée d’audit ; l’historique n’est jamais
                 réécrit.
               </p>

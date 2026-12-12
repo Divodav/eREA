@@ -5,11 +5,34 @@ import { createClient } from '@supabase/supabase-js';
 const rawUrl = import.meta.env.VITE_SUPABASE_URL;
 const rawKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-if (!rawUrl || !rawKey || rawKey.startsWith('sb_secret_')) {
+function isPublicSupabaseKey(key) {
+  if (typeof key !== 'string') return false;
+  if (key.startsWith('sb_publishable_')) return key.length > 'sb_publishable_'.length;
+  if (key.startsWith('sb_secret_')) return false;
+  const segments = key.split('.');
+  if (segments.length !== 3) return false;
+  try {
+    const base64 = segments[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+    return payload.role === 'anon';
+  } catch {
+    return false;
+  }
+}
+
+if (!rawUrl || !isPublicSupabaseKey(rawKey)) {
   throw new Error('Configuration Supabase publique requise (VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY).');
 }
 
-export const db = createClient(rawUrl, rawKey);
+export const db = createClient(rawUrl, rawKey, {
+  auth: {
+    // This static SPA has no server session layer to issue HttpOnly cookies.
+    // Keep sessions in memory so refresh/close clears credentials instead of
+    // leaving refresh tokens available to persistent browser scripts.
+    persistSession: false,
+    autoRefreshToken: true,
+  },
+});
 
 export async function rpc(name, args = {}) {
   const { data, error } = await db.rpc(name, args);
@@ -30,10 +53,8 @@ export async function edge(name, body) {
   const { data, error } = result;
   if (error) {
     let message = error.message;
-    try {
-      const payload = await error.context.json();
-      message = payload.error ?? message;
-    } catch {}
+    const payload = await error.context?.json?.().catch(() => null);
+    message = payload?.error ?? message;
     throw Error(message);
   }
   if (data?.error) throw Error(data.error);
@@ -125,6 +146,7 @@ export const actionLabels = {
   view_kyc_document: 'Consultation d’un document KYC',
   view_dispute_attachment: 'Consultation d’une pièce de litige',
   reconcile_recharge: 'Vérification Flexpaie',
+  authorize_recharge_retry: 'Reprise autorisée pour une recharge',
   seed_recette: 'Jeu de données de recette',
 };
 

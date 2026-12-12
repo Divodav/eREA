@@ -133,13 +133,17 @@ export function initials(name) {
 export function maskName(name) {
   const value = String(name ?? '').trim();
   if (!value) return 'Compte';
-  const parts = value.split(/\s+/);
-  return parts.length > 1 ? `${parts[0]} ${parts.slice(1).map((p) => `${p[0]}.`).join(' ')}` : value;
+  if (value.includes('•')) return value;
+  return value
+    .split(/\s+/)
+    .map((part) => `${part[0]}${'•'.repeat(Math.min(Math.max(part.length - 1, 2), 8))}`)
+    .join(' ');
 }
 
 export function maskPhone(phone) {
   const value = String(phone ?? '').replace(/\s+/g, '');
   if (!value) return '—';
+  if (value.includes('•')) return value;
   return value.length <= 4 ? '••••' : `${'•'.repeat(Math.max(4, value.length - 2))}${value.slice(-2)}`;
 }
 

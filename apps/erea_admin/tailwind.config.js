@@ -8,17 +8,18 @@ export default {
     extend: {
       colors: {
         erea: {
-          yellow: '#FFC400',
-          yellowHover: '#E5B000',
-          yellowLight: '#FFFBEA',
-          dark: '#111111',
-          surface: '#1A1A1A',
-          card: '#222222',
-          border: '#2E2E2E',
+          yellow: '#FFCC00',
+          yellowHover: '#E6B800',
+          yellowLight: '#FFF6D1',
+          dark: '#0F0F11',
+          surface: '#1A1A1E',
+          card: '#222226',
+          border: '#2E2E34',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'Montserrat', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Montserrat', 'Inter', 'system-ui', 'sans-serif'],
       }
     },
   },

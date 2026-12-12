@@ -88,11 +88,13 @@ export function AppShell({ role, session, children }) {
   }, []);
 
   useEffect(() => {
+    let timer;
     if (paletteOpen) {
       setPaletteQuery('');
       setActiveIndex(0);
-      window.setTimeout(() => inputRef.current?.focus(), 30);
+      timer = window.setTimeout(() => inputRef.current?.focus(), 30);
     }
+    return () => window.clearTimeout(timer);
   }, [paletteOpen]);
 
   const paletteActions = useMemo(() => {

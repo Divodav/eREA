@@ -15,6 +15,7 @@ import { useAuth } from '../auth.jsx';
 import { canRead, masksPii } from '../capabilities.js';
 import { date, formatPhone, maskName, maskPhone, money, relativeTime } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
+import { searchProfiles } from '../profile-source.js';
 import {
   Badge,
   Card,
@@ -53,17 +54,9 @@ export function Search() {
         }
       };
 
-      const accounts = await safe('Comptes', true, async () => {
-        let request = db
-          .from('profiles')
-          .select('id,full_name,phone_number,role,is_suspended,created_at', { count: 'exact' })
-          .limit(8);
-        request = isUuid
-          ? request.eq('id', clean)
-          : request.or(`full_name.ilike.${like},phone_number.ilike.${like}`);
-        const { data, error, count } = await request;
-        if (error) throw error;
-        return { items: data ?? [], count: count ?? 0 };
+      const accounts = await safe('Comptes', canRead(role, 'clients'), async () => {
+        const result = await searchProfiles(clean, 8);
+        return { items: result.rows, count: result.count };
       });
       if (accounts) groups.push(accounts);
 
@@ -168,7 +161,7 @@ export function Search() {
             />
             <input
               className="input"
-              style={{ paddingLeft: 34, minHeight: 38, fontSize: 13 }}
+              style={{ paddingLeft: 34, fontSize: 14 }}
               aria-label="Rechercher"
               placeholder="Nom, téléphone, UUID, référence EREA_…, motif de litige"
               value={term}
@@ -180,7 +173,7 @@ export function Search() {
             Rechercher
           </button>
         </form>
-        <p className="muted" style={{ marginTop: 8, fontSize: 11 }}>
+        <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>
           Les identifiants UUID doivent être complets. Les noms et téléphones sont recherchés
           par Correspondance partielle ; les recherches sont limitées à 8 résultats par
           catégorie.
@@ -210,14 +203,14 @@ export function Search() {
               </div>
             </Card>
             <Card title="Bonnes pratiques" icon={SearchIcon}>
-              <ul className="stack" style={{ margin: 0, paddingLeft: 16, gap: 6, fontSize: 11.5, color: 'var(--text-2)' }}>
+              <ul className="stack" style={{ margin: 0, paddingLeft: 16, gap: 6, fontSize: 12, color: 'var(--text-2)' }}>
                 <li>Recherchez un téléphone au format +243…</li>
                 <li>Un UUID de commande s’obtient depuis la fiche client.</li>
                 <li>La référence de recharge commence par EREA_.</li>
               </ul>
             </Card>
             <Card title="Confidentialité" icon={Users}>
-              <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
                 Une recherche ne révèle jamais l’existence d’un compte auquel votre rôle n’a
                 pas accès : les catégories non autorisées sont absentes des résultats.
               </p>
@@ -235,7 +228,7 @@ export function Search() {
         </div>
       ) : (
         <div className="stack" style={{ marginTop: 16, gap: 16 }}>
-          <p className="muted" style={{ fontSize: 11.5 }}>
+          <p className="muted" style={{ fontSize: 12 }}>
             {total} résultat{total > 1 ? 's' : ''} pour « {query} ».
           </p>
           {visibleGroups.map((group) => (

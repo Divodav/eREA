@@ -89,11 +89,14 @@ test('la navigation ne propose jamais une rubrique non autorisée', () => {
   assert.deepEqual(sectionsForRole('inconnu'), []);
 });
 
-test('le masquage des données personnelles protège le rôle lecture seule', () => {
+test('le masquage des données personnelles protège les rôles non super-admin', () => {
+  assert.equal(masksPii('super_admin'), false);
+  assert.equal(masksPii('support'), true);
+  assert.equal(masksPii('finance'), true);
   assert.equal(masksPii('read_only'), true);
-  assert.equal(masksPii('support'), false);
-  assert.equal(maskName('Junior Malonga'), 'Junior M.');
-  assert.equal(maskName('Sarah'), 'Sarah');
+  assert.equal(maskName('Junior Malonga'), 'J••••• M••••••');
+  assert.equal(maskName('Sarah'), 'S••••');
+  assert.equal(maskName('J••••• M••••••'), 'J••••• M••••••');
   assert.equal(maskPhone('+243810000000').endsWith('00'), true);
   assert.ok(maskPhone('+243810000000').includes('•'));
   assert.equal(maskCoord(-4.32567), '-4.33');
