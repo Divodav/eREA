@@ -28,6 +28,9 @@ def build_android_bundle
     "--build-number=#{erea_build_number}",
     "--dart-define-from-file=../../.local/prod-public.json"
   ]
+  if ENV.fetch("APP_IDENTIFIER") == "com.erea.pro"
+    arguments << "--dart-define=EREA_PRO_PLAY_NO_WALLET=true"
+  end
   arguments << "--build-name=#{erea_build_name}" if erea_build_name
   Dir.chdir(app_path) { sh(*arguments) }
   File.join(app_path, "build", "app", "outputs", "bundle", "release", "app-release.aab")

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../domain.dart';
 import '../../ui.dart';
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 class CancelPage extends StatefulWidget {
   final String orderId;
   final bool professional;
@@ -61,7 +63,9 @@ class _CancelPageState extends State<CancelPage> {
         : 'après le délai de grâce de $graceSeconds secondes suivant l’acceptation';
     final cancellationNotice = widget.professional
         ? penalty > 0
-              ? 'Si vous annulez $graceCondition, une pénalité de ${money(penalty, currency)} peut s’appliquer et 5 points seront retirés de votre score de fiabilité.'
+              ? _hideProWalletForPlay
+                    ? 'Si vous annulez $graceCondition, une pénalité de ${money(penalty, currency)} sera appliquée et 5 points seront retirés de votre score de fiabilité.'
+                    : 'Si vous annulez $graceCondition, une pénalité de ${money(penalty, currency)} sera prélevée sur votre wallet et 5 points seront retirés de votre score de fiabilité.'
               : 'Si vous annulez $graceCondition, 5 points seront retirés de votre score de fiabilité.'
         : 'Vous pouvez annuler gratuitement tant que la prestation n’a pas commencé. Une fois commencée, contactez le support.';
 

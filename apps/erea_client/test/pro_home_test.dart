@@ -115,7 +115,7 @@ void main() {
     await _pump(tester, _page(live: true));
 
     expect(find.text('Vous êtes en ligne'), findsOneWidget);
-    expect(find.textContaining('Recherche active'), findsOneWidget);
+    expect(find.textContaining('Les demandes proches'), findsOneWidget);
     expect(find.text('LIVE'), findsOneWidget);
     final button = _liveButton(tester, 'Passer hors ligne');
     expect(button.flagsCollection.isToggled, Tristate.isTrue);

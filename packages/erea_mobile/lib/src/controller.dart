@@ -15,6 +15,8 @@ import 'domain.dart';
 import 'repository.dart';
 import 'core/external_navigation.dart';
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 class AppController extends Cubit<AppState> {
   final Product product;
   final EreaRepository repository;
@@ -354,7 +356,7 @@ class AppController extends Cubit<AppState> {
           professional = await repository.own('pro_profiles');
         }
         final professionalRow = professional;
-        if (professionalRow != null) {
+        if (professionalRow != null && !_hideProWalletForPlay) {
           try {
             final eligibility =
                 await repository.rpc('pro_order_eligibility') as Map;
@@ -434,7 +436,7 @@ class AppController extends Cubit<AppState> {
         listenToOwnRows('notifications', 'user_id');
         if (product == Product.pro) {
           listenToOwnRows('pro_profiles', 'id');
-          if (defaultTargetPlatform != TargetPlatform.android) {
+          if (!_hideProWalletForPlay) {
             listenToOwnRows('wallet_accounts', 'pro_id');
           }
           listenToOwnRows('dispatch_offers', 'pro_id');

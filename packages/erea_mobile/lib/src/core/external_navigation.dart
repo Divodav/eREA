@@ -12,6 +12,8 @@ import '../repository.dart';
 
 typedef EreaExternalTarget = ({String type, String id});
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 /// Captures verified HTTPS links before the app's authenticated navigator exists.
 class EreaDeepLinks {
   static const _hosts = {'erea-app.com'};
@@ -30,7 +32,9 @@ class EreaDeepLinks {
   static Uri? takePending() => _pending.isEmpty ? null : _pending.removeFirst();
 
   static void _capture(Uri uri) {
-    if (uri.scheme == 'erea-pro' && uri.host == 'wallet-return') {
+    if (!_hideProWalletForPlay &&
+        uri.scheme == 'erea-pro' &&
+        uri.host == 'wallet-return') {
       if (_events.hasListener) {
         _events.add(uri);
       } else {
@@ -51,7 +55,8 @@ class EreaDeepLinks {
   }
 
   static EreaExternalTarget? targetFromUri(Uri uri) {
-    if (uri.scheme == 'erea-pro' &&
+    if (!_hideProWalletForPlay &&
+        uri.scheme == 'erea-pro' &&
         uri.host == 'wallet-return' &&
         uri.pathSegments.isEmpty &&
         uri.queryParameters.isEmpty) {
