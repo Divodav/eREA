@@ -30,10 +30,19 @@ export async function rpc(name: string, args: Record<string, unknown>) {
 export function serve(handler: (req: Request) => Promise<unknown>) {
   Deno.serve(async req => {
     const origin = req.headers.get('origin');
-    const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173,https://admin.erea-app.com,https://www.admin.erea-app.com').split(',');
+    const allowed = new Set(
+      (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173,https://admin.erea-app.com,https://www.admin.erea-app.com')
+        .split(',')
+        .map(origin => origin.trim())
+        .filter(Boolean),
+    );
+    // The separately hosted Pro portal calls only the authenticated recharge
+    // endpoints from the first-party eREA website.
+    allowed.add('https://erea-app.com');
+    allowed.add('https://www.erea-app.com');
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
-    if (origin && allowed.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
-    if (origin && !allowed.includes(origin)) return new Response(JSON.stringify({ error: 'Origine refusée.' }), { status: 403, headers });
+    if (origin && allowed.has(origin)) headers['Access-Control-Allow-Origin'] = origin;
+    if (origin && !allowed.has(origin)) return new Response(JSON.stringify({ error: 'Origine refusée.' }), { status: 403, headers });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'Méthode refusée.' }), { status: 405, headers });
     try { return new Response(JSON.stringify(await handler(req)), { status: 200, headers }); }

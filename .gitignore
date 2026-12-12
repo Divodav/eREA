@@ -39,6 +39,7 @@ apps/erea_admin/node_modules/
 apps/erea_admin/dist/
 apps/erea_web/node_modules/
 apps/erea_web/dist/
+/node_modules/
 dist_apk/
 
 # Local recovery snapshots, signing material and delivery bundles

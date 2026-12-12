@@ -160,7 +160,7 @@ site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:4173", "http://localhost:4173", "https://erea-app.com", "https://www.erea-app.com", "https://admin.erea-app.com", "erea-client://auth-callback", "erea-pro://auth-callback", "com.erea.client://auth-callback", "com.erea.pro://auth-callback"]
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:4173", "http://localhost:4173", "http://localhost:3000/espace-pro", "http://127.0.0.1:3000/espace-pro", "https://erea-app.com", "https://www.erea-app.com", "https://erea-app.com/espace-pro", "https://www.erea-app.com/espace-pro", "https://admin.erea-app.com", "erea-client://auth-callback", "erea-pro://auth-callback", "com.erea.client://auth-callback", "com.erea.pro://auth-callback"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -420,4 +420,10 @@ verify_jwt = false
 # This endpoint is called only by the notification trigger in Postgres and
 # checks the private x-erea-push-secret header before using Firebase Admin.
 [functions.send-push]
+verify_jwt = false
+
+# Le navigateur échange un code à usage unique, créé par le client Pro,
+# contre une session Supabase. La fonction vérifie son origine et ne renvoie
+# les jetons qu'après consommation atomique du code.
+[functions.redeem-pro-portal-handoff]
 verify_jwt = false

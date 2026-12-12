@@ -5,6 +5,7 @@ const PLATFORM_LINKS = [
   ['Prestations', '#services'],
   ['Fonctionnement', '#comment-ca-marche'],
   ['Devenir artisan Pro', '#devenir-pro'],
+  ['Espace Pro sécurisé', '/espace-pro'],
 ];
 
 const LEGAL_LINKS = [
@@ -50,7 +51,7 @@ export default function Footer() {
               {PLATFORM_LINKS.map(([label, href]) => (
                 <li key={href}>
                   <Link
-                    to={`/${href}`}
+                    to={href.startsWith('/') ? href : `/${href}`}
                     className="text-white/65 transition-colors hover:text-white"
                   >
                     {label}
