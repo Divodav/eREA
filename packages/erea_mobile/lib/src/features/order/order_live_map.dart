@@ -6,7 +6,6 @@ class _LiveMap extends StatefulWidget {
   final Json? salon;
   final bool professional;
   final String status;
-  final bool fullBleed;
 
   const _LiveMap({
     required this.order,
@@ -14,7 +13,6 @@ class _LiveMap extends StatefulWidget {
     required this.salon,
     required this.professional,
     required this.status,
-    this.fullBleed = false,
   });
 
   @override
@@ -27,7 +25,6 @@ class _LiveMapSlot extends StatelessWidget {
   final Json? salon;
   final bool professional;
   final String status;
-  final bool fullBleed;
 
   const _LiveMapSlot({
     required this.controller,
@@ -35,7 +32,6 @@ class _LiveMapSlot extends StatelessWidget {
     required this.salon,
     required this.professional,
     required this.status,
-    this.fullBleed = false,
   });
 
   @override
@@ -49,7 +45,6 @@ class _LiveMapSlot extends StatelessWidget {
           salon: salon,
           professional: professional,
           status: status,
-          fullBleed: fullBleed,
         ),
       );
 }
@@ -187,51 +182,52 @@ class _LiveMapState extends State<_LiveMap>
     required bool completed,
     required bool clientMoves,
   }) {
-    final label = completed
-        ? tr('Lieu de la prestation')
-        : clientMoves
-        ? tr('Salon - destination')
-        : tr(
-            widget.professional
-                ? 'Position du client'
-                : 'Lieu de la prestation',
-          );
-    if (widget.fullBleed) {
-      return Stack(
+    final tone = _Tone.of(context);
+    final pro = widget.professional;
+    // Libellés des deux repères, du point de vue de la personne qui regarde.
+    final destinationLabel = clientMoves
+        ? (destination?.isNotEmpty == true ? destination! : tr('Salon'))
+        : tr(pro ? 'Client' : 'Vous');
+    final trackerLabel = tr(pro ? 'Vous' : 'Professionnel');
+    const legendSpace = 56.0;
+
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
         fit: StackFit.expand,
         children: [
-          // La carte Google a une hauteur fixe : on lui donne toute la zone.
-          LayoutBuilder(
-            builder: (context, box) => EreaMap(
-              lat: lat,
-              lng: lng,
-              otherLat: proLat,
-              otherLng: proLng,
-              height: box.maxHeight,
-              showOpenMaps: false,
-              label: label,
-            ),
+          EreaMap(
+            lat: lat,
+            lng: lng,
+            otherLat: proLat,
+            otherLng: proLng,
+            height: box.maxHeight,
+            borderRadius: 0,
+            showOpenMaps: false,
+            showRecenter: true,
+            fitBottomPadding: legendSpace,
+            label: destinationLabel,
+            otherLabel: trackerLabel,
           ),
           if (lat != null && lng != null)
             Positioned(
               top: 12,
               right: 12,
               child: Material(
-                color: ReaColors.black,
+                color: ReaColors.yellow,
                 shape: const StadiumBorder(),
                 elevation: 3,
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: () => _openItinerary(lat, lng),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
                           Icons.navigation_rounded,
                           size: 16,
-                          color: ReaColors.yellow,
+                          color: ReaColors.black,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -239,8 +235,8 @@ class _LiveMapState extends State<_LiveMap>
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: ReaColors.white,
+                            fontWeight: FontWeight.w800,
+                            color: ReaColors.black,
                           ),
                         ),
                       ],
@@ -249,85 +245,108 @@ class _LiveMapState extends State<_LiveMap>
                 ),
               ),
             ),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                tr(
-                  completed
-                      ? 'Lieu de la prestation'
-                      : widget.professional
-                      ? 'Lieu de la prestation'
-                      : 'Suivi en direct',
+          // Légende : on sait tout de suite quel repère est qui.
+          Positioned(
+            left: 12,
+            bottom: 12,
+            right: 72,
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.2,
-                  color: ReaColors.textMuted,
+                decoration: BoxDecoration(
+                  color: tone.surface.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(99),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (proLat != null && proLng != null)
+                      _LegendDot(
+                        color: const Color(0xFF3B9BFF),
+                        label: trackerLabel,
+                        tone: tone,
+                      ),
+                    if (lat != null && lng != null)
+                      _LegendDot(
+                        color: const Color(0xFFEA4335),
+                        label: destinationLabel,
+                        tone: tone,
+                      ),
+                  ],
                 ),
               ),
-            ),
-            if (destination != null && destination.isNotEmpty)
-              Flexible(
-                child: Text(
-                  destination,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: ReaColors.textSubtle,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        EreaMap(
-          lat: lat,
-          lng: lng,
-          otherLat: proLat,
-          otherLng: proLng,
-          height: 210,
-          showOpenMaps: false,
-          label: completed
-              ? tr('Lieu de la prestation')
-              : clientMoves
-              ? tr('Salon - destination')
-              : tr(
-                  widget.professional
-                      ? 'Position du client'
-                      : 'Lieu de la prestation',
-                ),
-        ),
-        if (lat != null && lng != null) ...[
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => _openItinerary(lat, lng),
-              icon: const Icon(Icons.navigation_outlined, size: 16),
-              label: const Text('Ouvrir l\u2019itin\u00e9raire'),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 
   void _openItinerary(double lat, double lng) {
+    HapticFeedback.selectionClick();
     launchUrl(
-      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng'),
+      Uri.parse(
+        'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng'
+        '&travelmode=driving',
+      ),
       mode: LaunchMode.externalApplication,
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+  final _Tone tone;
+
+  const _LegendDot({
+    required this.color,
+    required this.label,
+    required this.tone,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 1.5),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: tone.text,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

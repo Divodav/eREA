@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ typedef _OrderSelection = ({
   String? error,
   bool hasLocation,
   String? locationAddress,
+  double? distanceKm,
 });
 
 class OrderPage extends StatefulWidget {
@@ -40,7 +42,6 @@ class OrderPage extends StatefulWidget {
 
 class _OrderPageState extends State<OrderPage> {
   static const _warmSurface = ReaColors.warmSurface;
-  static const _hairline = ReaColors.hairline;
   static const _accentInk = ReaColors.accentInk;
 
   late final OrderController controller;
@@ -105,6 +106,8 @@ class _OrderPageState extends State<OrderPage> {
         error: state.error,
         hasLocation: state.location != null,
         locationAddress: state.location?['address']?.toString(),
+        // Arrondi à 100 m : la page ne se reconstruit pas à chaque position.
+        distanceKm: _distanceKm(state.order, state.location, state.salon),
       ),
       builder: (context, state) {
         final order = state.order;
@@ -150,12 +153,12 @@ class _OrderPageState extends State<OrderPage> {
           searchExpired: searchExpired,
         );
         final showMap =
-            state.hasLocation &&
-            ['accepted', 'in_progress', 'completed'].contains(status);
+            state.hasLocation && ['accepted', 'in_progress'].contains(status);
+        final arrived = order['arrived_at'] != null;
+        final distanceChip = professional && status == 'accepted' && !arrived
+            ? _distanceText(state.distanceKm)
+            : null;
 
-        // Pendant le trajet et la prestation, la carte occupe le haut de
-        // l'écran et les informations glissent par-dessus.
-        final fullMap = showMap && status != 'completed';
         final content = <Widget>[
           if (state.error != null) ...[
             _InlineError(message: state.error!, onRetry: controller.load),
@@ -179,31 +182,28 @@ class _OrderPageState extends State<OrderPage> {
                   ? _remainingText(expiresAt)
                   : null,
               radar: status == 'pending' && !searchExpired,
+              chip: distanceChip,
             ),
           ),
-          if (status != 'cancelled') ...[
-            const SizedBox(height: 4),
+          if (status != 'cancelled' &&
+              !(professional && status == 'pending')) ...[
+            const SizedBox(height: 16),
             _ProgressSteps(
               status: status,
-              arrived: order['arrived_at'] != null,
+              arrived: arrived,
+              professional: professional,
             ),
           ],
           if (state.contact != null) ...[
-            const SizedBox(height: 14),
-            _ContactCard(person: state.contact!, professional: professional),
-          ],
-          if (showMap && !fullMap) ...[
-            const SizedBox(height: 18),
-            _LiveMapSlot(
-              controller: controller,
-              order: order,
-              salon: state.salon,
+            const SizedBox(height: 16),
+            _ContactCard(
+              person: state.contact!,
               professional: professional,
-              status: status,
+              compact: status == 'completed' || status == 'cancelled',
             ),
           ],
           if (status != 'cancelled') ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             _OrderSummary(
               order: order,
               location: state.locationAddress == null
@@ -218,57 +218,51 @@ class _OrderPageState extends State<OrderPage> {
             _CancelledCard(order: order),
           ],
           if (status == 'completed' && !professional) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             _CompletedActions(order: order),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
           _SecondaryActions(
             order: order,
             professional: professional,
             status: status,
           ),
           if (state.events.isNotEmpty) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _Timeline(events: state.events),
           ],
         ];
 
+        final list = ListView(
+          padding: EdgeInsets.fromLTRB(16, showMap ? 16 : 12, 16, 28),
+          children: content,
+        );
+
         return Screen(
           title,
-          child: !fullMap
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                  children: content,
-                )
+          // Pendant le trajet et la prestation : la carte en haut, toujours
+          // entièrement visible (boutons compris), les informations dessous.
+          child: !showMap
+              ? list
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final mapHeight = constraints.maxHeight * 0.5;
-                    return Stack(
+                    final height = constraints.maxHeight;
+                    final mapHeight = height < 560
+                        ? height * 0.3
+                        : (height * 0.4).clamp(220.0, 380.0);
+                    return Column(
                       children: [
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: 0,
-                          height: mapHeight + 28,
+                        SizedBox(
+                          height: mapHeight,
                           child: _LiveMapSlot(
                             controller: controller,
                             order: order,
                             salon: state.salon,
                             professional: professional,
                             status: status,
-                            fullBleed: true,
                           ),
                         ),
-                        DraggableScrollableSheet(
-                          initialChildSize: 0.52,
-                          minChildSize: 0.52,
-                          maxChildSize: 1,
-                          snap: true,
-                          builder: (context, scroll) => _OrderSheet(
-                            controller: scroll,
-                            children: content,
-                          ),
-                        ),
+                        Expanded(child: list),
                       ],
                     );
                   },
@@ -278,10 +272,70 @@ class _OrderPageState extends State<OrderPage> {
             professional: professional,
             status: status,
             searchExpired: searchExpired,
+            distanceKm: state.distanceKm,
           ),
         );
       },
     );
+  }
+
+  /// Distance à vol d'oiseau entre le pro et le lieu de la prestation,
+  /// arrondie à 100 m. Null si l'une des deux positions manque.
+  static double? _distanceKm(Json? order, Json? location, Json? salon) {
+    if (order == null || location == null) return null;
+    final clientMoves = order['travel_option'] == 'client_moves';
+    final Object? rawLat = clientMoves
+        ? (salon == null ? null : salon['lat'])
+        : location['origin_lat'];
+    final Object? rawLng = clientMoves
+        ? (salon == null ? null : salon['lng'])
+        : location['origin_lng'];
+    final lat = (rawLat as num?)?.toDouble();
+    final lng = (rawLng as num?)?.toDouble();
+    final proLat = (location['pro_lat'] as num?)?.toDouble();
+    final proLng = (location['pro_lng'] as num?)?.toDouble();
+    if (lat == null || lng == null || proLat == null || proLng == null) {
+      return null;
+    }
+    const earthKm = 6371.0;
+    double rad(double d) => d * math.pi / 180;
+    final dLat = rad(proLat - lat);
+    final dLng = rad(proLng - lng);
+    final a =
+        math.pow(math.sin(dLat / 2), 2) +
+        math.cos(rad(lat)) *
+            math.cos(rad(proLat)) *
+            math.pow(math.sin(dLng / 2), 2);
+    final km = earthKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return (km * 10).round() / 10;
+  }
+
+  static String? _distanceText(double? km) {
+    if (km == null) return null;
+    if (km < 0.2) return tr('Vous êtes à proximité du client');
+    final value = km < 10
+        ? km.toStringAsFixed(1).replaceAll('.', ',')
+        : km.round().toString();
+    return '${tr('Environ')} $value km ${tr('à vol d’oiseau')}';
+  }
+
+  /// « Je suis arrivé » : si la position indique que le pro est encore loin,
+  /// on lui demande de confirmer (évite une arrivée déclarée par erreur).
+  Future<void> _arrive(double? distanceKm) async {
+    if (distanceKm != null && distanceKm >= 0.5) {
+      final value = distanceKm.toStringAsFixed(1).replaceAll('.', ',');
+      final ok = await confirm(
+        context,
+        'Confirmer votre arrivée ?',
+        '${tr('Votre position indique que vous êtes encore à environ')} '
+            '$value km ${tr('du lieu de la prestation.')}\n'
+            '${tr('Le client sera prévenu de votre arrivée.')}',
+        action: 'Je suis arrivé',
+      );
+      if (!ok) return;
+    }
+    HapticFeedback.mediumImpact();
+    await progress('arrive');
   }
 
   Widget? _bottomAction({
@@ -289,6 +343,7 @@ class _OrderPageState extends State<OrderPage> {
     required bool professional,
     required String status,
     required bool searchExpired,
+    required double? distanceKm,
   }) {
     if (professional) {
       if (status == 'accepted') {
@@ -296,7 +351,7 @@ class _OrderPageState extends State<OrderPage> {
             ? ActionButton(
                 'Je suis arrivé',
                 icon: Icons.location_on_outlined,
-                onPressed: () => progress('arrive'),
+                onPressed: () => _arrive(distanceKm),
               )
             : ActionButton(
                 'Démarrer la prestation',
@@ -309,6 +364,15 @@ class _OrderPageState extends State<OrderPage> {
           'Terminer et encaisser',
           icon: Icons.check_circle_outline,
           onPressed: () => _complete(order),
+        );
+      }
+      if (status == 'completed' || status == 'cancelled') {
+        return ActionButton(
+          'Retour à l’accueil',
+          icon: Icons.home_outlined,
+          secondary: status == 'cancelled',
+          onPressed: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
         );
       }
       return null;
@@ -347,6 +411,7 @@ class _OrderPageState extends State<OrderPage> {
         subtitle: 'Aucun professionnel n’a répondu dans le délai. Vous pouvez relancer une demande.',
         icon: Icons.timer_off_outlined,
         color: const Color(0xFFB45309),
+        darkColor: const Color(0xFFFBBF24),
         surface: const Color(0xFFFFF7ED),
       );
     }
@@ -361,6 +426,7 @@ class _OrderPageState extends State<OrderPage> {
             : 'Les professionnels disponibles à proximité reçoivent votre demande.',
         icon: Icons.radar_rounded,
         color: _accentInk,
+        darkColor: ReaColors.yellow,
         surface: const Color(0xFFFFF8DD),
       );
     }
@@ -371,10 +437,11 @@ class _OrderPageState extends State<OrderPage> {
             ? 'Vous êtes arrivé'
             : 'Votre professionnel est arrivé',
         subtitle: professional
-            ? 'Prévenez le client, puis démarrez la prestation.'
+            ? 'Le client a été prévenu. Démarrez la prestation dès que vous commencez.'
             : 'Il vous attend sur place. Vous pouvez le contacter.',
         icon: Icons.location_on_rounded,
         color: const Color(0xFF047857),
+        darkColor: const Color(0xFF34D399),
         surface: const Color(0xFFECFDF5),
       );
     }
@@ -385,10 +452,11 @@ class _OrderPageState extends State<OrderPage> {
             ? 'Vous êtes en route'
             : 'Votre professionnel est en route',
         subtitle: professional
-            ? 'Rejoignez le lieu de la prestation.'
+            ? 'Rejoignez le client. Touchez « Itinéraire » pour vous guider.'
             : 'Il a accepté votre demande et se prépare à venir.',
         icon: Icons.directions_car_filled_rounded,
-        color: ReaColors.info,
+        color: const Color(0xFF1D4ED8),
+        darkColor: const Color(0xFF60A5FA),
         surface: const Color(0xFFEFF6FF),
       );
     }
@@ -399,10 +467,11 @@ class _OrderPageState extends State<OrderPage> {
             ? 'Prestation en cours'
             : 'Votre prestation est en cours',
         subtitle: professional
-            ? 'Terminez la prestation lorsque tout est fait.'
+            ? 'Quand tout est fait, touchez « Terminer et encaisser ».'
             : 'Profitez de votre moment. Le paiement se fait en espèces à la fin.',
         icon: Icons.auto_awesome_rounded,
-        color: ReaColors.black,
+        color: _accentInk,
+        darkColor: ReaColors.yellow,
         surface: _warmSurface,
       );
     }
@@ -412,10 +481,11 @@ class _OrderPageState extends State<OrderPage> {
         eyebrow: 'TERMINÉ',
         title: 'Prestation terminée',
         subtitle: professional
-            ? 'Encaissez $amount en espèces auprès du client.'
+            ? 'Vous avez encaissé $amount en espèces. Merci pour votre travail !'
             : 'Réglez $amount en espèces, puis laissez votre avis.',
         icon: Icons.check_rounded,
         color: const Color(0xFF15803D),
+        darkColor: ReaColors.success,
         surface: const Color(0xFFECFDF5),
       );
     }
@@ -426,6 +496,7 @@ class _OrderPageState extends State<OrderPage> {
         subtitle: 'Cette commande n’a pas abouti.',
         icon: Icons.cancel_outlined,
         color: ReaColors.error,
+        darkColor: const Color(0xFFF87171),
         surface: ReaColors.errorLight,
       );
     }
@@ -435,6 +506,7 @@ class _OrderPageState extends State<OrderPage> {
       subtitle: 'La situation de votre commande est à jour.',
       icon: Icons.info_outline_rounded,
       color: ReaColors.textMuted,
+      darkColor: ReaColors.darkTextMuted,
       surface: _warmSurface,
     );
   }

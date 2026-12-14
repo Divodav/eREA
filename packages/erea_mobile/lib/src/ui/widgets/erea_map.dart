@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,13 +7,23 @@ import 'package:erea_ui/erea_ui.dart';
 
 import '../helpers.dart';
 
-class EreaMap extends StatelessWidget {
+class EreaMap extends StatefulWidget {
   final double? lat, lng;
   final double? otherLat, otherLng;
   final void Function(LatLng)? onTap;
   final String? label;
+  final String? otherLabel;
   final double height;
   final bool showOpenMaps;
+
+  /// Rayon des coins. 0 pour une carte « plein cadre » (haut d'écran).
+  final double borderRadius;
+
+  /// Affiche un bouton qui recadre la carte sur les deux points.
+  final bool showRecenter;
+
+  /// Marge à laisser libre en bas lors du cadrage (boutons posés sur la carte).
+  final double fitBottomPadding;
 
   const EreaMap({
     super.key,
@@ -21,25 +33,109 @@ class EreaMap extends StatelessWidget {
     this.otherLng,
     this.onTap,
     this.label,
+    this.otherLabel,
     this.height = 260,
     this.showOpenMaps = true,
+    this.borderRadius = 18,
+    this.showRecenter = false,
+    this.fitBottomPadding = 0,
   });
+
+  @override
+  State<EreaMap> createState() => _EreaMapState();
+}
+
+class _EreaMapState extends State<EreaMap> {
+  GoogleMapController? _controller;
+
+  double? get lat => widget.lat;
+  double? get lng => widget.lng;
+  double? get otherLat => widget.otherLat;
+  double? get otherLng => widget.otherLng;
+  void Function(LatLng)? get onTap => widget.onTap;
+  String? get label => widget.label;
+  double get height => widget.height;
+  bool get showOpenMaps => widget.showOpenMaps;
+
+  @override
+  void didUpdateWidget(covariant EreaMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Le second point vient d'apparaître : on cadre les deux une fois.
+    // Ensuite, on laisse l'utilisateur déplacer la carte librement.
+    final appeared =
+        (oldWidget.otherLat == null || oldWidget.otherLng == null) &&
+        widget.otherLat != null &&
+        widget.otherLng != null;
+    if (appeared) _fit();
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  /// Cadre la destination et, s'il existe, le second point (le pro).
+  Future<void> _fit({bool animate = false}) async {
+    final controller = _controller;
+    final a = lat == null || lng == null ? null : LatLng(lat!, lng!);
+    final b = otherLat == null || otherLng == null
+        ? null
+        : LatLng(otherLat!, otherLng!);
+    if (controller == null || (a == null && b == null)) return;
+    final CameraUpdate update;
+    if (a == null || b == null || _metersBetween(a, b) < 60) {
+      // Un seul point, ou deux points presque confondus : zoom de quartier.
+      update = CameraUpdate.newLatLngZoom(a ?? b!, 16);
+    } else {
+      update = CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(
+            a.latitude < b.latitude ? a.latitude : b.latitude,
+            a.longitude < b.longitude ? a.longitude : b.longitude,
+          ),
+          northeast: LatLng(
+            a.latitude > b.latitude ? a.latitude : b.latitude,
+            a.longitude > b.longitude ? a.longitude : b.longitude,
+          ),
+        ),
+        56 + widget.fitBottomPadding / 2,
+      );
+    }
+    try {
+      if (animate) {
+        await controller.animateCamera(update);
+      } else {
+        await controller.moveCamera(update);
+      }
+    } catch (_) {
+      // La carte n'a pas encore de taille (premier rendu) : on réessaie.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted || _controller == null) return;
+      try {
+        await _controller!.moveCamera(update);
+      } catch (_) {}
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     const enabled = bool.fromEnvironment('GOOGLE_MAPS_ENABLED');
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = widget.borderRadius;
 
     if (!enabled) {
       return Container(
         constraints: BoxConstraints(minHeight: height),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF141820) : const Color(0xFFE8EEF5),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
-            width: 1,
-          ),
+          borderRadius: BorderRadius.circular(radius),
+          border: radius == 0
+              ? null
+              : Border.all(
+                  color: isDark ? ReaColors.darkBorder : ReaColors.greyBorder,
+                  width: 1,
+                ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
@@ -49,7 +145,7 @@ class EreaMap extends StatelessWidget {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(19),
+          borderRadius: BorderRadius.circular(radius == 0 ? 0 : radius - 1),
           child: LayoutBuilder(
             builder: (context, constraints) {
               return GestureDetector(
@@ -98,6 +194,9 @@ class EreaMap extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Container(
+                          // Carte plein cadre : la place en haut à droite est
+                          // réservée au bouton « Itinéraire ».
+                          margin: EdgeInsets.only(right: radius == 0 ? 128 : 0),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 10,
@@ -194,7 +293,10 @@ class EreaMap extends StatelessWidget {
                                 _MapPinBadge(
                                   color: ReaColors.info,
                                   icon: Icons.directions_car_filled_rounded,
-                                  text: tr('Prestataire en approche'),
+                                  text: tr(
+                                    widget.otherLabel ??
+                                        'Prestataire en approche',
+                                  ),
                                   isDark: isDark,
                                 ),
                             ],
@@ -251,32 +353,104 @@ class EreaMap extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: GoogleMap(
-          key: ValueKey('$lat:$lng'),
-          initialCameraPosition: CameraPosition(target: position, zoom: 14),
-          onTap: onTap,
-          zoomControlsEnabled: false,
-          markers: {
-            if (lat != null)
-              Marker(
-                markerId: const MarkerId('destination'),
-                position: position,
-              ),
-            if (otherLat != null && otherLng != null)
-              Marker(
-                markerId: const MarkerId('tracking'),
-                position: LatLng(otherLat!, otherLng!),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  BitmapDescriptor.hueAzure,
+        borderRadius: BorderRadius.circular(radius),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GoogleMap(
+              key: ValueKey('$lat:$lng'),
+              initialCameraPosition: CameraPosition(target: position, zoom: 15),
+              onMapCreated: (controller) {
+                _controller = controller;
+                _fit();
+              },
+              onTap: onTap,
+              style: isDark ? _darkMapStyle : null,
+              zoomControlsEnabled: false,
+              myLocationButtonEnabled: false,
+              mapToolbarEnabled: false,
+              compassEnabled: false,
+              padding: EdgeInsets.only(bottom: widget.fitBottomPadding),
+              markers: {
+                if (lat != null)
+                  Marker(
+                    markerId: const MarkerId('destination'),
+                    position: position,
+                    infoWindow: label == null
+                        ? InfoWindow.noText
+                        : InfoWindow(title: label),
+                  ),
+                if (otherLat != null && otherLng != null)
+                  Marker(
+                    markerId: const MarkerId('tracking'),
+                    position: LatLng(otherLat!, otherLng!),
+                    // Toujours au-dessus de la destination si les points
+                    // se chevauchent.
+                    zIndexInt: 1,
+                    icon: BitmapDescriptor.defaultMarkerWithHue(
+                      BitmapDescriptor.hueAzure,
+                    ),
+                    infoWindow: widget.otherLabel == null
+                        ? InfoWindow.noText
+                        : InfoWindow(title: widget.otherLabel),
+                  ),
+              },
+            ),
+            if (widget.showRecenter && (lat != null || otherLat != null))
+              Positioned(
+                right: 12,
+                bottom: 12 + widget.fitBottomPadding,
+                child: Material(
+                  color: isDark ? ReaColors.darkCard : ReaColors.white,
+                  shape: const CircleBorder(),
+                  elevation: 3,
+                  child: IconButton(
+                    tooltip: tr('Recentrer la carte'),
+                    icon: Icon(
+                      Icons.my_location_rounded,
+                      color: isDark ? ReaColors.white : ReaColors.black,
+                    ),
+                    onPressed: () => _fit(animate: true),
+                  ),
                 ),
               ),
-          },
+          ],
         ),
       ),
     );
   }
 }
+
+/// Distance approximative en mètres (suffisante pour décider du cadrage).
+double _metersBetween(LatLng a, LatLng b) {
+  const metersPerDegree = 111320.0;
+  final dLat = (a.latitude - b.latitude) * metersPerDegree;
+  final dLng =
+      (a.longitude - b.longitude) *
+      metersPerDegree *
+      math.cos(a.latitude * math.pi / 180);
+  return math.sqrt(dLat * dLat + dLng * dLng);
+}
+
+/// Style Google Maps sombre, accordé aux surfaces anthracite de l'app.
+const _darkMapStyle = '''
+[
+  {"elementType":"geometry","stylers":[{"color":"#1d1d21"}]},
+  {"elementType":"labels.icon","stylers":[{"visibility":"off"}]},
+  {"elementType":"labels.text.fill","stylers":[{"color":"#a1a1aa"}]},
+  {"elementType":"labels.text.stroke","stylers":[{"color":"#1d1d21"}]},
+  {"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#3f3f46"}]},
+  {"featureType":"poi","elementType":"geometry","stylers":[{"color":"#232328"}]},
+  {"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#1f2a22"}]},
+  {"featureType":"road","elementType":"geometry.fill","stylers":[{"color":"#2e2e34"}]},
+  {"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#18181b"}]},
+  {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#46464f"}]},
+  {"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#d4d4d8"}]},
+  {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#26262b"}]},
+  {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0f2133"}]},
+  {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#4b6a8a"}]}
+]
+''';
 
 class _MapPinBadge extends StatelessWidget {
   final Color color;

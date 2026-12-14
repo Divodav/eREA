@@ -24,6 +24,7 @@ class _OrderRepository extends EreaRepository {
   Json? person;
   Json? salon;
   List<Json> events;
+  final List<String> rpcCalls = [];
 
   @override
   Future<List<Json>> rows(
@@ -45,6 +46,9 @@ class _OrderRepository extends EreaRepository {
 
   @override
   Future<dynamic> rpc(String name, [Json parameters = const {}]) async {
+    rpcCalls.add(
+      parameters['p_action'] == null ? name : '$name:${parameters['p_action']}',
+    );
     if (name == 'refresh_order') return order;
     if (name == 'order_contact') return person;
     return null;
@@ -59,22 +63,25 @@ Widget _page({
   List<Json> events = const [],
   Product product = Product.client,
   TextScaler? textScaler,
+  ThemeData? theme,
+  _OrderRepository? repository,
 }) {
   final controller = AppController(
     product,
-    _OrderRepository(
-      order: order,
-      location: location,
-      person: person,
-      salon: salon,
-      events: events,
-    ),
+    repository ??
+        _OrderRepository(
+          order: order,
+          location: location,
+          person: person,
+          salon: salon,
+          events: events,
+        ),
   );
   controller.emit(const AppState(ready: true, onboardingSeen: true));
   return BlocProvider.value(
     value: controller,
     child: MaterialApp(
-      theme: ReaTheme.light,
+      theme: theme ?? ReaTheme.light,
       builder: textScaler == null
           ? null
           : (context, child) => MediaQuery(
@@ -285,18 +292,103 @@ void main() {
 
     expect(find.text('Vous êtes en route'), findsOneWidget);
     expect(find.text('Je suis arrivé'), findsOneWidget);
-    // La carte est en haut : on fait défiler la feuille d'informations.
+    expect(find.text('Itinéraire'), findsOneWidget);
+    expect(find.text('Recherche'), findsNothing);
+    expect(find.text('Environ 1,1 km à vol d’oiseau'), findsOneWidget);
+    // La carte est en haut : on fait défiler la liste d'informations dessous.
     await tester.scrollUntilVisible(
       find.text('Annuler la course'),
       240,
       scrollable: find
-          .ancestor(
-            of: find.text('Vous êtes en route'),
+          .descendant(
+            of: find.byType(ListView),
             matching: find.byType(Scrollable),
           )
           .first,
     );
     expect(find.text('Annuler la course'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Pro en thème sombre : textes lisibles sur les cartes', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      _page(
+        order: _order(status: 'accepted', arrivedAt: '2026-11-15T08:40:00Z'),
+        location: _location(),
+        person: _person(),
+        product: Product.pro,
+        theme: ReaTheme.dark,
+      ),
+    );
+
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+
+    // Le nom du client, le service et l'étape en cours ne doivent jamais
+    // être de la couleur de la carte ou du fond (défaut des captures).
+    expect(colorOf('Aïcha Mbala'), ReaColors.white);
+    expect(colorOf('Sur place'), ReaColors.white);
+    expect(find.text('Appeler'), findsOneWidget);
+    expect(find.text('Démarrer la prestation'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Pro : prestation terminée, gain net et retour à l’accueil', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      _page(
+        order: _order(status: 'completed', arrivedAt: '2026-11-15T08:40:00Z'),
+        location: _location(),
+        person: _person(),
+        product: Product.pro,
+      ),
+    );
+
+    expect(find.text('Prestation terminée'), findsOneWidget);
+    expect(find.textContaining('Vous avez encaissé'), findsOneWidget);
+    expect(find.textContaining('Encaissez'), findsNothing);
+    // Plus de carte ni d'itinéraire une fois la prestation finie.
+    expect(find.byType(EreaMap), findsNothing);
+    expect(find.text('Itinéraire'), findsNothing);
+    expect(find.text('Retour à l’accueil'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Votre gain net'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Votre gain net'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Pro encore loin : « Je suis arrivé » demande confirmation', (
+    tester,
+  ) async {
+    final repository = _OrderRepository(
+      order: _order(status: 'accepted'),
+      location: _location(),
+      person: _person(),
+    );
+    await _pumpPage(
+      tester,
+      _page(
+        order: repository.order,
+        product: Product.pro,
+        repository: repository,
+      ),
+    );
+
+    await tester.tap(find.text('Je suis arrivé'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmer votre arrivée ?'), findsOneWidget);
+    expect(repository.rpcCalls, isNot(contains('progress_order:arrive')));
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
