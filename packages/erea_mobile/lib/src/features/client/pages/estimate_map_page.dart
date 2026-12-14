@@ -82,6 +82,24 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
   GoogleMapController? _mapController;
 
+  /// La carte reste masquée (fondu) tant qu'elle n'est pas cadrée : aucun
+  /// saut visible depuis le centre de Kinshasa vers la position du client.
+  bool _mapReady = false;
+  Timer? _revealTimer;
+
+  /// Mouvement de caméra lancé par l'app (et non par le doigt du client).
+  bool _programmaticMove = false;
+
+  /// Le client fait glisser la carte pour ajuster le lieu (épingle levée).
+  bool _userMoving = false;
+  Timer? _adjustDebounce;
+
+  /// Position GPS réelle (le lieu choisi, [_center], peut en différer).
+  LatLng? _gpsPoint;
+
+  /// Géocodage inverse en cours (adresse du lieu choisi).
+  bool _addressResolving = false;
+
   // ── GPS & carte ───────────────────────────────────────────────────────────
   LatLng? _center;
   LatLng? _visibleMapCenter;
@@ -97,7 +115,6 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   bool _cancellingDispatch = false;
   String? _searchError;
   int _providerCount = 0;
-  double _radiusKm = 8;
   List<Json> _providerMarkers = const [];
   double _minPrice = 0;
   double _maxPrice = 0;
@@ -124,8 +141,16 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ── Marqueurs custom ──────────────────────────────────────────────────────
   final Map<String, BitmapDescriptor> _customMarkers = {};
 
-  // Timers de la cascade d'apparition (annulés au dispose).
-  final List<Timer> _staggerTimers = [];
+  /// Pendant la recherche du pro, les avatars des pros proches clignotent
+  /// doucement : ils reçoivent la demande.
+  Timer? _pulseTimer;
+  bool _pulseDim = false;
+
+  /// Déplacement continu du pro pendant le suivi (pas de saut).
+  late final AnimationController _proMove;
+  LatLng? _proFrom;
+  LatLng? _proTo;
+  bool _trackingFramed = false;
 
   // ── Animation d'entrée des cartes pro ─────────────────────────────────────
   late final AnimationController _proCardsAnim;
@@ -158,6 +183,10 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
+    _proMove = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
 
     // Reprise d'un suivi existant : on reste sur la carte.
     final resumeId = widget.orderId;
@@ -166,13 +195,16 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       _phase = _Phase.dispatch;
       _locating = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startDispatchPolling(resumeId);
+        if (!mounted) return;
+        _startPulse();
+        _startDispatchPolling(resumeId);
       });
       return;
     }
 
     if (widget.initialCenter != null) {
       _center = widget.initialCenter;
+      _gpsPoint = widget.initialCenter;
       _visibleMapCenter = widget.initialCenter;
       _locating = false;
     }
@@ -188,10 +220,11 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     _mapController?.dispose();
     _dispatchPollTimer?.cancel();
     _countdownTicker?.cancel();
-    for (final timer in _staggerTimers) {
-      timer.cancel();
-    }
+    _revealTimer?.cancel();
+    _adjustDebounce?.cancel();
+    _pulseTimer?.cancel();
     _proCardsAnim.dispose();
+    _proMove.dispose();
     super.dispose();
   }
 
@@ -238,6 +271,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
               ) >
               movementThresholdKm;
       final keepCurrentResults = _phase == _Phase.results;
+      _gpsPoint = point;
       setState(() {
         _locating = false;
         _lastGpsAccuracyMeters = accuracyMeters;
@@ -252,11 +286,14 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         }
       });
       if (needsMapRecenter) {
-        final controller = _mapController;
-        if (controller != null) {
+        if (_mapReady) {
+          unawaited(_moveCamera(CameraUpdate.newLatLngZoom(point, 15)));
+        } else {
+          // Carte encore masquée : on la cadre sans animation, puis fondu.
           unawaited(
-            controller.moveCamera(CameraUpdate.newLatLngZoom(point, 14.5)),
+            _moveCamera(CameraUpdate.newLatLngZoom(point, 15), animate: false),
           );
+          _reveal();
         }
         _visibleMapCenter = point;
       }
@@ -269,6 +306,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         _locating = false;
         _locationError = friendlyError(error);
       });
+      _reveal();
     }
   }
 
@@ -278,6 +316,197 @@ class _EstimateMapPageState extends State<EstimateMapPage>
 
   void _onCameraMove(CameraPosition position) {
     _visibleMapCenter = position.target;
+  }
+
+  /// Le client peut déplacer la carte pour choisir le lieu, avant la commande.
+  bool get _canAdjust =>
+      (_phase == _Phase.searching || _phase == _Phase.results) &&
+      !_locating &&
+      _center != null;
+
+  void _onCameraMoveStarted() {
+    if (_programmaticMove || !_canAdjust) return;
+    _adjustDebounce?.cancel();
+    if (!_userMoving) {
+      HapticFeedback.selectionClick();
+      setState(() => _userMoving = true);
+    }
+  }
+
+  void _onCameraIdle() {
+    if (_programmaticMove) {
+      _programmaticMove = false;
+      return;
+    }
+    if (!_userMoving) return;
+    setState(() => _userMoving = false);
+    _adjustDebounce?.cancel();
+    _adjustDebounce = Timer(const Duration(milliseconds: 350), _adoptMapCenter);
+  }
+
+  /// L'épingle a été posée ailleurs : nouvelle adresse, nouveaux pros, nouveau
+  /// prix. Le panneau garde sa place (rafraîchissement, pas de squelette).
+  void _adoptMapCenter() {
+    final target = _visibleMapCenter;
+    final current = _center;
+    if (!mounted || target == null || current == null || !_canAdjust) return;
+    final moved = _distanceKm(
+      current.latitude,
+      current.longitude,
+      target.latitude,
+      target.longitude,
+    );
+    if (moved < 0.03) return;
+    setState(() {
+      _center = target;
+      _address = null;
+      if (!_home) {
+        _selectedSalon = null;
+        _quote = null;
+      }
+    });
+    unawaited(_search(preserveResults: true));
+  }
+
+  /// Déplace la caméra en douceur. Les mouvements lancés par l'app ne sont
+  /// jamais pris pour un ajustement du client.
+  Future<void> _moveCamera(CameraUpdate update, {bool animate = true}) async {
+    final controller = _mapController;
+    if (controller == null) return;
+    _programmaticMove = true;
+    try {
+      if (animate) {
+        await controller.animateCamera(
+          update,
+          duration: const Duration(milliseconds: 750),
+        );
+      } else {
+        await controller.moveCamera(update);
+      }
+    } catch (error) {
+      debugPrint('[EstimateMap] Camera update skipped: ${error.runtimeType}');
+    } finally {
+      // Laisse passer le dernier onCameraIdle de ce mouvement.
+      Timer(const Duration(milliseconds: 250), () => _programmaticMove = false);
+    }
+  }
+
+  /// Affiche la carte en fondu, une seule fois.
+  void _reveal() {
+    if (_mapReady || !mounted) return;
+    _revealTimer?.cancel();
+    _revealTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) setState(() => _mapReady = true);
+    });
+  }
+
+  /// Recule la caméra pour montrer les pros proches, sans déplacer le centre
+  /// (l'épingle reste exactement sur le lieu choisi).
+  void _frameAroundCenter(List<LatLng> points) {
+    final center = _center;
+    if (center == null || points.isEmpty) return;
+    final sorted = [...points]
+      ..sort(
+        (a, b) =>
+            _distanceKm(
+              center.latitude,
+              center.longitude,
+              a.latitude,
+              a.longitude,
+            ).compareTo(
+              _distanceKm(
+                center.latitude,
+                center.longitude,
+                b.latitude,
+                b.longitude,
+              ),
+            ),
+      );
+    var dLat = 0.004;
+    var dLng = 0.004;
+    for (final p in sorted.take(6)) {
+      dLat = math.max(dLat, (p.latitude - center.latitude).abs());
+      dLng = math.max(dLng, (p.longitude - center.longitude).abs());
+    }
+    dLat = math.min(dLat * 1.15, 0.07);
+    dLng = math.min(dLng * 1.15, 0.07);
+    unawaited(
+      _moveCamera(
+        CameraUpdate.newLatLngBounds(
+          LatLngBounds(
+            southwest: LatLng(center.latitude - dLat, center.longitude - dLng),
+            northeast: LatLng(center.latitude + dLat, center.longitude + dLng),
+          ),
+          48,
+        ),
+      ),
+    );
+  }
+
+  /// Cadre le client et le pro ensemble (pro trouvé, bouton Recentrer).
+  void _frameTracking() {
+    final client = _clientPoint;
+    final pro = _proTo;
+    if (client == null && pro == null) return;
+    if (client == null || pro == null) {
+      unawaited(_moveCamera(CameraUpdate.newLatLngZoom((client ?? pro)!, 15)));
+      return;
+    }
+    final dLat = math.max((client.latitude - pro.latitude).abs(), 0.003);
+    final dLng = math.max((client.longitude - pro.longitude).abs(), 0.003);
+    final midLat = (client.latitude + pro.latitude) / 2;
+    final midLng = (client.longitude + pro.longitude) / 2;
+    unawaited(
+      _moveCamera(
+        CameraUpdate.newLatLngBounds(
+          LatLngBounds(
+            southwest: LatLng(midLat - dLat * 0.65, midLng - dLng * 0.65),
+            northeast: LatLng(midLat + dLat * 0.65, midLng + dLng * 0.65),
+          ),
+          64,
+        ),
+      ),
+    );
+  }
+
+  /// Lieu de la prestation pendant le suivi (domicile ou salon).
+  LatLng? get _clientPoint {
+    final order = _dispatchOrder;
+    if (order?['travel_option'] == 'client_moves') {
+      final lat = (_salon?['lat'] as num?)?.toDouble();
+      final lng = (_salon?['lng'] as num?)?.toDouble();
+      if (lat != null && lng != null) return LatLng(lat, lng);
+    }
+    final lat = (_proLocation?['origin_lat'] as num?)?.toDouble();
+    final lng = (_proLocation?['origin_lng'] as num?)?.toDouble();
+    if (lat != null && lng != null) return LatLng(lat, lng);
+    return _center;
+  }
+
+  /// Position affichée du pro (interpolée entre deux relevés).
+  LatLng? get _proRendered {
+    final to = _proTo;
+    final from = _proFrom;
+    if (to == null) return null;
+    if (from == null || !_proMove.isAnimating) return to;
+    final t = Curves.easeInOut.transform(_proMove.value);
+    return LatLng(
+      from.latitude + (to.latitude - from.latitude) * t,
+      from.longitude + (to.longitude - from.longitude) * t,
+    );
+  }
+
+  void _startPulse() {
+    _pulseTimer?.cancel();
+    _pulseTimer = Timer.periodic(const Duration(milliseconds: 750), (_) {
+      if (!mounted) return;
+      if (_phase != _Phase.dispatch) {
+        _pulseTimer?.cancel();
+        if (_pulseDim) setState(() => _pulseDim = false);
+        return;
+      }
+      setState(() => _pulseDim = !_pulseDim);
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -340,15 +569,27 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       setState(() {
         _providerMarkers = markers;
         _providerCount = count;
-        _radiusKm = (data['radius_km'] as num?)?.toDouble() ?? 8;
         _minPrice = minP;
         _maxPrice = maxP;
         _searching = false;
         _refreshing = false;
       });
 
-      // Générer les marqueurs custom (avatars circulaires)
-      unawaited(_buildCustomMarkers(markers));
+      // Avatars générés ensemble puis affichés d'un coup, et la caméra
+      // recule doucement pour les montrer autour de l'épingle.
+      unawaited(
+        _buildCustomMarkers(markers).then((_) {
+          if (!mounted || serial != _searchSerial) return;
+          _frameAroundCenter([
+            for (final m in markers)
+              if (m['lat'] is num && m['lng'] is num)
+                LatLng(
+                  (m['lat'] as num).toDouble(),
+                  (m['lng'] as num).toDouble(),
+                ),
+          ]);
+        }),
+      );
 
       if (count == 0) {
         setState(() {
@@ -513,6 +754,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         _dispatchConfirmedAt = DateTime.now().toUtc();
         _confirmError = null;
       });
+      _startPulse();
       _startDispatchPolling(orderId);
     } catch (error) {
       if (!mounted) return;
@@ -564,6 +806,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       // Transition pending → accepted : son + basculer en mode tracking
       if (previousStatus == 'pending' && newStatus == 'accepted') {
         unawaited(EreaAudioService.play(EreaSound.offerAccepted));
+        HapticFeedback.heavyImpact();
         _dispatchPollTimer?.cancel();
         // Polling moins fréquent pour la géolocalisation en temps réel
         _dispatchPollTimer = Timer.periodic(
@@ -705,15 +948,32 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       final locations = await app(context).repository
           .rows('order_locations', field: 'order_id', value: orderId, limit: 1);
       if (!mounted || locations.isEmpty) return;
-      setState(() => _proLocation = locations.first);
-
-      // Animer la caméra sur la position du pro
       final proLat = (locations.first['pro_lat'] as num?)?.toDouble();
       final proLng = (locations.first['pro_lng'] as num?)?.toDouble();
-      if (proLat != null && proLng != null) {
-        _mapController?.animateCamera(
-          CameraUpdate.newLatLngZoom(LatLng(proLat, proLng), 15),
-        );
+      final next = proLat == null || proLng == null
+          ? null
+          : LatLng(proLat, proLng);
+      final moved = next != null && next != _proTo;
+      setState(() {
+        _proLocation = locations.first;
+        if (moved) {
+          // Le pro glisse depuis sa position affichée vers la nouvelle.
+          _proFrom = _proRendered ?? next;
+          _proTo = next;
+        }
+      });
+      if (moved) _proMove.forward(from: 0);
+
+      if (!_trackingFramed) {
+        // Pro trouvé : client et pro cadrés ensemble, une seule fois.
+        _trackingFramed = true;
+        _frameTracking();
+      } else if (next != null) {
+        // Ensuite la caméra ne bouge que si le pro sort de l'écran.
+        final region = await _mapController?.getVisibleRegion();
+        if (mounted && region != null && !region.contains(next)) {
+          _frameTracking();
+        }
       }
     } catch (error) {
       debugPrint(
@@ -815,6 +1075,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> _resolveAddress(LatLng point) async {
+    if (mounted) setState(() => _addressResolving = true);
     try {
       final places = await placemarkFromCoordinates(
         point.latitude,
@@ -835,6 +1096,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       debugPrint(
         '[EstimateMap] Reverse geocoding unavailable: ${error.runtimeType}',
       );
+    } finally {
+      if (mounted) setState(() => _addressResolving = false);
     }
   }
 
@@ -862,7 +1125,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       _quoteLoading = false;
       _searching = false;
     });
-    _mapController?.animateCamera(CameraUpdate.newLatLngZoom(target, 15.5));
+    // On montre le salon sans déplacer l'épingle (votre position).
+    _frameAroundCenter([target]);
     unawaited(_fetchQuote(point, serial, salon: salon));
   }
 
@@ -871,35 +1135,37 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> _buildCustomMarkers(List<Json> markers) async {
+    final pending = <String, Future<BitmapDescriptor>>{};
     for (var i = 0; i < markers.length; i++) {
       final marker = markers[i];
       final initial = marker['initial']?.toString() ?? '?';
       final avatarUrl = marker['avatar_url']?.toString();
-      final key = 'pro-$i-$initial-$avatarUrl';
+      final key = 'pro-$i-$initial-${avatarUrl ?? ''}';
       if (_customMarkers.containsKey(key)) continue;
-      try {
-        final descriptor = await buildProAvatarMarker(
-          avatarUrl: avatarUrl,
-          fallbackInitial: initial,
-          // discover-providers ne retourne que des pros en ligne (is_live).
-          isOnline: true,
-          size: 30,
-        );
-        if (mounted) {
-          setState(() => _customMarkers[key] = descriptor);
-        }
-      } catch (error) {
-        debugPrint(
-          '[EstimateMap] Pro avatar marker unavailable: ${error.runtimeType}',
-        );
-      }
-      // Délai staggeré : effet pop progressif (timer tracé, annulé au dispose).
-      if (!mounted) break;
-      final wait = Completer<void>();
-      _staggerTimers.add(
-        Timer(const Duration(milliseconds: 120), wait.complete),
+      pending[key] = buildProAvatarMarker(
+        avatarUrl: avatarUrl,
+        fallbackInitial: initial,
+        // discover-providers ne retourne que des pros en ligne (is_live).
+        isOnline: true,
+        size: 30,
       );
-      await wait.future;
+    }
+    if (pending.isEmpty) return;
+    final built = <String, BitmapDescriptor>{};
+    await Future.wait(
+      pending.entries.map((entry) async {
+        try {
+          built[entry.key] = await entry.value;
+        } catch (error) {
+          debugPrint(
+            '[EstimateMap] Pro avatar marker unavailable: ${error.runtimeType}',
+          );
+        }
+      }),
+    );
+    // Un seul rafraîchissement : tous les pros apparaissent ensemble.
+    if (mounted && built.isNotEmpty) {
+      setState(() => _customMarkers.addAll(built));
     }
   }
 
@@ -908,29 +1174,37 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ─────────────────────────────────────────────────────────────────────────
 
   Set<Marker> get _markers {
-    // Mode dispatch/tracking : afficher uniquement le marqueur du pro
-    if (_phase == _Phase.dispatch || _phase == _Phase.tracking) {
-      final proLat = (_proLocation?['pro_lat'] as num?)?.toDouble();
-      final proLng = (_proLocation?['pro_lng'] as num?)?.toDouble();
-      if (proLat != null && proLng != null) {
-        return {
+    // Suivi : le lieu de la prestation et le pro (position interpolée).
+    if (_phase == _Phase.tracking) {
+      final client = _clientPoint;
+      final pro = _proRendered;
+      final completed = _dispatchOrder?['status'] == 'completed';
+      return {
+        if (client != null)
+          Marker(
+            markerId: const MarkerId('client'),
+            position: client,
+            icon: BitmapDescriptor.defaultMarkerWithHue(45),
+          ),
+        if (pro != null && !completed)
           Marker(
             markerId: const MarkerId('pro-live'),
-            position: LatLng(proLat, proLng),
+            position: pro,
+            anchor: const Offset(0.5, 0.5),
+            zIndexInt: 2,
             icon:
                 _proLiveMarker ??
                 BitmapDescriptor.defaultMarkerWithHue(
                   BitmapDescriptor.hueAzure,
                 ),
           ),
-        };
-      }
-      return {};
+      };
     }
 
     if (_home) {
-      // Uniquement les marqueurs dont l'avatar est prêt : pas d'épingle
-      // générique surdimensionnée entre-temps.
+      // Uniquement les marqueurs dont l'avatar est prêt. Pendant la recherche
+      // du pro, ils clignotent doucement (ils reçoivent la demande).
+      final alpha = _phase == _Phase.dispatch && _pulseDim ? 0.45 : 1.0;
       final markers = <Marker>{};
       for (var i = 0; i < _providerMarkers.length; i++) {
         final initial = _providerMarkers[i]['initial'] ?? '?';
@@ -945,12 +1219,14 @@ class _EstimateMapPageState extends State<EstimateMapPage>
               (_providerMarkers[i]['lng'] as num?)?.toDouble() ?? 0,
             ),
             icon: icon,
+            alpha: alpha,
           ),
         );
       }
       return markers;
     }
 
+    if (_phase == _Phase.dispatch) return {};
     return {
       for (var i = 0; i < _salons.length; i++)
         Marker(
@@ -968,21 +1244,6 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     };
   }
 
-  Set<Circle> get _circles {
-    if (_phase == _Phase.dispatch || _phase == _Phase.tracking) return {};
-    if (_center == null) return {};
-    return {
-      Circle(
-        circleId: const CircleId('search-radius'),
-        center: _center!,
-        radius: _radiusKm * 1000,
-        fillColor: ReaColors.yellow.withValues(alpha: 0.07),
-        strokeColor: ReaColors.yellow.withValues(alpha: 0.7),
-        strokeWidth: 2,
-      ),
-    };
-  }
-
   // ─────────────────────────────────────────────────────────────────────────
   // Build principal
   // ─────────────────────────────────────────────────────────────────────────
@@ -990,81 +1251,201 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   @override
   Widget build(BuildContext context) {
     final center = _center ?? _defaultCenter;
-    final showPin = _phase != _Phase.dispatch && _phase != _Phase.tracking;
+    final size = MediaQuery.sizeOf(context);
+    // Zone réservée au panneau : la caméra centre le lieu choisi dans la
+    // partie visible de la carte. Valeur FIXE : la carte ne bouge jamais
+    // quand le panneau change de contenu.
+    final reserve = size.height * 0.40;
+    final tracking = _phase == _Phase.tracking;
+    final dispatch = _phase == _Phase.dispatch;
+    final showPin = !tracking;
+    final busy =
+        _locating || _searching || _refreshing || _quoteLoading || dispatch;
+    final expiresAt = DateTime.tryParse(
+      '${_dispatchOrder?['search_expires_at'] ?? ''}',
+    );
+    final dispatchOver =
+        dispatch &&
+        (_dispatchOrder?['status'] == 'cancelled' ||
+            (expiresAt != null && !expiresAt.isAfter(DateTime.now())));
 
-    // Carte + panneau inférieur compact : la carte occupe l'espace restant et
-    // le panneau est dimensionné à son contenu. Aucun défilement nécessaire.
     return Scaffold(
       backgroundColor: const Color(0xFFE8EEF5),
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
-            child: Stack(
-              key: const ValueKey('estimate-map-area'),
-              children: [
-                // ── Carte ──────────────────────────────────────────────
-                Positioned.fill(
-                  child: _mapsEnabled
-                      ? GoogleMap(
-                          initialCameraPosition: CameraPosition(
-                            target: center,
-                            zoom: 14,
-                          ),
-                          onMapCreated: (controller) {
-                            _mapController = controller;
-                            if (_center != null) {
-                              unawaited(
-                                controller.moveCamera(
-                                  CameraUpdate.newLatLngZoom(_center!, 14.5),
-                                ),
-                              );
-                              _visibleMapCenter = _center;
-                            } else {
-                              _visibleMapCenter = center;
-                            }
-                          },
-                          onCameraMove: _onCameraMove,
-                          myLocationEnabled: false,
-                          myLocationButtonEnabled: false,
-                          zoomControlsEnabled: false,
-                          mapToolbarEnabled: false,
-                          scrollGesturesEnabled: false,
-                          markers: _markers,
-                          circles: _circles,
-                        )
-                      : const _FallbackMap(),
-                ),
-
-                // ── Épingle centre (compacte, à l'échelle de la carte) ──
-                if (showPin) const _CenterPin(),
-
-                // ── Barre supérieure ───────────────────────────────────
-                _TopBar(
-                  service: serviceName(widget.service),
-                  mode: _home ? 'À domicile' : 'Au salon',
-                  onBack: () => Navigator.of(context).pop(),
-                ),
-
-                // ── Bouton GPS (caché en dispatch/tracking) ────────────
-                if (showPin)
-                  Positioned(
-                    right: 16,
-                    top: MediaQuery.of(context).padding.top + 82,
-                    child: _RoundButton(
-                      icon: _locating ? Icons.my_location : Icons.gps_fixed,
-                      tooltip: 'Actualiser ma position GPS',
-                      onPressed: _locationBusy ? null : _locate,
-                    ),
-                  ),
-              ],
+          // ── Carte plein écran (taille constante) ───────────────────────
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: _mapReady || !_mapsEnabled ? 1 : 0,
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOut,
+              child: _mapsEnabled
+                  ? AnimatedBuilder(
+                      animation: _proMove,
+                      builder: (context, _) => GoogleMap(
+                        initialCameraPosition: CameraPosition(
+                          target: center,
+                          zoom: 15,
+                        ),
+                        onMapCreated: (controller) {
+                          _mapController = controller;
+                          if (tracking || dispatch) {
+                            _reveal();
+                          } else if (_center != null) {
+                            unawaited(
+                              _moveCamera(
+                                CameraUpdate.newLatLngZoom(_center!, 15),
+                                animate: false,
+                              ),
+                            );
+                            _visibleMapCenter = _center;
+                            _reveal();
+                          } else {
+                            _visibleMapCenter = center;
+                            // GPS lent : on montre la carte malgré tout.
+                            _revealTimer = Timer(
+                              const Duration(milliseconds: 1500),
+                              _reveal,
+                            );
+                          }
+                        },
+                        onCameraMoveStarted: _onCameraMoveStarted,
+                        onCameraMove: _onCameraMove,
+                        onCameraIdle: _onCameraIdle,
+                        padding: EdgeInsets.only(bottom: reserve),
+                        myLocationEnabled: false,
+                        myLocationButtonEnabled: false,
+                        zoomControlsEnabled: false,
+                        mapToolbarEnabled: false,
+                        compassEnabled: false,
+                        rotateGesturesEnabled: false,
+                        tiltGesturesEnabled: false,
+                        // Avant la commande : le client ajuste le lieu.
+                        // Pendant la recherche : carte figée sur son lieu.
+                        scrollGesturesEnabled: _canAdjust || tracking,
+                        zoomGesturesEnabled: _canAdjust || tracking,
+                        markers: _markers,
+                      ),
+                    )
+                  : const _FallbackMap(),
             ),
           ),
 
-          // ── Panneau inférieur (hauteur = contenu, plafonné) ─────────
-          _BottomSheet(child: _sheetContent(center)),
+          // Zone de carte visible au-dessus du panneau.
+          Positioned(
+            key: const ValueKey('estimate-map-area'),
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: reserve,
+            child: IgnorePointer(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // ── Onde de recherche autour du lieu ───────────────────
+                  if (showPin)
+                    AnimatedOpacity(
+                      opacity: busy && !dispatchOver && !_userMoving ? 1 : 0,
+                      duration: const Duration(milliseconds: 400),
+                      child: busy && !dispatchOver
+                          ? ReaRadarWave(
+                              size: dispatch ? 260 : 170,
+                              waveColor: ReaColors.yellow,
+                              centerChild: const SizedBox(
+                                width: 12,
+                                height: 12,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  // ── Épingle du lieu choisi ─────────────────────────────
+                  if (showPin) _CenterPin(lifted: _userMoving),
+                ],
+              ),
+            ),
+          ),
+
+          // ── Barre supérieure ───────────────────────────────────────────
+          _TopBar(
+            service: serviceName(widget.service),
+            mode: _home ? 'À domicile' : 'Au salon',
+            onBack: () => Navigator.of(context).pop(),
+          ),
+
+          // ── Bouton GPS / Recentrer ─────────────────────────────────────
+          if (!dispatch)
+            Positioned(
+              right: 16,
+              top: MediaQuery.of(context).padding.top + 82,
+              child: tracking
+                  ? _RoundButton(
+                      icon: Icons.center_focus_strong_rounded,
+                      tooltip: 'Recentrer la carte',
+                      onPressed: _frameTracking,
+                    )
+                  : _RoundButton(
+                      icon: _locating ? Icons.my_location : Icons.gps_fixed,
+                      tooltip: 'Revenir à ma position GPS',
+                      onPressed: _locationBusy ? null : _backToGps,
+                    ),
+            ),
+
+          // ── Panneau flottant (sa hauteur s'anime, la carte ne bouge pas) ─
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _BottomSheet(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, ?current],
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey(
+                    tracking
+                        ? 'tracking'
+                        : dispatch
+                        ? 'dispatch'
+                        : 'search',
+                  ),
+                  child: _sheetContent(center),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  /// Bouton GPS : revient à la position réelle si le client a déplacé
+  /// l'épingle, sinon relance la localisation.
+  void _backToGps() {
+    final gps = _gpsPoint;
+    final current = _center;
+    if (gps != null &&
+        current != null &&
+        _distanceKm(
+              gps.latitude,
+              gps.longitude,
+              current.latitude,
+              current.longitude,
+            ) >
+            0.03) {
+      unawaited(_moveCamera(CameraUpdate.newLatLngZoom(gps, 15)));
+      _visibleMapCenter = gps;
+      setState(() {
+        _center = gps;
+        _address = null;
+      });
+      unawaited(_search(preserveResults: true));
+      return;
+    }
+    unawaited(_locate());
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1104,7 +1485,13 @@ class _EstimateMapPageState extends State<EstimateMapPage>
               ? _locationError != null
                     ? 'Position GPS indisponible'
                     : 'Détection de votre position…'
-              : _displayAddress(center),
+              : _userMoving
+              ? 'Relâchez pour choisir ce lieu'
+              : _address ??
+                    (_addressResolving
+                        ? 'Recherche de l’adresse…'
+                        : 'Lieu choisi sur la carte'),
+          adjustable: _canAdjust,
           locationError: _locationError,
           searchError: _searchError,
           quoteError: _quoteError,

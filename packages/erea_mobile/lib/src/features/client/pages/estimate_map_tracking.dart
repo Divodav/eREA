@@ -15,8 +15,12 @@ class _DispatchView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final expiresAt = DateTime.tryParse('${order?['search_expires_at'] ?? ''}')
-        ?.toUtc();
+    // Le compte à rebours s'affiche dès la confirmation (délai standard de
+    // 90 s), puis se cale sur l'heure du serveur dès qu'elle arrive : le
+    // panneau ne change pas de taille entre-temps.
+    final expiresAt =
+        DateTime.tryParse('${order?['search_expires_at'] ?? ''}')?.toUtc() ??
+        confirmedAt?.add(const Duration(seconds: 90));
     final remaining = expiresAt != null
         ? expiresAt.difference(DateTime.now().toUtc()).inSeconds.clamp(0, 600)
         : 0;
@@ -45,9 +49,7 @@ class _DispatchView extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          expired
-              ? 'Aucun professionnel n\'a répondu dans le délai.'
-              : 'Votre demande est envoyée aux professionnels proches.',
+          expired ? 'Aucun professionnel n\'a répondu dans le délai.' : 'Nous contactons les professionnels proches. Le premier qui accepte vient chez vous.',
           style: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,

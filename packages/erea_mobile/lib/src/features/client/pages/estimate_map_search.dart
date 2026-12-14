@@ -1,22 +1,65 @@
 part of 'estimate_map_page.dart';
 
 class _CenterPin extends StatelessWidget {
-  const _CenterPin();
+  /// Le client fait glisser la carte : l'épingle se soulève, son ombre reste
+  /// au sol (même geste que les apps de VTC).
+  final bool lifted;
+
+  const _CenterPin({this.lifted = false});
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Align(
+    const duration = Duration(milliseconds: 180);
+    return SizedBox(
+      width: 60,
+      height: 90,
+      child: Stack(
         alignment: Alignment.center,
-        child: Transform.translate(
-          offset: const Offset(0, -13),
-          child: Icon(
-            Icons.location_on_rounded,
-            size: 30,
-            color: ReaColors.yellow,
-            shadows: const [Shadow(color: Colors.black26, blurRadius: 6)],
+        children: [
+          // Ombre au sol, exactement sur le lieu choisi.
+          AnimatedContainer(
+            duration: duration,
+            width: lifted ? 14 : 8,
+            height: lifted ? 5 : 4,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: lifted ? 0.18 : 0.3),
+              borderRadius: BorderRadius.circular(99),
+            ),
           ),
-        ),
+          AnimatedSlide(
+            duration: duration,
+            curve: Curves.easeOut,
+            offset: Offset(0, lifted ? -0.42 : -0.26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: ReaColors.black,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ReaColors.white, width: 2.5),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Center(
+                    child: CircleAvatar(
+                      radius: 5.5,
+                      backgroundColor: ReaColors.yellow,
+                    ),
+                  ),
+                ),
+                Container(width: 3, height: 13, color: ReaColors.black),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -44,9 +87,9 @@ class _BottomSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black26,
-            blurRadius: 24,
-            offset: Offset(0, -4),
+            color: Color(0x1F000000),
+            blurRadius: 20,
+            offset: Offset(0, -2),
           ),
         ],
       ),
@@ -55,8 +98,32 @@ class _BottomSheet extends StatelessWidget {
         child: SingleChildScrollView(
           // Filet de sécurité pour très petits écrans : le contenu est compact,
           // il n'y a normalement aucun défilement.
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-          child: child,
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: ReaColors.greyBorder,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              // Les changements de contenu font glisser le panneau en
+              // douceur au lieu de le faire sauter.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: child,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -75,6 +142,7 @@ class _SearchView extends StatelessWidget {
   final bool refreshing;
   final bool quoteLoading;
   final String address;
+  final bool adjustable;
   final String? locationError;
   final String? searchError;
   final String? quoteError;
@@ -99,6 +167,7 @@ class _SearchView extends StatelessWidget {
     required this.refreshing,
     required this.quoteLoading,
     required this.address,
+    required this.adjustable,
     required this.locationError,
     required this.searchError,
     required this.quoteError,
@@ -178,6 +247,20 @@ class _SearchView extends StatelessWidget {
             ),
           ],
         ),
+        if (adjustable && locationError == null) ...[
+          const SizedBox(height: 2),
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Text(
+              tr('Déplacez la carte pour ajuster le lieu.'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                color: ReaColors.textSubtle,
+              ),
+            ),
+          ),
+        ],
         // Erreur GPS
         if (locationError != null) ...[
           const SizedBox(height: 8),

@@ -132,6 +132,11 @@ void main() {
     expect(find.text('3 professionnels disponibles'), findsOneWidget);
     expect(find.text('Entre 8 000 CDF et 15 000 CDF'), findsOneWidget);
     expect(find.text('Confirmer la commande'), findsOneWidget);
+    // Avant la commande, le client peut ajuster le lieu en déplaçant la carte.
+    expect(
+      find.text('Déplacez la carte pour ajuster le lieu.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('la carte salon affiche les salons et leurs statuts', (
