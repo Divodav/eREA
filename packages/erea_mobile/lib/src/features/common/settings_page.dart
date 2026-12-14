@@ -11,7 +11,7 @@ import 'password_page.dart';
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
-  static const _hairline = Color(0xFFE8E4DA);
+  static const _hairline = ReaColors.hairline;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +28,7 @@ class SettingsPage extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 12,
-              color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
             ),
           ),
           const SizedBox(height: 20),
@@ -129,7 +129,7 @@ class SettingsPage extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.1,
-          color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+          color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
         ),
       ),
     );
@@ -225,7 +225,7 @@ class SettingsPage extends StatelessWidget {
                         fontSize: 12,
                         height: 1.3,
                         color: isDark
-                            ? const Color(0xFF9CA3AF)
+                            ? ReaColors.textSubtle
                             : ReaColors.textMuted,
                       ),
                     ),
@@ -241,7 +241,7 @@ class SettingsPage extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark
-                        ? const Color(0xFFD4D4D8)
+                        ? ReaColors.darkTextSoft
                         : ReaColors.textMuted,
                   ),
                 ),

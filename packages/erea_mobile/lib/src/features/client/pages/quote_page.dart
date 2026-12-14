@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../domain.dart';
 import '../../../ui.dart';
@@ -15,9 +16,9 @@ class QuotePage extends StatefulWidget {
 }
 
 class _QuotePageState extends State<QuotePage> {
-  static const _warmSurface = Color(0xFFF7F4EC);
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _accentInk = Color(0xFF7A5200);
+  static const _warmSurface = ReaColors.warmSurface;
+  static const _hairline = ReaColors.hairline;
+  static const _accentInk = ReaColors.accentInk;
 
   bool isConfirming = false;
   bool _expired = false;
@@ -59,6 +60,7 @@ class _QuotePageState extends State<QuotePage> {
     );
     if (mounted) setState(() => isConfirming = false);
     if (result != null && mounted) {
+      HapticFeedback.heavyImpact();
       Navigator.of(context).popUntil((route) => route.isFirst);
       open(context, OrderPage(result['id'] as String));
     }
@@ -108,7 +110,7 @@ class _QuotePageState extends State<QuotePage> {
                           'DEVIS EREA',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.2,
                             color: ReaColors.textMuted,
@@ -216,7 +218,7 @@ class _QuotePageState extends State<QuotePage> {
                         'Heures de nuit : 22h–06h. Prime versée directement à l’artisan.',
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10,
+                          fontSize: 12,
                           height: 1.35,
                           color: ReaColors.textMuted,
                         ),
@@ -232,7 +234,7 @@ class _QuotePageState extends State<QuotePage> {
                           'TOTAL À RÉGLER',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
                             color: ReaColors.textMuted,
@@ -251,7 +253,7 @@ class _QuotePageState extends State<QuotePage> {
                             'TOTAL À RÉGLER',
                             style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.8,
                               color: ReaColors.textMuted,
@@ -269,7 +271,7 @@ class _QuotePageState extends State<QuotePage> {
                         '${tr('Arrondi conseillé')} : ${money(roundedCdf, 'CDF')}',
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10,
+                          fontSize: 12,
                           color: ReaColors.textMuted,
                         ),
                       ),
@@ -377,7 +379,7 @@ class _QuotePageState extends State<QuotePage> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 10,
+              fontSize: 12,
               color: expired
                   ? ReaColors.error
                   : isDark
@@ -421,7 +423,7 @@ class _ValidityPill extends StatelessWidget {
               'Expiré',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: ReaColors.error,
               ),

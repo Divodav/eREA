@@ -7,15 +7,13 @@ import 'package:flutter/material.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-// ignore: depend_on_referenced_packages
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-class _FakeSupabase extends Fake implements SupabaseClient {}
+import 'support/fake_supabase.dart';
 
 /// Dépôt minimal pour l'écran de suivi : commande acceptée + position du pro.
 class _TrackingRepository extends EreaRepository {
   _TrackingRepository({required this.order, this.location})
-    : super(_FakeSupabase());
+    : super(FakeRealtimeSupabase());
 
   Json order;
   Json? location;
@@ -78,10 +76,7 @@ Widget _page(_TrackingRepository repository) {
   controller.emit(const AppState(ready: true, onboardingSeen: true));
   return BlocProvider.value(
     value: controller,
-    child: MaterialApp(
-      theme: ReaTheme.light,
-      home: const OrderPage('order-1'),
-    ),
+    child: MaterialApp(theme: ReaTheme.light, home: const OrderPage('order-1')),
   );
 }
 
@@ -122,7 +117,7 @@ void main() {
 
     // ── Déplacement complet de la position du pro ────────────────────────
     repo.location = _location(-4.3200, 15.3200);
-    await tester.pump(const Duration(seconds: 6)); // poll du suivi
+    await tester.pump(const Duration(seconds: 31)); // poll de secours (30 s)
     await tester.pump(); // émission du nouvel état
     await tester.pump(const Duration(milliseconds: 450)); // mi-animation
 
@@ -140,7 +135,7 @@ void main() {
 
     // ── Deuxième transition : déplacement en longitude uniquement ───────
     repo.location = _location(-4.3200, 15.3600);
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 31));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
@@ -151,7 +146,7 @@ void main() {
 
     // ── Troisième transition pendant l’animation : reprise sans saut ────
     repo.location = _location(-4.3600, 15.3800);
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 31));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

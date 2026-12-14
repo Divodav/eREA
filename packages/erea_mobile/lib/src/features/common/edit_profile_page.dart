@@ -171,60 +171,93 @@ class _EditProfilePageState extends State<EditProfilePage> {
           Center(
             child: Stack(
               children: [
-                CircleAvatar(
-                  radius: 48,
-                  backgroundColor: isDark
-                      ? const Color(0xFF2A2A30)
-                      : const Color(0xFFE5E7EB),
-                  backgroundImage: avatar == null
-                      ? null
-                      : ResizeImage(
-                          NetworkImage(app(context).repository.avatar(avatar!)),
-                          width: 288,
-                          height: 288,
-                        ),
-                  child: avatar == null
-                      ? Icon(
-                          Icons.person,
-                          size: 48,
-                          color: isDark
-                              ? ReaColors.textSubtle
-                              : const Color(0xFF9CA3AF),
-                        )
-                      : null,
+                GestureDetector(
+                  onTap: _avatarSaving ? null : _chooseAvatar,
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: ReaColors.yellow,
+                    ),
+                    child: ClipOval(
+                      child: Builder(
+                        builder: (context) {
+                          final placeholder = ColoredBox(
+                            color: isDark
+                                ? const Color(0xFF2A2A30)
+                                : const Color(0xFFE5E7EB),
+                            child: Icon(
+                              Icons.person,
+                              size: 48,
+                              color: isDark
+                                  ? ReaColors.textSubtle
+                                  : ReaColors.textSubtle,
+                            ),
+                          );
+                          if (avatar == null) return placeholder;
+                          return Image(
+                            image: ResizeImage(
+                              NetworkImage(
+                                app(context).repository.avatar(avatar!),
+                              ),
+                              width: 288,
+                              height: 288,
+                            ),
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            frameBuilder: (context, child, frame, sync) =>
+                                AnimatedOpacity(
+                                  opacity: sync || frame != null ? 1 : 0,
+                                  duration: const Duration(milliseconds: 250),
+                                  child: child,
+                                ),
+                            errorBuilder: (_, _, _) => placeholder,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
                 Positioned(
                   bottom: 0,
                   right: 0,
-                  child: GestureDetector(
-                    onTap: _avatarSaving ? null : _chooseAvatar,
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: ReaColors.yellow,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: _avatarSaving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                  child: Semantics(
+                    button: true,
+                    enabled: !_avatarSaving,
+                    label: tr('Modifier la photo de profil'),
+                    child: GestureDetector(
+                      onTap: _avatarSaving ? null : _chooseAvatar,
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: const BoxDecoration(
+                          color: ReaColors.yellow,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: _avatarSaving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: ReaColors.black,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                size: 18,
                                 color: ReaColors.black,
                               ),
-                            )
-                          : const Icon(
-                              Icons.camera_alt,
-                              size: 18,
-                              color: ReaColors.black,
-                            ),
+                      ),
                     ),
                   ),
                 ),
@@ -241,7 +274,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
               ),
             ),
           ),

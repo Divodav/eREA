@@ -73,4 +73,40 @@ void main() {
       );
     },
   );
+
+  test(
+    'proEarnings compte les gains nets du jour et des 7 jours à Kinshasa',
+    () {
+      // 23h30 UTC le 11 décembre = 00h30 le 12 décembre à Kinshasa.
+      final now = DateTime.utc(2026, 12, 11, 23, 30);
+      Json order(
+        String completedAt, {
+        String pro = 'p1',
+        String status = 'completed',
+      }) => {
+        'status': status,
+        'currency': 'CDF',
+        'pro_id': pro,
+        'estimated_price': 20000,
+        'commission_amount': 2000,
+        'completed_at': completedAt,
+      };
+      final result = proEarnings(
+        [
+          order('2026-12-11T23:10:00Z'), // aujourd'hui (Kinshasa)
+          order('2026-12-11T10:00:00Z'), // hier
+          order('2026-12-05T23:30:00Z'), // il y a 6 jours (Kinshasa)
+          order('2026-12-05T10:00:00Z'), // hors fenêtre
+          order('2026-12-11T23:15:00Z', pro: 'autre'),
+          order('2026-12-11T23:15:00Z', status: 'cancelled'),
+        ],
+        'p1',
+        now,
+      );
+      expect(result.today, 18000);
+      expect(result.todayCount, 1);
+      expect(result.week, 54000);
+      expect(result.weekCount, 3);
+    },
+  );
 }

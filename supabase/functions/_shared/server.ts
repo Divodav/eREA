@@ -26,6 +26,9 @@ export async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await admin.rpc(name, args);
   if (error) {
     if (error.code === '42501') throw new HttpError(403, 'Accès refusé.');
+    // P0001 = `raise exception` écrit par eREA : message métier en français,
+    // prévu pour être lu par l'utilisateur (ex. « Compte professionnel requis. »).
+    if (error.code === 'P0001' && error.message) throw new HttpError(400, error.message);
     if (error.code === '23505' || error.code?.startsWith('23')) {
       throw new HttpError(409, 'Cette action est déjà traitée ou n’est plus disponible.');
     }
@@ -36,7 +39,15 @@ export async function rpc(name: string, args: Record<string, unknown>) {
 export function serve(handler: (req: Request) => Promise<unknown>) {
   Deno.serve(async req => {
     const origin = req.headers.get('origin');
-    const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173,https://admin.erea-app.com,https://www.admin.erea-app.com').split(',');
+    const allowed = new Set(
+      (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173,https://admin.erea-app.com,https://www.admin.erea-app.com')
+        .split(',')
+        .map(origin => origin.trim())
+        .filter(Boolean),
+    );
+    // L'espace Pro web (site eREA) appelle les fonctions authentifiées de recharge.
+    allowed.add('https://erea-app.com');
+    allowed.add('https://www.erea-app.com');
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'Vary': 'Origin',
@@ -48,8 +59,8 @@ export function serve(handler: (req: Request) => Promise<unknown>) {
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
     };
-    if (origin && allowed.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
-    if (origin && !allowed.includes(origin)) return new Response(JSON.stringify({ error: 'Origine refusée.' }), { status: 403, headers });
+    if (origin && allowed.has(origin)) headers['Access-Control-Allow-Origin'] = origin;
+    if (origin && !allowed.has(origin)) return new Response(JSON.stringify({ error: 'Origine refusée.' }), { status: 403, headers });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'Méthode refusée.' }), { status: 405, headers });
     try { return new Response(JSON.stringify(await handler(req)), { status: 200, headers }); }

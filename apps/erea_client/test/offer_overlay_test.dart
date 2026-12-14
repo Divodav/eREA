@@ -78,8 +78,10 @@ void main() {
     expect(find.text('Commission eREA · 20 %'), findsOneWidget);
     expect(find.text('−3 000 CDF'), findsOneWidget);
     expect(find.text('Net estimé après commission'), findsOneWidget);
-    expect(find.text('12 000 CDF'), findsOneWidget);
-    expect(find.text('Accepter la demande'), findsOneWidget);
+    // Le net apparaît en grand (« Vous gagnez ») et dans le détail.
+    expect(find.text('Vous gagnez'), findsOneWidget);
+    expect(find.text('12 000 CDF'), findsNWidgets(2));
+    expect(find.text('Accepter'), findsOneWidget);
     expect(find.text('Refuser'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

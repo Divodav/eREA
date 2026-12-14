@@ -129,10 +129,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
 
     expect(tester.takeException(), isNull);
-    expect(
-      find.text('3 professionnels disponibles'),
-      findsOneWidget,
-    );
+    expect(find.text('3 professionnels disponibles'), findsOneWidget);
     expect(find.text('Entre 8 000 CDF et 15 000 CDF'), findsOneWidget);
     expect(find.text('Confirmer la commande'), findsOneWidget);
   });

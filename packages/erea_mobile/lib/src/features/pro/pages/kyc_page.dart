@@ -7,8 +7,8 @@ import '../../../ui.dart';
 import '../../../common_pages.dart';
 import 'services_page.dart';
 
-const _kycHairline = Color(0xFFE8E4DA);
-const _kycAccent = Color(0xFF7A5200);
+const _kycHairline = ReaColors.hairline;
+const _kycAccent = ReaColors.accentInk;
 
 class KycPage extends StatefulWidget {
   const KycPage({super.key});
@@ -18,8 +18,8 @@ class KycPage extends StatefulWidget {
 }
 
 class _KycPageState extends State<KycPage> {
-  static const _kycHairline = Color(0xFFE8E4DA);
-  static const _kycAccent = Color(0xFF7A5200);
+  static const _kycHairline = ReaColors.hairline;
+  static const _kycAccent = ReaColors.accentInk;
   static const _kinds = [
     ('front', 'Recto', Icons.credit_card_rounded),
     ('back', 'Verso', Icons.credit_card_outlined),
@@ -277,163 +277,191 @@ class _KycPageState extends State<KycPage> {
                 ),
               ],
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-              children: [
-                if (loading) ...[
-                  const LinearProgressIndicator(minHeight: 2),
-                  const SizedBox(height: 10),
-                ],
-                if (loadError != null) ...[
-                  Info(
-                    'Actualisation impossible',
-                    loadError!,
-                    action: ActionButton('Réessayer', onPressed: _load),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                _StatusHero(status: status, reason: reason, isDark: isDark),
-                if (_hasMission) ...[
-                  const SizedBox(height: 10),
-                  _MissionWarning(isDark: isDark),
-                ],
-                if (_canEdit) ...[
-                  const SizedBox(height: 18),
-                  _sectionTitle('TYPE DE PIÈCE', isDark),
-                  const SizedBox(height: 9),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final entry in _types)
-                        _TypePill(
-                          label: entry.$2,
-                          selected: type == entry.$1,
-                          isDark: isDark,
-                          onTap: () => setState(() => type = entry.$1),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  _sectionTitle('DOCUMENTS', isDark),
-                  const SizedBox(height: 9),
-                  for (final kind in _kinds) ...[
-                    _DocumentCard(
-                      title: kind.$2,
-                      icon: kind.$3,
-                      saved: _documents.containsKey(kind.$1),
-                      uploading: uploadingKind == kind.$1,
-                      isDark: isDark,
-                      disabled: _hasMission,
-                      onTap: () => _upload(kind.$1),
-                    ),
-                    const SizedBox(height: 7),
+          : RefreshIndicator(
+              color: ReaColors.black,
+              backgroundColor: ReaColors.yellow,
+              // Actualisation réservée au suivi du dossier envoyé : un brouillon
+              // en cours de saisie n'est jamais écrasé.
+              notificationPredicate: (n) => n.depth == 0 && !_canEdit,
+              onRefresh: _load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                children: [
+                  if (loading) ...[
+                    const LinearProgressIndicator(minHeight: 2),
+                    const SizedBox(height: 10),
                   ],
-                  const SizedBox(height: 10),
-                  _Prerequisites(
-                    photoReady: _photoReady,
-                    identityReady: _identityReady,
-                    hasService: hasService,
-                    isDark: isDark,
-                    onProfile: () => _openAndReload(const EditProfilePage()),
-                    onServices: () => _openAndReload(const ServicesPage()),
-                  ),
-                  const SizedBox(height: 14),
-                  _PrivacyNote(isDark: isDark),
-                  if (status == 'rejected' || status == 'pending')
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: _support,
-                        icon: const Icon(Icons.support_agent_rounded, size: 17),
-                        label: Text(tr('Contacter le support')),
-                      ),
+                  if (loadError != null) ...[
+                    Info(
+                      'Actualisation impossible',
+                      loadError!,
+                      action: ActionButton('Réessayer', onPressed: _load),
                     ),
-                ] else ...[
-                  const SizedBox(height: 18),
-                  _sectionTitle('PIÈCE TRANSMISE', isDark),
-                  const SizedBox(height: 9),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: isDark ? ReaColors.darkCard : Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isDark ? ReaColors.darkBorder : _kycHairline,
-                      ),
+                    const SizedBox(height: 12),
+                  ],
+                  _StatusHero(status: status, reason: reason, isDark: isDark),
+                  if (_hasMission) ...[
+                    const SizedBox(height: 10),
+                    _MissionWarning(isDark: isDark),
+                  ],
+                  if (_canEdit) ...[
+                    const SizedBox(height: 14),
+                    _KycProgress(
+                      steps: [
+                        ('Photo de profil', _photoReady),
+                        ('Nom et WhatsApp', _identityReady),
+                        ('Au moins un service', hasService),
+                        for (final kind in _kinds)
+                          (kind.$2, _documents.containsKey(kind.$1)),
+                      ],
+                      isDark: isDark,
                     ),
-                    child: Row(
+                    const SizedBox(height: 18),
+                    _sectionTitle('TYPE DE PIÈCE', isDark),
+                    const SizedBox(height: 9),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Icon(
-                          Icons.badge_outlined,
-                          color: isDark ? ReaColors.yellow : _kycAccent,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            tr(_typeLabel(type)),
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? ReaColors.white : ReaColors.black,
-                            ),
+                        for (final entry in _types)
+                          _TypePill(
+                            label: entry.$2,
+                            selected: type == entry.$1,
+                            isDark: isDark,
+                            onTap: () => setState(() => type = entry.$1),
                           ),
-                        ),
-                        const Icon(
-                          Icons.lock_outline_rounded,
-                          color: ReaColors.success,
-                          size: 17,
-                        ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  for (final kind in _kinds)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                    const SizedBox(height: 18),
+                    _sectionTitle('DOCUMENTS', isDark),
+                    const SizedBox(height: 9),
+                    for (final kind in _kinds) ...[
+                      _DocumentCard(
+                        title: kind.$2,
+                        icon: kind.$3,
+                        saved: _documents.containsKey(kind.$1),
+                        uploading: uploadingKind == kind.$1,
+                        isDark: isDark,
+                        disabled: _hasMission,
+                        onTap: () => _upload(kind.$1),
+                      ),
+                      const SizedBox(height: 7),
+                    ],
+                    const SizedBox(height: 10),
+                    _Prerequisites(
+                      photoReady: _photoReady,
+                      identityReady: _identityReady,
+                      hasService: hasService,
+                      isDark: isDark,
+                      onProfile: () => _openAndReload(const EditProfilePage()),
+                      onServices: () => _openAndReload(const ServicesPage()),
+                    ),
+                    const SizedBox(height: 14),
+                    _PrivacyNote(isDark: isDark),
+                    if (status == 'rejected' || status == 'pending')
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _support,
+                          icon: const Icon(
+                            Icons.support_agent_rounded,
+                            size: 17,
+                          ),
+                          label: Text(tr('Contacter le support')),
+                        ),
+                      ),
+                  ] else ...[
+                    const SizedBox(height: 18),
+                    _sectionTitle('PIÈCE TRANSMISE', isDark),
+                    const SizedBox(height: 9),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? ReaColors.darkCard : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark ? ReaColors.darkBorder : _kycHairline,
+                        ),
+                      ),
                       child: Row(
                         children: [
                           Icon(
-                            _documents.containsKey(kind.$1)
-                                ? Icons.check_circle_rounded
-                                : Icons.schedule_rounded,
-                            color: _documents.containsKey(kind.$1)
-                                ? ReaColors.success
-                                : ReaColors.warning,
-                            size: 18,
+                            Icons.badge_outlined,
+                            color: isDark ? ReaColors.yellow : _kycAccent,
+                            size: 20,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              tr(kind.$2),
+                              tr(_typeLabel(type)),
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 color: isDark
                                     ? ReaColors.white
                                     : ReaColors.black,
                               ),
                             ),
                           ),
+                          const Icon(
+                            Icons.lock_outline_rounded,
+                            color: ReaColors.success,
+                            size: 17,
+                          ),
                         ],
                       ),
                     ),
-                  if (status == 'pending') ...[
-                    const SizedBox(height: 8),
-                    _PrivacyNote(isDark: isDark),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: _support,
-                        icon: const Icon(Icons.support_agent_rounded, size: 17),
-                        label: Text(tr('Contacter le support')),
+                    const SizedBox(height: 10),
+                    for (final kind in _kinds)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _documents.containsKey(kind.$1)
+                                  ? Icons.check_circle_rounded
+                                  : Icons.schedule_rounded,
+                              color: _documents.containsKey(kind.$1)
+                                  ? ReaColors.success
+                                  : ReaColors.warning,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tr(kind.$2),
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? ReaColors.white
+                                      : ReaColors.black,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    if (status == 'pending') ...[
+                      const SizedBox(height: 8),
+                      _PrivacyNote(isDark: isDark),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _support,
+                          icon: const Icon(
+                            Icons.support_agent_rounded,
+                            size: 17,
+                          ),
+                          label: Text(tr('Contacter le support')),
+                        ),
+                      ),
+                    ],
                   ],
                 ],
-              ],
+              ),
             ),
       bottom: !hasLoaded && (loading || loadError != null)
           ? null
@@ -545,7 +573,7 @@ class _StatusHero extends StatelessWidget {
                     fontSize: 12,
                     height: 1.4,
                     color: isDark
-                        ? const Color(0xFFD4D4D8)
+                        ? ReaColors.darkTextSoft
                         : ReaColors.textMuted,
                   ),
                 ),
@@ -597,7 +625,7 @@ class _TypePill extends StatelessWidget {
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected
                 ? ReaColors.black
-                : (isDark ? const Color(0xFFD4D4D8) : ReaColors.textMuted),
+                : (isDark ? ReaColors.darkTextSoft : ReaColors.textMuted),
           ),
         ),
       ),
@@ -859,7 +887,7 @@ class _PrivacyNote extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 12,
                 height: 1.4,
-                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
               ),
             ),
           ),
@@ -907,6 +935,111 @@ class _MissionWarning extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Avancement du dossier : « 4 sur 6 », barre animée et prochaine étape.
+class _KycProgress extends StatelessWidget {
+  final List<(String, bool)> steps;
+  final bool isDark;
+
+  const _KycProgress({required this.steps, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final done = steps.where((step) => step.$2).length;
+    final total = steps.length;
+    final next = steps.where((step) => !step.$2).firstOrNull;
+    final complete = next == null;
+    final ink = isDark ? ReaColors.white : ReaColors.black;
+    final muted = isDark ? ReaColors.darkTextMuted : ReaColors.textMuted;
+
+    return Semantics(
+      label:
+          '${tr('Dossier')} : $done ${tr('sur')} $total. ${complete ? tr('Prêt à envoyer') : '${tr('Prochaine étape')} : ${tr(next.$1)}'}',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: isDark ? ReaColors.darkCard : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: complete
+                  ? ReaColors.success.withValues(alpha: 0.5)
+                  : (isDark
+                        ? ReaColors.darkBorder
+                        : _KycPageState._kycHairline),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      complete
+                          ? tr('Dossier complet')
+                          : '${tr('Dossier')} : $done ${tr('sur')} $total',
+                      style: TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    complete
+                        ? Icons.verified_rounded
+                        : Icons.pending_actions_rounded,
+                    size: 20,
+                    color: complete
+                        ? ReaColors.success
+                        : (isDark
+                              ? ReaColors.yellow
+                              : _KycPageState._kycAccent),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: total == 0 ? 0 : done / total),
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 8,
+                    backgroundColor: isDark
+                        ? const Color(0xFF2A2A30)
+                        : const Color(0xFFF1EEE6),
+                    valueColor: AlwaysStoppedAnimation(
+                      complete ? ReaColors.success : ReaColors.yellow,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                complete
+                    ? tr(
+                        'Tout est prêt : envoyez votre dossier pour validation.',
+                      )
+                    : '${tr('Prochaine étape')} : ${tr(next.$1)}',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

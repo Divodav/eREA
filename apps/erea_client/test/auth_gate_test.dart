@@ -129,11 +129,14 @@ void main() {
     auth.events.add(const AuthState(AuthChangeEvent.signedIn, null));
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    final signInStates = states.skip(previousStateCount);
+    final signInStates = states.skip(previousStateCount).toList();
+    // La session est publiée (ready) avant le chargement du profil : aucun
+    // état ne repasse par l'écran de chargement. Bloc n'émet pas deux fois le
+    // même état, d'où la vérification sur l'état précédent.
+    expect(states[previousStateCount - 1].ready, isTrue);
     expect(signInStates, isNotEmpty);
-    expect(signInStates.first.ready, isTrue);
+    expect(signInStates.every((state) => state.ready), isTrue);
     expect(signInStates.first.profile, isNull);
-    expect(signInStates.first.error, isNull);
 
     await subscription.cancel();
     await controller.close();

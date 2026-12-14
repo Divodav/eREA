@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/rea_colors.dart';
 
 /// Badge de statut moderne et épuré avec puce de couleur et texte contrasté.
@@ -45,7 +46,9 @@ class ReaBadge extends StatelessWidget {
     return ReaBadge(
       label: customLabel ?? status,
       color: color,
-      isPulsing: status.toLowerCase() == 'live' || status.toLowerCase() == 'in_progress',
+      isPulsing:
+          status.toLowerCase() == 'live' ||
+          status.toLowerCase() == 'in_progress',
     );
   }
 

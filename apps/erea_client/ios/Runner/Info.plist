@@ -83,6 +83,8 @@
 	<key>GoogleMapsApiKey</key><string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>eREA utilise votre position pour trouver les professionnels et les salons proches de vous.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Votre position sert à repérer les professionnels proches et à afficher le suivi de votre commande. eREA y accède uniquement quand vous utilisez ces fonctions.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>eREA utilise l’appareil photo pour votre photo de profil.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

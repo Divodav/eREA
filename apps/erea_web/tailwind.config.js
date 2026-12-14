@@ -56,11 +56,31 @@ export default {
           '0%, 100%': { opacity: '1', transform: 'scale(1)' },
           '50%': { opacity: '0.35', transform: 'scale(0.7)' },
         },
+        'sheet-up': {
+          from: { transform: 'translateY(100%)' },
+          to: { transform: 'translateY(0)' },
+        },
+        'fade-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        pop: {
+          from: { opacity: '0', transform: 'scale(0.4)' },
+          to: { opacity: '1', transform: 'scale(1)' },
+        },
+        breathe: {
+          '0%, 100%': { transform: 'scale(1)' },
+          '50%': { transform: 'scale(1.07)' },
+        },
       },
       animation: {
         'fade-up': 'fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both',
         'draw-line': 'draw-line 0.8s cubic-bezier(0.16, 1, 0.3, 1) both',
         'pulse-dot': 'pulse-dot 2s ease-in-out infinite',
+        'sheet-up': 'sheet-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both',
+        'fade-in': 'fade-in 0.25s ease-out both',
+        pop: 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both',
+        breathe: 'breathe 2s ease-in-out infinite',
       },
     },
   },

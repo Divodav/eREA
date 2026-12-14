@@ -2,8 +2,8 @@
 -- proximity first, then the customers' published review rating.
 
 ALTER TABLE public.pro_profiles
-  DROP CONSTRAINT IF EXISTS pro_profiles_check;
-
+  DROP CONSTRAINT IF EXISTS pro_profiles_check
+;
 -- Existing active services were automatically marked offline by the old
 -- acceptance code. Restore online presence only when heartbeat and wallet
 -- eligibility are still valid.
@@ -24,8 +24,8 @@ WHERE p.is_in_service
   AND (s.promo_live_enabled OR coalesce((
     SELECT w.balance FROM public.wallet_accounts w
     WHERE w.pro_id = p.id AND w.currency = 'CDF'
-  ), 0) >= s.minimum_cdf);
-
+  ), 0) >= s.minimum_cdf)
+;
 CREATE OR REPLACE FUNCTION public.set_live(
   p_live boolean,
   p_currency public.currency_code DEFAULT NULL,
@@ -82,8 +82,8 @@ BEGIN
     'promo_active', s.promo_live_enabled
   );
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION app_private.release_pro(p_pro uuid)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
@@ -107,8 +107,8 @@ BEGIN
   FROM public.profiles a CROSS JOIN public.app_settings s
   WHERE p.id = p_pro AND a.id = p.id;
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION public.quote_candidates(
   p_client uuid,
   p_service public.service_type,
@@ -180,8 +180,8 @@ BEGIN
     ) candidate
   ), '[]'::jsonb);
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION app_private.advance_dispatch(p_order uuid)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
@@ -248,8 +248,8 @@ BEGIN
     'Une demande proche de vous attend votre réponse.', 'offer', offer.id
   );
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION public.respond_offer(p_offer uuid, p_accept boolean)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER
@@ -310,8 +310,8 @@ BEGIN
   );
   RETURN o.id;
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION public.dispatch_tick()
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
@@ -343,8 +343,8 @@ BEGIN
     PERFORM app_private.advance_dispatch(o.id);
   END LOOP;
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION public.discover_salons(p_service public.service_type, p_currency public.currency_code)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -374,8 +374,8 @@ BEGIN
     ) t
   ), '[]'::jsonb);
 END;
-$$;
-
+$$
+;
 CREATE OR REPLACE FUNCTION public.get_active_pros()
 RETURNS TABLE(id uuid, display_name text, commune text, avatar_url text, avg_rating numeric, service_type text)
 LANGUAGE sql STABLE SECURITY DEFINER
@@ -399,13 +399,13 @@ AS $$
     AND p.heartbeat_at > now() - make_interval(secs => cfg.presence_seconds)
   ORDER BY p.id, ps.service_type
   LIMIT 20;
-$$;
-
+$$
+;
 -- Poll FlexPay as a callback fallback. Only transactions created after this
 -- rollout are automatically reconciled, so old pending payments are left for
 -- an explicit support/user check. The cron credential is stored in Vault.
-CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
-
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions
+;
 DO $migration$
 DECLARE
   existing_job bigint;

@@ -74,7 +74,7 @@ class _FieldState extends State<Field> {
               ? Icon(
                   widget.icon,
                   size: 20,
-                  color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
                 )
               : null,
           suffixIcon: widget.secret
@@ -84,9 +84,7 @@ class _FieldState extends State<Field> {
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 20,
-                    color: isDark
-                        ? const Color(0xFF9CA3AF)
-                        : ReaColors.textMuted,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
                   ),
                   tooltip: _obscured ? tr('Afficher') : tr('Masquer'),
                   onPressed: () => setState(() => _obscured = !_obscured),

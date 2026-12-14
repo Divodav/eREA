@@ -77,12 +77,11 @@ class _PasswordPageState extends State<PasswordPage> {
                           );
                           controller.recovered();
                         } else {
-                          await controller.repository.db.auth
-                              .resetPasswordForEmail(
-                                field.text.trim(),
-                                redirectTo:
-                                    'erea-${controller.product.name}://auth-callback',
-                              );
+                          await controller.repository.db.auth.resetPasswordForEmail(
+                            field.text.trim(),
+                            redirectTo:
+                                'erea-${controller.product.name}://auth-callback',
+                          );
                         }
                         return true;
                       });

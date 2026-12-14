@@ -83,8 +83,7 @@ class _DispatchRepository extends EreaRepository {
         'night_surcharge': 0,
         'total': 13200,
         'created_at': now.toIso8601String(),
-        'expires_at':
-            now.add(const Duration(minutes: 2)).toIso8601String(),
+        'expires_at': now.add(const Duration(minutes: 2)).toIso8601String(),
         'address': body['address'],
         'landmark': '',
       };
@@ -172,7 +171,10 @@ void _useTallViewport(WidgetTester tester) {
 
 /// Démarre la page, laisse la recherche et le devis se terminer, puis
 /// confirme la commande pour entrer en phase de dispatch.
-Future<void> _startDispatch(WidgetTester tester, _DispatchRepository repo) async {
+Future<void> _startDispatch(
+  WidgetTester tester,
+  _DispatchRepository repo,
+) async {
   await tester.pumpWidget(_page(repo));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 900));
@@ -229,8 +231,7 @@ void main() {
     tester,
   ) async {
     _useTallViewport(tester);
-    final repo = _DispatchRepository()
-      ..order = _order(status: 'pending');
+    final repo = _DispatchRepository()..order = _order(status: 'pending');
 
     await _startDispatch(tester, repo);
 

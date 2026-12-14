@@ -23,7 +23,7 @@ class Detail extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
-                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
               ),
             ),
           ),

@@ -70,6 +70,9 @@ export default function Navbar() {
           </nav>
 
           <div className="hidden items-center gap-4 lg:flex">
+            <Link to="/espace-pro" className="text-[0.8125rem] font-semibold text-erea-body transition-colors hover:text-erea-ink">
+              Espace Pro
+            </Link>
             <Link to="/#services" className="btn btn-dark btn-sm">
               Découvrir
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -106,6 +109,9 @@ export default function Navbar() {
             <Link to="/#services" className="btn btn-dark mt-6 w-full">
               Voir les prestations prévues
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link to="/espace-pro" className="mt-4 block rounded-lg border border-erea-line px-4 py-3 text-center text-sm font-semibold text-erea-ink">
+              Espace Pro sécurisé
             </Link>
           </div>
         </div>

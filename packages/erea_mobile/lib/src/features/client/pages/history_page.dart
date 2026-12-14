@@ -12,8 +12,8 @@ class HistoryPage extends StatefulWidget {
 }
 
 class _HistoryPageState extends State<HistoryPage> {
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _warmSurface = Color(0xFFF7F4EC);
+  static const _hairline = ReaColors.hairline;
+  static const _warmSurface = ReaColors.warmSurface;
 
   String filter = 'all';
   int page = 0, lastCount = 0, reloadToken = 0;
@@ -52,7 +52,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                  color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
                 ),
               ),
             ],
@@ -288,7 +288,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 size: 15,
                 color: active
                     ? ReaColors.black
-                    : (isDark ? const Color(0xFFD4D4D8) : ReaColors.textMuted),
+                    : (isDark ? ReaColors.darkTextSoft : ReaColors.textMuted),
               ),
               const SizedBox(width: 6),
               Text(
@@ -299,9 +299,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   color: active
                       ? ReaColors.black
-                      : (isDark
-                            ? const Color(0xFFD4D4D8)
-                            : ReaColors.textMuted),
+                      : (isDark ? ReaColors.darkTextSoft : ReaColors.textMuted),
                 ),
               ),
             ],
@@ -378,7 +376,7 @@ class _HistoryEmpty extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 12,
                 height: 1.4,
-                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
               ),
             ),
             const SizedBox(height: 12),
@@ -490,7 +488,7 @@ class _HistoryCard extends StatelessWidget {
                                   : Icons.storefront_outlined,
                               size: 13,
                               color: isDark
-                                  ? const Color(0xFF9CA3AF)
+                                  ? ReaColors.textSubtle
                                   : ReaColors.textMuted,
                             ),
                             Text(
@@ -499,7 +497,7 @@ class _HistoryCard extends StatelessWidget {
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 color: isDark
-                                    ? const Color(0xFF9CA3AF)
+                                    ? ReaColors.textSubtle
                                     : ReaColors.textMuted,
                               ),
                             ),

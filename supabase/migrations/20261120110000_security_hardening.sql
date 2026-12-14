@@ -17,11 +17,12 @@ as $$
         and p.id <> (select auth.uid())
     )
   end;
-$$;
-
-revoke all on function public.check_phone_available(text) from public;
-grant execute on function public.check_phone_available(text) to anon, authenticated;
-
+$$
+;
+revoke all on function public.check_phone_available(text) from public
+;
+grant execute on function public.check_phone_available(text) to anon, authenticated
+;
 -- Do not expose the fact that a phone number is already registered through
 -- the public signup endpoint. The unique constraint remains authoritative.
 create or replace function app_private.auth_created()
@@ -66,17 +67,18 @@ begin
   end if;
   return new;
 end;
-$$;
-
-alter function public.get_active_pros() set search_path = public, pg_temp;
-
+$$
+;
+alter function public.get_active_pros() set search_path = public, pg_temp
+;
 -- Support and Finance need profile context, but only Super administrators
 -- may read the underlying personal data directly.
-drop policy if exists admin_read on public.profiles;
+drop policy if exists admin_read on public.profiles
+;
 create policy admin_read on public.profiles
   for select to authenticated
-  using ((select public.admin_access()) = 'super_admin');
-
+  using ((select public.admin_access()) = 'super_admin')
+;
 create or replace view public.admin_profiles
 with (security_barrier = true)
 as
@@ -104,11 +106,12 @@ select
   p.deleted_at,
   p.created_at
 from public.profiles p
-where (select public.admin_access()) in ('super_admin', 'support', 'finance', 'read_only');
-
-revoke all on public.admin_profiles from public, anon;
-grant select on public.admin_profiles to authenticated;
-
+where (select public.admin_access()) in ('super_admin', 'support', 'finance', 'read_only')
+;
+revoke all on public.admin_profiles from public, anon
+;
+grant select on public.admin_profiles to authenticated
+;
 create or replace function public.admin_search_profiles(p_query text, p_limit integer default 8)
 returns table(
   id uuid,
@@ -165,9 +168,10 @@ as $$
   from matched m
   order by m.created_at desc, m.id
   limit least(greatest(coalesce(p_limit, 8), 1), 200);
-$$;
-
-revoke all on function public.admin_search_profiles(text, integer) from public, anon, authenticated;
-grant execute on function public.admin_search_profiles(text, integer) to authenticated;
-
+$$
+;
+revoke all on function public.admin_search_profiles(text, integer) from public, anon, authenticated
+;
+grant execute on function public.admin_search_profiles(text, integer) to authenticated
+;
 notify pgrst, 'reload schema';

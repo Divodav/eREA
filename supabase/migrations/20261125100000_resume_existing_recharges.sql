@@ -66,6 +66,6 @@ begin
   returning * into r;
   return r;
 end;
-$$;
-
+$$
+;
 notify pgrst, 'reload schema';

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../theme/rea_colors.dart';
 
 /// Animation fluide d'ondes radar concentriques pour la recherche de prestataires (C-06)
@@ -76,11 +78,7 @@ class _ReaRadarWaveState extends State<ReaRadarWave>
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.search,
-                color: ReaColors.black,
-                size: 26,
-              ),
+              child: const Icon(Icons.search, color: ReaColors.black, size: 26),
             ),
         ],
       ),

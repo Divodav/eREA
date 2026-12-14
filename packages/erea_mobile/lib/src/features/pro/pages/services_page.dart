@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../controller.dart';
+import '../../../core/form_draft.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
 
@@ -12,7 +15,7 @@ class ServicesPage extends StatefulWidget {
 }
 
 class _ServicesPageState extends State<ServicesPage> {
-  static const _hairline = Color(0xFFE8E4DA);
+  static const _hairline = ReaColors.hairline;
   static const _services = [
     ('coiffure_homme', Icons.content_cut_rounded),
     ('nails', Icons.spa_outlined),
@@ -34,10 +37,13 @@ class _ServicesPageState extends State<ServicesPage> {
   bool _allowPop = false;
   bool _applying = false;
   String? _loadError;
+  late final FormDraft _draft;
+  bool _draftChecked = false;
 
   @override
   void initState() {
     super.initState();
+    _draft = FormDraft('services', app(context).repository.uid);
     currency = 'CDF';
     for (final entry in _values.entries) {
       entry.value.addListener(_onPriceChanged);
@@ -47,6 +53,7 @@ class _ServicesPageState extends State<ServicesPage> {
 
   @override
   void dispose() {
+    _draft.dispose();
     for (final controller in _values.values) {
       controller.dispose();
     }
@@ -101,6 +108,10 @@ class _ServicesPageState extends State<ServicesPage> {
         _hasLoaded = true;
         _dirty = false;
       });
+      if (!_draftChecked) {
+        _draftChecked = true;
+        await _restoreDraft();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -108,6 +119,46 @@ class _ServicesPageState extends State<ServicesPage> {
         _loadError = friendlyError(error);
       });
     }
+  }
+
+  Map<String, dynamic> _snapshot() => {
+    'selected': _selected.toList(),
+    'prices': {
+      for (final entry in _values.entries) entry.key: entry.value.text,
+    },
+  };
+
+  Future<void> _restoreDraft() async {
+    final draft = await _draft.read();
+    if (draft == null || !mounted) return;
+    final selected = draft['selected'];
+    final prices = draft['prices'];
+    if (selected is! List || prices is! Map) return;
+    _applying = true;
+    _selected
+      ..clear()
+      ..addAll(selected.whereType<String>().where(_values.containsKey));
+    for (final entry in _values.entries) {
+      final text = prices[entry.key];
+      if (text is String) entry.value.text = text;
+    }
+    _applying = false;
+    setState(() => _dirty = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          tr('Vos modifications non enregistrées ont été restaurées.'),
+        ),
+        action: SnackBarAction(
+          label: tr('Annuler'),
+          onPressed: () async {
+            await _draft.clear();
+            if (mounted) await _load();
+          },
+        ),
+      ),
+    );
   }
 
   void _toggleService(String service, bool active) {
@@ -167,6 +218,7 @@ class _ServicesPageState extends State<ServicesPage> {
       };
       _dirty = false;
       _allowPop = true;
+      unawaited(_draft.clear());
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).pop();
@@ -183,6 +235,7 @@ class _ServicesPageState extends State<ServicesPage> {
       action: 'Quitter',
     );
     if (!leave || !mounted) return;
+    unawaited(_draft.clear());
     _allowPop = true;
     _dirty = false;
     setState(() {});
@@ -193,6 +246,7 @@ class _ServicesPageState extends State<ServicesPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_dirty && !_saving && !_allowPop) _draft.schedule(_snapshot);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasMission = app(context).state.currentOrder != null;
     final canSave =
@@ -235,82 +289,91 @@ class _ServicesPageState extends State<ServicesPage> {
     );
   }
 
-  Widget _servicesForm({required bool isDark, required bool hasMission}) =>
-      Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          children: [
-            if (_loading) ...[
-              const LinearProgressIndicator(minHeight: 2),
-              const SizedBox(height: 10),
-            ],
-            if (_loadError != null) ...[
-              Info(
-                'Actualisation impossible',
-                _loadError!,
-                action: ActionButton('Réessayer', onPressed: _load),
-              ),
-              const SizedBox(height: 12),
-            ],
+  Widget _servicesForm({
+    required bool isDark,
+    required bool hasMission,
+  }) => Form(
+    key: _formKey,
+    child: RefreshIndicator(
+      color: ReaColors.black,
+      backgroundColor: ReaColors.yellow,
+      // Pas d'actualisation pendant une saisie : elle écraserait les
+      // modifications non enregistrées.
+      notificationPredicate: (n) => n.depth == 0 && !_dirty && !_saving,
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        children: [
+          if (_loading) ...[
+            const LinearProgressIndicator(minHeight: 2),
+            const SizedBox(height: 10),
+          ],
+          if (_loadError != null) ...[
+            Info(
+              'Actualisation impossible',
+              _loadError!,
+              action: ActionButton('Réessayer', onPressed: _load),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            tr('Vos prix, sans conversion automatique.'),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              color: isDark ? ReaColors.darkTextMuted : ReaColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _CurrencyCard(
+            currency: currency,
+            activeCount: _selected.length,
+            isDark: isDark,
+          ),
+          if (hasMission) ...[
+            const SizedBox(height: 12),
+            _MissionWarning(isDark: isDark),
+          ],
+          if (_dirty) ...[
+            const SizedBox(height: 10),
             Text(
-              tr('Vos prix, sans conversion automatique.'),
+              tr('Modifications non enregistrées'),
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
-                color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 14),
-            _CurrencyCard(
-              currency: currency,
-              activeCount: _selected.length,
-              isDark: isDark,
-            ),
-            if (hasMission) ...[
-              const SizedBox(height: 12),
-              _MissionWarning(isDark: isDark),
-            ],
-            if (_dirty) ...[
-              const SizedBox(height: 10),
-              Text(
-                tr('Modifications non enregistrées'),
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 10.5,
-                  color: isDark ? ReaColors.yellow : const Color(0xFF7A5200),
-                ),
-              ),
-            ],
-            const SizedBox(height: 14),
-            for (final service in _services) ...[
-              _ServiceCard(
-                service: service.$1,
-                icon: service.$2,
-                currency: currency,
-                active: _selected.contains(service.$1),
-                controller: _values[service.$1]!,
-                isDark: isDark,
-                validator: (value) => _validatePrice(value, service.$1),
-                onToggle: (active) => _toggleService(service.$1, active),
-              ),
-              const SizedBox(height: 9),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              tr(
-                'Ces tarifs s’appliquent aux demandes à domicile et en salon.',
-              ),
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 10.5,
-                height: 1.4,
-                color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
+                color: isDark ? ReaColors.yellow : ReaColors.accentInk,
               ),
             ),
           ],
-        ),
-      );
+          const SizedBox(height: 14),
+          for (final service in _services) ...[
+            _ServiceCard(
+              service: service.$1,
+              icon: service.$2,
+              currency: currency,
+              active: _selected.contains(service.$1),
+              controller: _values[service.$1]!,
+              isDark: isDark,
+              validator: (value) => _validatePrice(value, service.$1),
+              onToggle: (active) => _toggleService(service.$1, active),
+            ),
+            const SizedBox(height: 9),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            tr('Ces tarifs s’appliquent aux demandes à domicile et en salon.'),
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              height: 1.4,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   static double _number(dynamic value) {
     if (value is num) return value.toDouble();
@@ -368,8 +431,8 @@ class _CurrencyCard extends StatelessWidget {
                 : '$activeCount ${tr('services actifs')} · $currency',
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 10.5,
-              color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              fontSize: 12,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
             ),
           ),
         ],
@@ -407,7 +470,7 @@ class _MissionWarning extends StatelessWidget {
               ),
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 10.5,
+                fontSize: 12,
                 height: 1.35,
                 color: isDark
                     ? const Color(0xFFFCD34D)
@@ -470,7 +533,7 @@ class _ServiceCard extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: 17,
-                  color: isDark ? ReaColors.yellow : const Color(0xFF7A5200),
+                  color: isDark ? ReaColors.yellow : ReaColors.accentInk,
                 ),
               ),
               const SizedBox(width: 9),
@@ -513,7 +576,7 @@ class _ServiceCard extends StatelessWidget {
                 tr('Service désactivé'),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10,
+                  fontSize: 12,
                   color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../domain.dart';
 import '../../ui.dart';
+
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
 
 class LegalPage extends StatelessWidget {
   const LegalPage({super.key});
@@ -27,7 +30,9 @@ class LegalPage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  'eREA met en relation clients et professionnels de beauté à Kinshasa. Le prix confirmé est payé en espèces au professionnel. Les professionnels rechargent leur wallet pour régler les commissions de la plateforme.',
+                  _hideProWalletForPlay && app(context).product == Product.pro
+                      ? 'eREA met en relation les clients et les professionnels de beauté à Kinshasa. Le prix convenu est payé en espèces au professionnel. Une commission de plateforme s’applique aux prestations terminées, selon les conditions professionnelles.'
+                      : 'eREA met en relation clients et professionnels de beauté à Kinshasa. Le prix confirmé est payé en espèces au professionnel. Les professionnels rechargent leur wallet pour régler les commissions de la plateforme.',
                 ),
                 style: const TextStyle(fontSize: 13, height: 1.5),
               ),
@@ -51,7 +56,9 @@ class LegalPage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 tr(
-                  'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés. La désactivation du compte anonymise certains champs du profil; l’e-mail de connexion et les dossiers de commande, wallet, KYC et litige restent conservés selon leur nature et les obligations applicables.',
+                  _hideProWalletForPlay && app(context).product == Product.pro
+                      ? 'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés. La désactivation du compte anonymise certains champs du profil; l’e-mail de connexion et les dossiers de commande, de transaction, de vérification et de litige restent conservés selon leur nature et les obligations applicables.'
+                      : 'Votre nom et votre téléphone sont partagés avec l’autre partie après l’acceptation de la commande. La position précise sert au déplacement et au suivi de la prestation. Les pièces d’identité des professionnels restent privées et sont examinées par des administrateurs autorisés. La désactivation du compte anonymise certains champs du profil; l’e-mail de connexion et les dossiers de commande, wallet, KYC et litige restent conservés selon leur nature et les obligations applicables.',
                 ),
                 style: const TextStyle(fontSize: 13, height: 1.5),
               ),

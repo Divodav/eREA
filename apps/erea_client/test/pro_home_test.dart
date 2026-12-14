@@ -1,9 +1,12 @@
+import 'dart:ui' show Tristate;
+
 import 'package:erea_mobile/src/controller.dart';
 import 'package:erea_mobile/src/domain.dart';
 import 'package:erea_mobile/src/pro_pages.dart';
 import 'package:erea_mobile/src/repository.dart';
 import 'package:erea_mobile/src/ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SemanticsData;
 // ignore: depend_on_referenced_packages
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,8 +22,6 @@ class _Repo extends EreaRepository {
 Widget _page({
   String verification = 'approved',
   bool live = false,
-  double balance = 12000,
-  double minimum = 10000,
   List<Json> orders = const [],
   TextScaler? textScaler,
 }) {
@@ -29,7 +30,12 @@ Widget _page({
     AppState(
       ready: true,
       onboardingSeen: true,
+      profileLoaded: true,
+      professionalLoaded: true,
+      settingsLoaded: true,
+      ordersLoaded: true,
       profile: const {
+        'id': 'pro-1',
         'full_name': 'Awa Kanku',
         'phone_number': '+243900000001',
       },
@@ -37,13 +43,9 @@ Widget _page({
         'is_live': live,
         'verification_status': verification,
         'verification_reason': 'Complétez votre pièce d’identité.',
-        'active_currency': 'CDF',
+        'wallet_eligible': true,
       },
-      settings: {'minimum_cdf': minimum, 'minimum_xxx': 5},
-      wallets: [
-        {'currency': 'CDF', 'balance': balance},
-        const {'currency': 'XXX', 'balance': 0},
-      ],
+      settings: const {'commission_rate': 0.2},
       orders: orders,
     ),
   );
@@ -65,57 +67,74 @@ Widget _page({
 Future<void> _pump(WidgetTester tester, Widget widget) async {
   await tester.pumpWidget(widget);
   await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
+/// Le gros bouton LIVE expose son état aux lecteurs d'écran.
+SemanticsData _liveButton(WidgetTester tester, String label) =>
+    tester.getSemantics(find.bySemanticsLabel(label)).getSemanticsData();
+
 void main() {
-  testWidgets('Pro approuvé hors ligne : cockpit et wallet', (tester) async {
-    await _pump(tester, _page());
+  testWidgets('Pro approuvé hors ligne : bouton LIVE actif et gains', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _pump(
+      tester,
+      _page(
+        orders: [
+          {
+            'id': 'done-1',
+            'pro_id': 'pro-1',
+            'status': 'completed',
+            'currency': 'CDF',
+            'estimated_price': 15000,
+            'commission_amount': 3000,
+            'completed_at': now,
+          },
+        ],
+      ),
+    );
 
     expect(find.text('Bonjour Awa'), findsOneWidget);
     expect(find.text('Passez en ligne'), findsOneWidget);
-    expect(find.text('WALLET'), findsOneWidget);
-    expect(find.text('12 000 CDF'), findsOneWidget);
-    expect(find.text('XXX'), findsNothing);
-    expect(find.text('Recharger'), findsWidgets);
-
-    final switchWidget = tester.widget<Switch>(find.byType(Switch));
-    expect(switchWidget.value, isFalse);
-    expect(switchWidget.onChanged, isNotNull);
+    expect(find.text('Aujourd’hui'), findsOneWidget);
+    // Gain net (15 000 − 3 000) sur la journée et sur les 7 jours.
+    expect(find.text('12 000 CDF'), findsNWidgets(2));
+    final button = _liveButton(tester, 'Passer en ligne');
+    expect(button.flagsCollection.isEnabled, Tristate.isTrue);
+    expect(button.flagsCollection.isToggled, Tristate.isFalse);
 
     await tester.pumpWidget(const SizedBox.shrink());
+    semantics.dispose();
   });
 
   testWidgets('Pro en ligne : état et recherche active', (tester) async {
+    final semantics = tester.ensureSemantics();
     await _pump(tester, _page(live: true));
 
     expect(find.text('Vous êtes en ligne'), findsOneWidget);
-    expect(find.textContaining('Recherche active'), findsOneWidget);
-    final switchWidget = tester.widget<Switch>(find.byType(Switch));
-    expect(switchWidget.value, isTrue);
+    expect(find.textContaining('Les demandes proches'), findsOneWidget);
+    expect(find.text('LIVE'), findsOneWidget);
+    final button = _liveButton(tester, 'Passer hors ligne');
+    expect(button.flagsCollection.isToggled, Tristate.isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
+    semantics.dispose();
   });
 
-  testWidgets('KYC non validé : Live bloqué et CTA dossier', (tester) async {
+  testWidgets('KYC non validé : LIVE bloqué et action dossier', (tester) async {
+    final semantics = tester.ensureSemantics();
     await _pump(tester, _page(verification: 'pending'));
 
     expect(find.text('Validation en attente'), findsOneWidget);
     expect(find.text('Compléter mon dossier'), findsOneWidget);
-    final switchWidget = tester.widget<Switch>(find.byType(Switch));
-    expect(switchWidget.onChanged, isNull);
+    final button = _liveButton(tester, 'Passer en ligne');
+    expect(button.flagsCollection.isEnabled, Tristate.isFalse);
 
     await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('solde insuffisant : recharge proposée', (tester) async {
-    await _pump(tester, _page(balance: 5000));
-
-    expect(find.text('Rechargez pour passer en ligne'), findsOneWidget);
-    expect(find.text('Recharger le wallet'), findsOneWidget);
-    final switchWidget = tester.widget<Switch>(find.byType(Switch));
-    expect(switchWidget.onChanged, isNull);
-
-    await tester.pumpWidget(const SizedBox.shrink());
+    semantics.dispose();
   });
 
   testWidgets('mission active : carte de suivi', (tester) async {
@@ -136,7 +155,6 @@ void main() {
 
     expect(find.text('Mission en cours'), findsOneWidget);
     expect(find.textContaining('Coiffure homme'), findsOneWidget);
-    expect(find.byType(Switch), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

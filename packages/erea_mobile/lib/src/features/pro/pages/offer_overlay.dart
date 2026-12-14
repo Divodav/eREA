@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/audio_service.dart';
 import '../../../domain.dart';
@@ -18,6 +19,7 @@ class OfferOverlay extends StatefulWidget {
 class _OfferOverlayState extends State<OfferOverlay> {
   Timer? _timer;
   int _remaining = 0;
+  int _total = 90;
   String? _action;
   String? _error;
 
@@ -47,6 +49,12 @@ class _OfferOverlayState extends State<OfferOverlay> {
   void _startTimer() {
     _timer?.cancel();
     _remaining = _secondsLeft();
+    final created = DateTime.tryParse('${widget.offer['created_at']}');
+    final expiry = DateTime.tryParse('${widget.offer['expires_at']}');
+    final window = created == null || expiry == null
+        ? 0
+        : expiry.difference(created).inSeconds;
+    _total = window > 0 ? window : (_remaining > 90 ? _remaining : 90);
     if (_remaining <= 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -55,6 +63,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
       if (left <= 10 && left > 0 && left % 2 == 0) {
         EreaAudioService.play(EreaSound.countdown);
       }
+      if (left <= 5 && left > 0) HapticFeedback.lightImpact();
       if (left <= 0) _timer?.cancel();
     });
   }
@@ -70,6 +79,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
 
   Future<void> _respond(bool accept) async {
     if (_action != null || _expired) return;
+    HapticFeedback.selectionClick();
     setState(() {
       _action = accept ? 'accept' : 'refuse';
       _error = null;
@@ -87,6 +97,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
     if (!mounted) return;
 
     if (!completed) {
+      HapticFeedback.vibrate();
       setState(() {
         _action = null;
         _error =
@@ -97,6 +108,7 @@ class _OfferOverlayState extends State<OfferOverlay> {
     }
 
     setState(() => _action = null);
+    if (accept) HapticFeedback.heavyImpact();
     if (accept && result is String) {
       open(context, OrderPage(result));
     }
@@ -128,244 +140,331 @@ class _OfferOverlayState extends State<OfferOverlay> {
     return Material(
       color: Colors.black.withValues(alpha: 0.82),
       child: SafeArea(
-        child: Center(
+        child: Align(
+          // Ancrée en bas : les boutons restent à portée du pouce.
+          alignment: Alignment.bottomCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: isDark ? ReaColors.darkCard : Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: ReaColors.yellow.withValues(alpha: 0.55),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: ReaColors.yellow.withValues(alpha: 0.12),
-                      blurRadius: 32,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: MediaQuery.of(context).disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 420),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, child) => Transform.translate(
+                  offset: Offset(0, (1 - t) * 80),
+                  child: Opacity(opacity: t, child: child),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr('NOUVELLE DEMANDE'),
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1,
-                              color: isDark
-                                  ? ReaColors.yellow
-                                  : const Color(0xFF7A5200),
-                            ),
-                          ),
-                        ),
-                        _TimerPill(remaining: _remaining, expired: _expired),
-                      ],
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: isDark ? ReaColors.darkCard : Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: ReaColors.yellow.withValues(alpha: 0.55),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      tr(
-                        _expired
-                            ? 'Demande expirée'
-                            : 'Une prestation vous attend',
+                    boxShadow: [
+                      BoxShadow(
+                        color: ReaColors.yellow.withValues(alpha: 0.12),
+                        blurRadius: 32,
+                        offset: const Offset(0, 10),
                       ),
-                      style: TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 22,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: isDark ? ReaColors.white : ReaColors.black,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      tr(
-                        _expired
-                            ? 'Cette demande n’est plus disponible.'
-                            : 'Répondez avant la fin du compte à rebours.',
-                      ),
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        color: isDark
-                            ? const Color(0xFF9CA3AF)
-                            : ReaColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF26262B)
-                            : const Color(0xFFF7F4EC),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: ReaColors.yellow.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Icon(
-                              _serviceIcon(service),
-                              color: isDark
-                                  ? ReaColors.yellow
-                                  : const Color(0xFF7A5200),
-                              size: 21,
+                          Expanded(
+                            child: Text(
+                              tr('NOUVELLE DEMANDE'),
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                                color: isDark
+                                    ? ReaColors.yellow
+                                    : ReaColors.accentInk,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          _TimerPill(
+                            remaining: _remaining,
+                            total: _total,
+                            expired: _expired,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        tr(
+                          _expired
+                              ? 'Demande expirée'
+                              : 'Une prestation vous attend',
+                        ),
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 22,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: isDark ? ReaColors.white : ReaColors.black,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        tr(
+                          _expired
+                              ? 'Cette demande n’est plus disponible.'
+                              : 'Répondez avant la fin du compte à rebours.',
+                        ),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: isDark
+                              ? ReaColors.textSubtle
+                              : ReaColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Semantics(
+                        label:
+                            '${tr('Vous gagnez')} ${money(net, widget.offer['currency'])}',
+                        child: ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                            decoration: BoxDecoration(
+                              color: ReaColors.yellow,
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  tr(serviceName(service)),
-                                  style: TextStyle(
-                                    fontFamily: 'Montserrat',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? ReaColors.white
-                                        : ReaColors.black,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr('Vous gagnez'),
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF3D3000),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          money(net, widget.offer['currency']),
+                                          style: const TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontSize: 30,
+                                            height: 1.05,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.8,
+                                            color: ReaColors.black,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '$mode${distance == null ? '' : ' · $distance'}',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? const Color(0xFF9CA3AF)
-                                        : ReaColors.textMuted,
-                                  ),
+                                const Icon(
+                                  Icons.payments_rounded,
+                                  size: 30,
+                                  color: ReaColors.black,
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF26262B)
-                            : const Color(0xFFF7F4EC),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        children: [
-                          _MoneyRow(
-                            label: 'Montant client',
-                            value: money(amount, widget.offer['currency']),
-                            isDark: isDark,
-                            strong: true,
-                          ),
-                          const SizedBox(height: 7),
-                          _MoneyRow(
-                            label: 'Commission eREA · $rateLabel %',
-                            value:
-                                '−${money(commission, widget.offer['currency'])}',
-                            isDark: isDark,
-                          ),
-                          const SizedBox(height: 7),
-                          _MoneyRow(
-                            label: 'Net estimé après commission',
-                            value: money(net, widget.offer['currency']),
-                            isDark: isDark,
-                            highlight: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 11),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.lock_outline_rounded,
-                          size: 14,
-                          color: isDark
-                              ? ReaColors.textSubtle
-                              : ReaColors.textSubtle,
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            tr(
-                              'L’adresse exacte sera affichée après acceptation.',
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? ReaColors.darkRaised
+                              : ReaColors.warmSurface,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: ReaColors.yellow.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(
+                                _serviceIcon(service),
+                                color: isDark
+                                    ? ReaColors.yellow
+                                    : ReaColors.accentInk,
+                                size: 21,
+                              ),
                             ),
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              height: 1.35,
-                              color: isDark
-                                  ? ReaColors.textSubtle
-                                  : ReaColors.textSubtle,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr(serviceName(service)),
+                                    style: TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? ReaColors.white
+                                          : ReaColors.black,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '$mode${distance == null ? '' : ' · $distance'}',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? ReaColors.textSubtle
+                                          : ReaColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? ReaColors.darkRaised
+                              : ReaColors.warmSurface,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            _MoneyRow(
+                              label: 'Montant client',
+                              value: money(amount, widget.offer['currency']),
+                              isDark: isDark,
+                              strong: true,
+                            ),
+                            const SizedBox(height: 7),
+                            _MoneyRow(
+                              label: 'Commission eREA · $rateLabel %',
+                              value:
+                                  '−${money(commission, widget.offer['currency'])}',
+                              isDark: isDark,
+                            ),
+                            const SizedBox(height: 7),
+                            _MoneyRow(
+                              label: 'Net estimé après commission',
+                              value: money(net, widget.offer['currency']),
+                              isDark: isDark,
+                              highlight: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 11),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 14,
+                            color: isDark
+                                ? ReaColors.textSubtle
+                                : ReaColors.textSubtle,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              tr(
+                                'L’adresse exacte sera affichée après acceptation.',
+                              ),
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                height: 1.35,
+                                color: isDark
+                                    ? ReaColors.textSubtle
+                                    : ReaColors.textSubtle,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            height: 1.35,
+                            color: ReaColors.error,
                           ),
                         ),
                       ],
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          height: 1.35,
-                          color: ReaColors.error,
+                      const SizedBox(height: 16),
+                      if (_expired) ...[
+                        ReaButton(
+                          label: tr('Demande expirée'),
+                          onPressed: null,
                         ),
-                      ),
+                        const SizedBox(height: 4),
+                        TextButton(
+                          onPressed: () =>
+                              app(context).refresh(forceWait: true),
+                          child: Text(tr('Fermer')),
+                        ),
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ReaButton(
+                                label: tr('Refuser'),
+                                isSecondary: true,
+                                height: 58,
+                                isLoading: _action == 'refuse',
+                                onPressed: _action == null
+                                    ? () => _respond(false)
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 2,
+                              child: ReaButton(
+                                label: tr('Accepter'),
+                                icon: Icons.check_rounded,
+                                height: 58,
+                                isLoading: _action == 'accept',
+                                onPressed: _action == null
+                                    ? () => _respond(true)
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
-                    const SizedBox(height: 16),
-                    if (_expired)
-                      ReaButton(label: tr('Demande expirée'), onPressed: null)
-                    else
-                      ReaButton(
-                        label: tr('Accepter la demande'),
-                        icon: Icons.check_rounded,
-                        isLoading: _action == 'accept',
-                        onPressed: _action == null
-                            ? () => _respond(true)
-                            : null,
-                      ),
-                    const SizedBox(height: 4),
-                    if (_expired)
-                      TextButton(
-                        onPressed: () => app(context).refresh(forceWait: true),
-                        child: Text(tr('Fermer')),
-                      )
-                    else
-                      ReaButton(
-                        label: tr('Refuser'),
-                        isSecondary: true,
-                        isLoading: _action == 'refuse',
-                        onPressed: _action == null
-                            ? () => _respond(false)
-                            : null,
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -395,12 +494,14 @@ class _OfferOverlayState extends State<OfferOverlay> {
 
 class _TimerPill extends StatelessWidget {
   final int remaining;
+  final int total;
   final bool expired;
 
-  /// Durée totale de l'offre (défaut 90 secondes).
-  static const int _totalSeconds = 90;
-
-  const _TimerPill({required this.remaining, required this.expired});
+  const _TimerPill({
+    required this.remaining,
+    required this.total,
+    required this.expired,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -409,7 +510,7 @@ class _TimerPill extends StatelessWidget {
         : ReaColors.yellow;
     final progress = expired
         ? 0.0
-        : (remaining / _totalSeconds).clamp(0.0, 1.0);
+        : (remaining / (total <= 0 ? 90 : total)).clamp(0.0, 1.0);
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: progress, end: progress),
@@ -472,7 +573,7 @@ class _MoneyRow extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 12,
-              color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
             ),
           ),
         ),
@@ -483,10 +584,10 @@ class _MoneyRow extends StatelessWidget {
             textAlign: TextAlign.right,
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: strong ? 16 : 11.5,
+              fontSize: strong ? 16 : 13,
               fontWeight: FontWeight.w800,
               color: highlight
-                  ? (isDark ? ReaColors.yellow : const Color(0xFF7A5200))
+                  ? (isDark ? ReaColors.yellow : ReaColors.accentInk)
                   : (isDark ? ReaColors.white : ReaColors.black),
             ),
           ),

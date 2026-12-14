@@ -18,6 +18,20 @@ class ReaColors {
   static const Color textMuted = Color(0xFF6D6D74);
   static const Color textSubtle = Color(0xFF9CA3AF);
 
+  // Surfaces chaudes (thème clair)
+  static const Color warmSurface = Color(0xFFF7F4EC); // Fond de bloc crème
+  static const Color hairline = Color(0xFFE8E4DA); // Filet de séparation
+  static const Color accentInk = Color(0xFF7A5200); // Texte d'accent sur clair
+
+  // Thème sombre (Pro)
+  static const Color darkHero = Color(0xFF101013); // Carte héros (LIVE, profil)
+  static const Color darkRaised = Color(0xFF26262B); // Bloc surélevé
+  static const Color darkTextMuted = Color(0xFFA1A1AA); // Texte secondaire
+  static const Color darkTextSoft = Color(0xFFD4D4D8); // Texte tertiaire clair
+
+  // Marques tierces
+  static const Color whatsapp = Color(0xFF25D366);
+
   // Couleurs fonctionnelles
   static const Color success = Color(0xFF10B981);
   static const Color successLight = Color(0xFFD1FAE5);

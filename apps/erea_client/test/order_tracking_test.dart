@@ -7,10 +7,8 @@ import 'package:flutter/material.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-// ignore: depend_on_referenced_packages
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-class _FakeSupabase extends Fake implements SupabaseClient {}
+import 'support/fake_supabase.dart';
 
 class _OrderRepository extends EreaRepository {
   _OrderRepository({
@@ -19,7 +17,7 @@ class _OrderRepository extends EreaRepository {
     this.person,
     this.salon,
     this.events = const [],
-  }) : super(_FakeSupabase());
+  }) : super(FakeRealtimeSupabase());
 
   Json order;
   Json? location;
@@ -202,8 +200,10 @@ void main() {
 
     expect(find.text('Votre professionnel est en route'), findsOneWidget);
     expect(find.text('Aïcha Mbala'), findsOneWidget);
-    expect(find.text('Contacter sur WhatsApp'), findsOneWidget);
-    expect(find.text('Suivi en direct'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Appeler'), findsOneWidget);
+    // La carte occupe le haut de l'écran, avec l'accès à l'itinéraire.
+    expect(find.text('Itinéraire'), findsOneWidget);
     expect(find.text('★ 4.8'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -285,10 +285,16 @@ void main() {
 
     expect(find.text('Vous êtes en route'), findsOneWidget);
     expect(find.text('Je suis arrivé'), findsOneWidget);
+    // La carte est en haut : on fait défiler la feuille d'informations.
     await tester.scrollUntilVisible(
       find.text('Annuler la course'),
       240,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .ancestor(
+            of: find.text('Vous êtes en route'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('Annuler la course'), findsOneWidget);
 

@@ -556,6 +556,13 @@ function Timeline({ events, currentStatus }) {
 
 export function DetailPage({ kind }) {
   const { id } = useParams();
+  // Une instance par dossier : en passant d'un dossier à un autre de même
+  // type, rien de l'ancien (données, dialogue ouvert, document) ne reste
+  // affiché pendant que les actions visent déjà le nouvel identifiant.
+  return <DetailView key={`${kind}:${id}`} kind={kind} id={id} />;
+}
+
+function DetailView({ kind, id }) {
   const { role } = useAuth();
   const { push } = useToast();
   const [dialog, setDialog] = useState(null);

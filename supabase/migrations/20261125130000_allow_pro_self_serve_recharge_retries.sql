@@ -1,8 +1,8 @@
 -- A professional may start a fresh, independently traceable attempt even when
 -- an earlier Mobile Money request is still unresolved. Explicit app confirmation
 -- warns that the earlier request could still settle. Limit accidental push spam.
-drop index if exists public.one_pending_recharge;
-
+drop index if exists public.one_pending_recharge
+;
 create or replace function public.begin_recharge(
   p_pro uuid,
   p_amount numeric,
@@ -66,6 +66,6 @@ begin
   returning * into r;
   return r;
 end;
-$$;
-
+$$
+;
 notify pgrst, 'reload schema';

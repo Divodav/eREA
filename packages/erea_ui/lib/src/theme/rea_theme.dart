@@ -294,9 +294,7 @@ class ReaTheme {
         color: const Color(0xFF9CA3AF),
       ),
       labelLarge: ReaTextStyles.labelLarge.copyWith(color: ReaColors.white),
-      labelSmall: ReaTextStyles.caption.copyWith(
-        color: ReaColors.textSubtle,
-      ),
+      labelSmall: ReaTextStyles.caption.copyWith(color: ReaColors.textSubtle),
     ),
   );
 }

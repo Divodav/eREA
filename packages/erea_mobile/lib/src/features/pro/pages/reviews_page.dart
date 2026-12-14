@@ -11,8 +11,8 @@ class ReviewsPage extends StatefulWidget {
 }
 
 class _ReviewsPageState extends State<ReviewsPage> {
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _accent = Color(0xFF7A5200);
+  static const _hairline = ReaColors.hairline;
+  static const _accent = ReaColors.accentInk;
   static const _filters = [
     ('all', 'Tous'),
     ('5', '5 ★'),
@@ -39,7 +39,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12,
-                  color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
+                  color: isDark ? ReaColors.darkTextMuted : ReaColors.textMuted,
                 ),
               ),
             ),
@@ -139,7 +139,7 @@ class _FilterPill extends StatelessWidget {
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected
                 ? ReaColors.black
-                : (isDark ? const Color(0xFFD4D4D8) : ReaColors.textMuted),
+                : (isDark ? ReaColors.darkTextSoft : ReaColors.textMuted),
           ),
         ),
       ),
@@ -183,7 +183,7 @@ class _ReviewCard extends StatelessWidget {
                 '$rating/5',
                 style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: isDark ? ReaColors.yellow : _ReviewsPageState._accent,
                 ),
@@ -192,7 +192,7 @@ class _ReviewCard extends StatelessWidget {
                 displayDate(review['created_at']),
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 10,
+                  fontSize: 12,
                   color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                 ),
               ),
@@ -207,7 +207,7 @@ class _ReviewCard extends StatelessWidget {
               height: 1.45,
               fontStyle: comment.isEmpty ? FontStyle.italic : FontStyle.normal,
               color: comment.isEmpty
-                  ? (isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted)
+                  ? (isDark ? ReaColors.textSubtle : ReaColors.textMuted)
                   : (isDark ? ReaColors.white : ReaColors.black),
             ),
           ),
@@ -231,7 +231,7 @@ class _ReviewCard extends StatelessWidget {
                       tr(_tagLabel(tag)),
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: isDark
                             ? const Color(0xFFFCD34D)
@@ -261,7 +261,7 @@ class _ReviewCard extends StatelessWidget {
                   tr('Client eREA · Prestation terminée'),
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 10,
+                    fontSize: 12,
                     color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
                   ),
                 ),
@@ -347,7 +347,7 @@ class _EmptyReviews extends StatelessWidget {
             fontFamily: 'Inter',
             fontSize: 12,
             height: 1.4,
-            color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+            color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
           ),
         ),
       ],

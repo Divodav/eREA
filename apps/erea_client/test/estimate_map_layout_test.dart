@@ -112,10 +112,7 @@ void main() {
 
         // L'estimation et le nombre de pros sont visibles sur la même page.
         expect(find.text('14 144 CDF'), findsOneWidget);
-        expect(
-          find.text('1 professionnel disponible'),
-          findsOneWidget,
-        );
+        expect(find.text('1 professionnel disponible'), findsOneWidget);
 
         // La carte conserve une zone visible au-dessus du panneau.
         final mapArea = tester.getRect(

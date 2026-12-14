@@ -27,6 +27,9 @@ Widget _page({
     AppState(
       ready: true,
       onboardingSeen: true,
+      profileLoaded: true,
+      professionalLoaded: true,
+      notificationsLoaded: true,
       profile: const {
         'full_name': 'Awa Kanku',
         'phone_number': '+243900000001',
@@ -96,7 +99,7 @@ void main() {
     );
 
     expect(find.text('Validé'), findsWidgets);
-    expect(find.text('ESPACE PRESTATAIRE'), findsOneWidget);
+    expect(find.text('Espace prestataire'), findsOneWidget);
     expect(find.text('Mes services et tarifs'), findsOneWidget);
     expect(find.text('Client eREA'), findsNothing);
 

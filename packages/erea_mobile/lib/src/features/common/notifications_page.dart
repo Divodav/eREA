@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../controller.dart';
@@ -17,8 +18,8 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
-  static const _hairline = Color(0xFFE8E4DA);
-  static const _accentInk = Color(0xFF7A5200);
+  static const _hairline = ReaColors.hairline;
+  static const _accentInk = ReaColors.accentInk;
 
   bool unreadOnly = false;
 
@@ -95,7 +96,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                     fontFamily: 'Inter',
                                     fontSize: 12,
                                     color: isDark
-                                        ? const Color(0xFFA1A1AA)
+                                        ? ReaColors.darkTextMuted
                                         : ReaColors.textMuted,
                                   ),
                                 ),
@@ -179,10 +180,55 @@ class _NotificationsPageState extends State<NotificationsPage> {
         final header = entry.header;
         if (header != null) return _GroupHeader(label: header);
         final notification = entry.notification!;
-        return _NotificationCard(
+        final card = _NotificationCard(
           notification: notification,
           isDark: isDark,
           onTap: () => _onTap(context, notification),
+        );
+        if (!notificationUnread(notification)) return card;
+        // Glisser vers la gauche marque comme lue, sans ouvrir la cible.
+        return Dismissible(
+          key: ValueKey('notif-read-${notification['id']}'),
+          direction: DismissDirection.endToStart,
+          confirmDismiss: (_) async {
+            HapticFeedback.selectionClick();
+            await app(context).perform(
+              () => app(context).repository.rpc('mark_notifications_read', {
+                'p_id': '${notification['id']}',
+              }),
+            );
+            return false;
+          },
+          background: Container(
+            margin: const EdgeInsets.only(bottom: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            alignment: Alignment.centerRight,
+            decoration: BoxDecoration(
+              color: ReaColors.yellow.withValues(alpha: isDark ? 0.18 : 0.35),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.done_all_rounded,
+                  size: 20,
+                  color: isDark ? ReaColors.yellow : ReaColors.black,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  tr('Marquer comme lue'),
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? ReaColors.yellow : ReaColors.black,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          child: card,
         );
       },
     );
@@ -262,9 +308,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   color: active
                       ? ReaColors.black
-                      : (isDark
-                            ? const Color(0xFFD4D4D8)
-                            : ReaColors.textMuted),
+                      : (isDark ? ReaColors.darkTextSoft : ReaColors.textMuted),
                 ),
               ),
               if (badge != null) ...[
@@ -284,7 +328,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     badge,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: active
                           ? Colors.white
@@ -359,10 +403,6 @@ Future<bool> openNotificationTarget(
       if (!pro) return false;
       open(context, const KycPage());
       return true;
-    case 'recharge':
-      if (!pro) return false;
-      open(context, const RechargeHistoryPage());
-      return true;
     default:
       return false;
   }
@@ -381,7 +421,7 @@ class _GroupHeader extends StatelessWidget {
         tr(label),
         style: TextStyle(
           fontFamily: 'Montserrat',
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.1,
           color: Theme.of(context).brightness == Brightness.dark
@@ -504,7 +544,7 @@ class _NotificationCard extends StatelessWidget {
                             fontSize: 12,
                             height: 1.4,
                             color: isDark
-                                ? const Color(0xFFD4D4D8)
+                                ? ReaColors.darkTextSoft
                                 : const Color(0xFF4B5563),
                           ),
                         ),
@@ -514,7 +554,7 @@ class _NotificationCard extends StatelessWidget {
                         _relativeTime(notification['created_at']),
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10,
+                          fontSize: 12,
                           color: isDark
                               ? ReaColors.textSubtle
                               : ReaColors.textSubtle,
@@ -538,7 +578,6 @@ class _NotificationCard extends StatelessWidget {
     'profile' => Icons.person_outline_rounded,
     'offer' => Icons.bolt_rounded,
     'dispute' => Icons.flag_outlined,
-    'recharge' => Icons.account_balance_wallet_outlined,
     _ => Icons.notifications_none_rounded,
   };
 
@@ -619,7 +658,7 @@ class _EmptyNotifications extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 12,
                 height: 1.4,
-                color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
               ),
             ),
             const SizedBox(height: 12),

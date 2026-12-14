@@ -71,11 +71,12 @@ begin
 
   return jsonb_build_object('ok', true, 'status', r.status, 'recharge_id', r.id);
 end;
-$$;
-
+$$
+;
 revoke all on function public.authorize_recharge_retry(uuid, text, text)
-  from public, anon;
+  from public, anon
+;
 grant execute on function public.authorize_recharge_retry(uuid, text, text)
-  to authenticated, service_role;
-
+  to authenticated, service_role
+;
 notify pgrst, 'reload schema';

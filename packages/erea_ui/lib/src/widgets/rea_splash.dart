@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/rea_colors.dart';
 import 'rea_logo.dart';
 
@@ -99,7 +100,9 @@ class _ReaAnimatedSplashState extends State<ReaAnimatedSplash>
                     center: Alignment.center,
                     radius: 0.85,
                     colors: [
-                      ReaColors.yellow.withValues(alpha: 0.12 * _pulseGlow.value),
+                      ReaColors.yellow.withValues(
+                        alpha: 0.12 * _pulseGlow.value,
+                      ),
                       ReaColors.black.withValues(alpha: 0.0),
                     ],
                   ),
@@ -151,10 +154,7 @@ class _ReaAnimatedSplashState extends State<ReaAnimatedSplash>
                   AnimatedBuilder(
                     animation: _textOpacity,
                     builder: (context, child) {
-                      return Opacity(
-                        opacity: _textOpacity.value,
-                        child: child,
-                      );
+                      return Opacity(opacity: _textOpacity.value, child: child);
                     },
                     child: Column(
                       children: [

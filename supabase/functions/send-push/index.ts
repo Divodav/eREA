@@ -55,6 +55,12 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "invalid_notification" }, 400);
   }
 
+  // Wallet funding and recharge status are handled exclusively in the Pro web
+  // portal. Do not expose those events through mobile push notifications.
+  if (notification.target === "recharge") {
+    return jsonResponse({ sent: 0, failed: 0, skipped: "web_only_recharge" }, 200);
+  }
+
   const serviceAccountJsonBase64 = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON_B64");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -187,7 +193,6 @@ function safeTitle(target: string | null | undefined): string {
     case "order": return "Mise à jour de votre commande";
     case "kyc": return "Mise à jour de votre dossier";
     case "dispute": return "Mise à jour de votre dossier d’assistance";
-    case "recharge": return "Mise à jour de votre wallet";
     case "reviews": return "Nouvel avis reçu";
     case "profile": return "Mise à jour de votre compte";
     default: return "Notification eREA";
@@ -202,7 +207,7 @@ function allowedTarget(
   if ((type === "order" || type === "dispute") && isUuid(id)) {
     return type === "order" ? `/orders/${id}` : `/disputes/${id}`;
   }
-  if (!id && ["profile", "kyc", "reviews", "recharge"].includes(type ?? "")) {
+  if (!id && ["profile", "kyc", "reviews"].includes(type ?? "")) {
     return `/${type}`;
   }
   return null;

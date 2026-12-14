@@ -41,7 +41,8 @@ void main() {
 
     expect(find.text('Paramètres'), findsOneWidget);
     expect(find.text('PRÉFÉRENCES'), findsOneWidget);
-    expect(find.text('Autorisations et notifications'), findsOneWidget);
+    expect(find.text('Activer les notifications'), findsOneWidget);
+    expect(find.text('Autorisations du téléphone'), findsOneWidget);
     expect(find.text('Français'), findsOneWidget);
     expect(find.text('Changer le mot de passe'), findsOneWidget);
     expect(find.text('Conditions et confidentialité'), findsOneWidget);

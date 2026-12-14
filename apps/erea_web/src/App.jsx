@@ -8,6 +8,7 @@ import PrivacyPage from './pages/PrivacyPage';
 import LegalPage from './pages/LegalPage';
 import ContactPage from './pages/ContactPage';
 import DeleteAccountPage from './pages/DeleteAccountPage';
+import ProPortalPage from './pages/ProPortalPage';
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -28,6 +29,9 @@ function ScrollManager() {
 }
 
 export default function App() {
+  const location = useLocation();
+  const isProPortal = location.pathname.startsWith('/espace-pro');
+
   return (
     <div className="flex min-h-screen flex-col bg-erea-paper text-erea-body">
       <a
@@ -37,10 +41,11 @@ export default function App() {
         Aller au contenu
       </a>
       <ScrollManager />
-      <Navbar />
+      {!isProPortal ? <Navbar /> : null}
       <div id="contenu" className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/espace-pro" element={<ProPortalPage />} />
           <Route path="/cgu" element={<CguPage />} />
           <Route path="/conditions" element={<CguPage />} />
           <Route path="/confidentialite" element={<PrivacyPage />} />
@@ -53,7 +58,7 @@ export default function App() {
           <Route path="*" element={<HomePage />} />
         </Routes>
       </div>
-      <Footer />
+      {!isProPortal ? <Footer /> : null}
     </div>
   );
 }

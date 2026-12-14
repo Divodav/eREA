@@ -41,7 +41,12 @@ Widget _page(
 }) {
   final controller = AppController(product, _Repo());
   controller.emit(
-    AppState(ready: true, onboardingSeen: true, notifications: notifications),
+    AppState(
+      ready: true,
+      onboardingSeen: true,
+      notifications: notifications,
+      notificationsLoaded: true,
+    ),
   );
   return BlocProvider.value(
     value: controller,

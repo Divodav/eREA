@@ -71,6 +71,6 @@ begin
 
   return jsonb_build_object('ok', true, 'status', r.status, 'recharge_id', r.id);
 end;
-$$;
-
+$$
+;
 notify pgrst, 'reload schema';

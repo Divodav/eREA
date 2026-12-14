@@ -24,6 +24,7 @@
       "apps/erea_web": {
         "packageJson": {
           "dependencies": [
+            "npm:@supabase/supabase-js@^2.120.0",
             "npm:@vitejs/plugin-react@^4.3.4",
             "npm:autoprefixer@^10.4.20",
             "npm:lucide-react@0.469",

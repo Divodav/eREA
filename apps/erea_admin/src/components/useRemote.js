@@ -16,9 +16,9 @@ export function useRemote(load, deps = [], options = {}) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState(null);
-  const [refreshToken, setRefreshToken] = useState(0);
   const loadRef = useRef(load);
   const requestSequence = useRef(0);
+  const lastAutoRun = useRef(0);
   loadRef.current = load;
   const realtimeKey = Array.isArray(realtime) ? realtime.join(',') : '';
 
@@ -50,15 +50,25 @@ export function useRemote(load, deps = [], options = {}) {
       if (!disposed) run();
     };
 
-    const refreshVisible = () => {
-      if (document.visibilityState === 'visible') safeRun();
+    // Retour sur l'onglet : `focus` et `visibilitychange` arrivent ensemble.
+    // Une seule requête suffit ; on ignore les déclenchements rapprochés.
+    const autoRun = () => {
+      const now = Date.now();
+      if (now - lastAutoRun.current < 3000) return;
+      lastAutoRun.current = now;
+      safeRun();
     };
 
+    const refreshVisible = () => {
+      if (document.visibilityState === 'visible') autoRun();
+    };
+
+    lastAutoRun.current = Date.now();
     safeRun();
     if (pollMs > 0) poll = window.setInterval(refreshVisible, pollMs);
     document.addEventListener('visibilitychange', refreshVisible);
     window.addEventListener('erea:refresh', safeRun);
-    window.addEventListener('focus', safeRun);
+    window.addEventListener('focus', autoRun);
 
     let channel;
     const tables = realtimeKey ? realtimeKey.split(',').filter(Boolean) : [];
@@ -84,14 +94,14 @@ export function useRemote(load, deps = [], options = {}) {
       if (poll) window.clearInterval(poll);
       document.removeEventListener('visibilitychange', refreshVisible);
       window.removeEventListener('erea:refresh', safeRun);
-      window.removeEventListener('focus', safeRun);
+      window.removeEventListener('focus', autoRun);
       if (channel) db.removeChannel(channel);
     };
-  }, [run, pollMs, enabled, realtimeKey, refreshToken]);
+  }, [run, pollMs, enabled, realtimeKey]);
 
-  const reload = useCallback(() => {
-    setRefreshToken((token) => token + 1);
-  }, []);
+  // Relance immédiate, sans recréer l'abonnement temps réel. La promesse se
+  // résout une fois les données à jour : `await reload()` est fiable.
+  const reload = useCallback(() => run(), [run]);
 
   return { data, error, loading, reload, updatedAt };
 }

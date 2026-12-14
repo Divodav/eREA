@@ -43,9 +43,6 @@ Widget _page({
       professional:
           professional ??
           const {'active_currency': 'CDF', 'verification_status': 'approved'},
-      wallets: const [
-        {'currency': 'CDF', 'balance': 12000},
-      ],
       orders: currentOrder == null ? const [] : [currentOrder],
     ),
   );

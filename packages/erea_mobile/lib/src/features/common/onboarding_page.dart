@@ -64,7 +64,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: isDark
-                            ? const Color(0xFFA1A1AA)
+                            ? ReaColors.darkTextMuted
                             : ReaColors.textMuted,
                       ),
                     ),
@@ -150,10 +150,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
           _Slide(
             eyebrow: 'VOTRE ACTIVITÉ',
-            title: 'Un suivi clair, un wallet maîtrisé',
-            body: 'Suivez vos courses, vos commissions et rechargez votre wallet via Mobile Money.',
-            feature: 'Mobile Money · CDF',
-            icon: Icons.account_balance_wallet_rounded,
+            title: 'Un suivi clair de votre activité',
+            body: 'Retrouvez vos demandes, vos prestations et leur progression dans votre espace professionnel.',
+            feature: 'Demandes · Prestations · Historique',
+            icon: Icons.assignment_outlined,
           ),
         ]
       : const [
@@ -304,7 +304,7 @@ class _SlideView extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 14,
               height: 1.5,
-              color: isDark ? const Color(0xFFA1A1AA) : ReaColors.textMuted,
+              color: isDark ? ReaColors.darkTextMuted : ReaColors.textMuted,
             ),
           ),
           const SizedBox(height: 14),
@@ -324,7 +324,7 @@ class _SlideView extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark
-                        ? const Color(0xFFD4D4D8)
+                        ? ReaColors.darkTextSoft
                         : ReaColors.textMuted,
                   ),
                 ),
@@ -352,7 +352,7 @@ class _FallbackVisual extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: isDark
               ? const [Color(0xFF2A2412), Color(0xFF18181B)]
-              : const [Color(0xFFFFF4C2), Color(0xFFF7F4EC)],
+              : const [Color(0xFFFFF4C2), ReaColors.warmSurface],
         ),
       ),
       child: Stack(

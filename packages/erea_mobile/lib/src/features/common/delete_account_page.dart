@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ui.dart';
 
+const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
+
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
 
@@ -41,7 +43,9 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
           title: Text(tr('Confirmer la désactivation')),
           content: Text(
             tr(
-              'Cette action désactive l’accès à votre compte. L’e-mail de connexion et les dossiers liés aux commandes, au wallet, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Vous ne pourrez plus vous connecter à ce compte.',
+              _hideProWalletForPlay
+                  ? 'Cette action désactive l’accès à votre compte. L’e-mail de connexion et les dossiers liés aux commandes, aux transactions, à la vérification du compte et aux litiges restent conservés pour la traçabilité et les obligations applicables. Vous ne pourrez plus vous connecter à ce compte.'
+                  : 'Cette action désactive l’accès à votre compte. L’e-mail de connexion et les dossiers liés aux commandes, au wallet, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Vous ne pourrez plus vous connecter à ce compte.',
             ),
           ),
           actions: [
@@ -98,7 +102,9 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                 Expanded(
                   child: Text(
                     tr(
-                      'La demande désactive votre accès et anonymise le nom, le téléphone et la photo de votre profil. L’e-mail de connexion et les données liées aux commandes, au wallet, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Une commande en cours ou un solde non nul doit être régularisé avant la demande.',
+                      _hideProWalletForPlay
+                          ? 'La demande désactive votre accès et anonymise le nom, le téléphone et la photo de votre profil. L’e-mail de connexion et les données liées aux commandes, aux transactions, à la vérification du compte et aux litiges restent conservés pour la traçabilité et les obligations applicables. Toute commande en cours doit être terminée ou annulée avant la demande.'
+                          : 'La demande désactive votre accès et anonymise le nom, le téléphone et la photo de votre profil. L’e-mail de connexion et les données liées aux commandes, au wallet, au KYC et aux litiges restent conservés pour la traçabilité et les obligations applicables. Une commande en cours ou un solde non nul doit être régularisé avant la demande.',
                     ),
                     style: const TextStyle(fontSize: 13, height: 1.4),
                   ),
