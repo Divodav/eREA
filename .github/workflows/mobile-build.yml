@@ -12,6 +12,15 @@ on:
           - both
           - android
           - ios
+      app_target:
+        description: Application à compiler
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - client
+          - pro
       ios_distribution:
         description: Distribution iOS
         required: true
@@ -36,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [client, pro]
+        app: ${{ fromJSON(inputs.app_target == 'both' && '["client","pro"]' || format('["{0}"]', inputs.app_target)) }}
     env:
       APP_DIR: apps/erea_${{ matrix.app }}
       APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
@@ -91,8 +100,9 @@ jobs:
     runs-on: xcode-27
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        app: [client, pro]
+        app: ${{ fromJSON(inputs.app_target == 'both' && '["client","pro"]' || format('["{0}"]', inputs.app_target)) }}
     env:
       APP_DIR: apps/erea_${{ matrix.app }}
       APP_IDENTIFIER: ${{ matrix.app == 'client' && 'com.erea.client' || 'com.erea.pro' }}
