@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app.dart';
 import '../../client_pages.dart';
 import '../../common_pages.dart';
+import '../../controller.dart';
 import '../../core/audio_service.dart';
 import '../../domain.dart';
 import '../../ui.dart';
@@ -48,6 +50,7 @@ class _OrderPageState extends State<OrderPage> {
   late final OrderController controller;
   Timer? _ticker;
   String? _lastStatus; // pour détecter les changements et jouer les sons
+  bool? _lastArrived;
 
   @override
   void initState() {
@@ -59,7 +62,10 @@ class _OrderPageState extends State<OrderPage> {
     });
     final current = app(context).state.currentOrder;
     if (app(context).product == Product.pro && current?['id'] == widget.id) {
-      unawaited(app(context).perform(() => app(context).watchPosition()));
+      // Prestation en cours : relevés fins pour un suivi fluide côté client.
+      unawaited(
+        app(context).perform(() => app(context).watchPosition(live: true)),
+      );
     }
   }
 
@@ -139,6 +145,22 @@ class _OrderPageState extends State<OrderPage> {
             unawaited(EreaAudioService.play(EreaSound.completed));
             HapticFeedback.mediumImpact();
           }
+          if (professional &&
+              (status == 'completed' || status == 'cancelled')) {
+            unawaited(app(context).relaxPosition());
+          }
+        }
+        // Arrivée du pro : sonnette pour le client.
+        final arrivedNow = order['arrived_at'] != null;
+        if (!professional && _lastArrived == false && arrivedNow) {
+          unawaited(EreaAudioService.play(EreaSound.proArrived));
+          HapticFeedback.mediumImpact();
+        }
+        _lastArrived = arrivedNow;
+        if (_lastStatus != null &&
+            _lastStatus != status &&
+            status == 'cancelled') {
+          unawaited(EreaAudioService.play(EreaSound.cancelled));
         }
         // ignore: prefer_conditional_assignment
         _lastStatus = status;

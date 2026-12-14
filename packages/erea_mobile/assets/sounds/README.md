@@ -1,34 +1,42 @@
 # Sons eREA Mobile
 
-Sons synthétiques **générés automatiquement** via Python (ondes sinusoïdales + enveloppe ADSR).  
-Format WAV 44100 Hz · 16 bits · Mono — aucun droit d'auteur.
+Sons **synthétisés** par `scripts/generate_sounds.py` : timbres de cloche, de marimba et de carillon (synthèse additive, partiels inharmoniques), réverbération légère, limiteur doux. WAV 44,1 kHz · 16 bits · mono, sans droits d'auteur.
 
-## Fichiers présents
+## Sons joués dans l'app (`EreaSound`)
 
-| Fichier | Taille | Déclencheur | Description |
-|---|---|---|---|
-| `confirm.wav` | ~41 Ko | Client confirme | Deux notes ascendantes (C5 → E5) |
-| `new_offer.wav` | ~30 Ko | Pro reçoit offre | Double pulse A5 urgent |
-| `accepted.wav` | ~48 Ko | Pro accepte (client) | Arpège C5-E5-G5 |
-| `countdown.wav` | ~6 Ko | Rebours < 10 s | Tick sec haute fréquence (A6) |
-| `expired.wav` | ~47 Ko | Commande expirée | Notes descendantes E5 → C4 |
-| `completed.wav` | ~62 Ko | Prestation terminée | Fanfare C5-E5-G5-C6 |
+| Fichier | Qui l'entend | Événement |
+|---|---|---|
+| `new_request.wav` | Pro | Nouvelle demande à accepter (marimba insistant, deux fois) |
+| `countdown.wav` | Pro, client | Dernières secondes d'une offre ou d'une recherche |
+| `confirm.wav` | Client | Demande envoyée |
+| `accepted.wav` | Client | Un professionnel a accepté |
+| `pro_arrived.wav` | Client | Le professionnel est arrivé (« ding-dong ») |
+| `completed.wav` | Client, pro | Prestation terminée · compte validé |
+| `cancelled.wav` | Client, pro | Commande annulée par l'autre partie |
+| `expired.wav` | Client | Aucun professionnel n'a répondu |
+| `payment.wav` | Pro | Recharge du wallet réussie |
+| `review.wav` | Pro | Nouvel avis reçu |
+| `notification.wav` | Client, pro | Autre information de compte |
 
-## Régénérer les sons
+Ils sont joués comme des notifications : volume des notifications, mode Ne pas déranger et interrupteur silencieux iOS respectés, et la musique en cours est seulement atténuée. Un même son n'est jamais rejoué dans les 4 s (temps réel, push et écran peuvent signaler le même événement).
+
+## Sons des notifications push (app fermée, Android)
+
+Chaque canal Android a son son, copié dans `apps/erea_{client,pro}/android/app/src/main/res/raw/` :
+
+| Canal | Son | Événements |
+|---|---|---|
+| `erea_requests` | `erea_new_request` | Nouvelle demande (pro) |
+| `erea_arrivals` | `erea_pro_arrived` | Pro arrivé (client) |
+| `erea_order_updates` | `erea_order_update` | Acceptation, fin, annulation |
+| `erea_account` | `erea_notification` | Avis, recharges, compte |
+
+La fonction `send-push` choisit le canal et envoie la clé du son (`data.sound`). Sur iOS, le push garde le son système.
+
+## Régénérer
 
 ```powershell
-python "C:\Users\kango\.gemini\antigravity\brain\7572c5b2-6876-46c0-8e8b-ce16b33e1619\scratch\gen_sounds.py"
+python scripts/generate_sounds.py
 ```
 
-## Remplacer par des sons custom
-
-Déposez vos fichiers WAV (ou MP3) dans ce dossier et mettez à jour `lib/src/core/audio_service.dart` :
-
-```dart
-enum EreaSound {
-  orderConfirmed('confirm.wav'),  // ← changer l'extension si MP3
-  ...
-}
-```
-
-L'app est silencieuse en cas d'erreur — jamais de crash.
+Le chemin d'asset est `packages/erea_mobile/assets/sounds/` : les sons appartiennent au package partagé, pas aux apps.

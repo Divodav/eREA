@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../repository.dart';
+import 'audio_service.dart';
 
 typedef EreaExternalTarget = ({String type, String id});
 
@@ -106,6 +107,79 @@ class EreaDeepLinks {
   ).hasMatch(value);
 }
 
+/// Canal de notification Android d'un type d'événement eREA.
+///
+/// Le son d'un canal est fixé à sa création : chaque événement important a
+/// donc son canal, avec son propre son (fichiers `res/raw/erea_*.wav`
+/// générés par `scripts/generate_sounds.py`). Les identifiants sont partagés
+/// avec la fonction `send-push`.
+class EreaNotificationChannel {
+  final String id;
+  final String name;
+  final String description;
+  final String rawSound;
+  final Importance importance;
+
+  const EreaNotificationChannel(
+    this.id,
+    this.name,
+    this.description,
+    this.rawSound, {
+    this.importance = Importance.high,
+  });
+
+  static const requests = EreaNotificationChannel(
+    'erea_requests',
+    'Nouvelles demandes',
+    'Demandes de prestation à accepter rapidement',
+    'erea_new_request',
+    importance: Importance.max,
+  );
+  static const arrivals = EreaNotificationChannel(
+    'erea_arrivals',
+    'Arrivée du professionnel',
+    'Votre professionnel est arrivé',
+    'erea_pro_arrived',
+    importance: Importance.max,
+  );
+  static const orderUpdates = EreaNotificationChannel(
+    'erea_order_updates',
+    'Suivi de commande',
+    'Acceptation, fin ou annulation de vos commandes',
+    'erea_order_update',
+  );
+  static const account = EreaNotificationChannel(
+    'erea_account',
+    'Compte et paiements',
+    'Avis, recharges et mises à jour de votre compte',
+    'erea_notification',
+    importance: Importance.defaultImportance,
+  );
+
+  static const all = [requests, arrivals, orderUpdates, account];
+
+  /// Canal d'un son eREA (même règle que `send-push`).
+  static EreaNotificationChannel forSound(EreaSound sound) => switch (sound) {
+    EreaSound.newOffer => requests,
+    EreaSound.proArrived => arrivals,
+    EreaSound.offerAccepted ||
+    EreaSound.completed ||
+    EreaSound.cancelled ||
+    EreaSound.expired => orderUpdates,
+    _ => account,
+  };
+
+  AndroidNotificationChannel get android => AndroidNotificationChannel(
+    id,
+    name,
+    description: description,
+    importance: importance,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound(rawSound),
+    enableVibration: true,
+  );
+}
+
 /// FCM registration and notification-tap buffering for both eREA apps.
 class EreaPushNotifications {
   static final StreamController<RemoteMessage> _opened =
@@ -135,16 +209,21 @@ class EreaPushNotifications {
       if (defaultTargetPlatform == TargetPlatform.android) {
         await _initializeAndroidNotifications();
       }
+      // App ouverte : la bannière s'affiche sans le son système, l'app joue
+      // elle-même le son de l'événement (pas de double son).
       await messaging.setForegroundNotificationPresentationOptions(
         alert: true,
         badge: true,
-        sound: true,
+        sound: false,
       );
       _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
         _captureOpened,
       );
       _foregroundSubscription ??= FirebaseMessaging.onMessage.listen((message) {
         _foreground.add(message);
+        if (!(_hideProWalletForPlay && message.data['target'] == 'recharge')) {
+          unawaited(EreaAudioService.play(soundForMessage(message)));
+        }
         if (defaultTargetPlatform == TargetPlatform.android) {
           unawaited(_showAndroidNotification(message));
         }
@@ -207,6 +286,17 @@ class EreaPushNotifications {
         if (message != null) _captureOpened(message);
       },
     );
+    final android = _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    for (final channel in EreaNotificationChannel.all) {
+      try {
+        await android?.createNotificationChannel(channel.android);
+      } catch (_) {
+        // Un canal refusé n'empêche pas les autres ni l'affichage.
+      }
+    }
     _localNotificationsInitialized = true;
   }
 
@@ -219,21 +309,21 @@ class EreaPushNotifications {
 
     final rawId = message.messageId ?? jsonEncode(message.data);
     final id = rawId.hashCode & 0x7fffffff;
+    final channel = EreaNotificationChannel.forSound(soundForMessage(message));
     try {
       await _localNotifications.show(
         id: id,
         title: title.trim().isEmpty ? 'eREA' : title,
         body: body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            'erea_orders',
-            'Notifications eREA',
-            channelDescription:
-                'Commandes et mises à jour de votre compte eREA',
-            importance: Importance.max,
+            channel.id,
+            channel.name,
+            channelDescription: channel.description,
+            importance: channel.importance,
             priority: Priority.high,
-            playSound: true,
-            enableVibration: true,
+            // Le son est déjà joué par l'app (premier plan).
+            silent: true,
           ),
         ),
         payload: jsonEncode(message.toMap()),
@@ -242,6 +332,13 @@ class EreaPushNotifications {
       // An OS-level denial must not interrupt in-app notification handling.
     }
   }
+
+  /// Son d'un push : clé `data.sound` posée par `send-push`, sinon cible.
+  static EreaSound soundForMessage(RemoteMessage message) =>
+      EreaAudioService.soundFor(
+        soundKey: message.data['sound']?.toString(),
+        target: message.data['target']?.toString(),
+      );
 
   static RemoteMessage? _messageFromLocalPayload(String? payload) {
     if (payload == null || payload.isEmpty) return null;

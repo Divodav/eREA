@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'domain.dart';
 import 'repository.dart';
+import 'core/audio_service.dart';
 import 'core/external_navigation.dart';
 
 const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
@@ -29,6 +30,18 @@ class AppController extends Cubit<AppState> {
   Timer? _heartbeat;
   Future<void>? _refreshFuture;
   bool _sendingPosition = false;
+  Position? _pendingPosition;
+  DateTime? _lastPositionSentAt;
+  Timer? _positionFlush;
+  bool _shareClient = false;
+  bool _livePosition = false;
+
+  /// Commande (au salon) pour laquelle le client partage sa position.
+  String? _travelSharingOrder;
+
+  /// Dernière position GPS de cet appareil (affichage instantané de « moi »
+  /// sur les cartes de suivi, sans attendre l'aller-retour serveur).
+  final ValueNotifier<Position?> ownPosition = ValueNotifier<Position?>(null);
   bool? _networkAvailable;
   final Set<String> _notificationLoads = {};
   int _retryAttempt = 0;
@@ -415,7 +428,11 @@ class AppController extends Cubit<AppState> {
         _initializedUser = repository.uid;
         final uid = repository.uid;
         final channel = repository.db.channel('erea:$uid');
-        void listenToOwnRows(String table, String column) {
+        void listenToOwnRows(
+          String table,
+          String column, {
+          void Function(PostgresChangePayload payload)? onChange,
+        }) {
           channel.onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -425,7 +442,10 @@ class AppController extends Cubit<AppState> {
               column: column,
               value: uid,
             ),
-            callback: (_) => unawaited(refresh()),
+            callback: (payload) {
+              onChange?.call(payload);
+              unawaited(refresh());
+            },
           );
         }
 
@@ -433,7 +453,16 @@ class AppController extends Cubit<AppState> {
           'orders',
           product == Product.pro ? 'pro_id' : 'client_id',
         );
-        listenToOwnRows('notifications', 'user_id');
+        // Chaque notification qui arrive joue le son de son événement.
+        listenToOwnRows(
+          'notifications',
+          'user_id',
+          onChange: (payload) {
+            if (payload.eventType == PostgresChangeEvent.insert) {
+              playNotificationSound(payload.newRecord);
+            }
+          },
+        );
         if (product == Product.pro) {
           listenToOwnRows('pro_profiles', 'id');
           if (!_hideProWalletForPlay) {
@@ -535,7 +564,9 @@ class AppController extends Cubit<AppState> {
       );
       if (resumeProPresence) {
         unawaited(
-          watchPosition().catchError((Object error) {
+          watchPosition(
+            live: professional?['is_in_service'] == true,
+          ).catchError((Object error) {
             if (!isClosed) emit(state.copy(error: friendlyError(error)));
           }),
         );
@@ -545,7 +576,7 @@ class AppController extends Cubit<AppState> {
       if (offers.isNotEmpty && _alertedOffer != offers.first['id']) {
         _alertedOffer = offers.first['id'];
         unawaited(HapticFeedback.heavyImpact());
-        unawaited(SystemSound.play(SystemSoundType.alert));
+        unawaited(EreaAudioService.play(EreaSound.newOffer));
       }
     } catch (e) {
       final hadProfile = state.profile != null;
@@ -558,6 +589,21 @@ class AppController extends Cubit<AppState> {
       );
       _scheduleNextRefresh(error: e);
     }
+  }
+
+  /// Son d'une notification reçue pendant que l'app est ouverte.
+  void playNotificationSound(Map<String, dynamic> row) {
+    if (isClosed || row.isEmpty || row['read_at'] != null) return;
+    // Mêmes règles que la liste : la version Pro n'expose pas les recharges.
+    if (product == Product.pro && row['target'] == 'recharge') return;
+    unawaited(
+      EreaAudioService.play(
+        EreaAudioService.soundFor(
+          title: row['title']?.toString(),
+          target: row['target']?.toString(),
+        ),
+      ),
+    );
   }
 
   Future<void> _refreshNotifications(String userId) async {
@@ -601,57 +647,59 @@ class AppController extends Cubit<AppState> {
     ).timeout(const Duration(seconds: 15));
   }
 
-  Future<void> watchPosition({bool shareClient = false}) async {
+  /// Publie la position de l'appareil via `heartbeat`.
+  ///
+  /// [live] : prestation en cours (pro en route, client qui se rend au
+  /// salon) — relevés fins et fréquents pour un suivi fluide sur la carte de
+  /// l'autre partie. Sinon, présence du pro : relevés espacés.
+  Future<void> watchPosition({
+    bool shareClient = false,
+    bool live = false,
+  }) async {
     final initial = await position();
     await stopPosition();
-    Future<void> send(Position p) async {
-      if (_sendingPosition ||
-          isClosed ||
-          repository.db.auth.currentUser == null)
-        return;
-      _sendingPosition = true;
-      try {
-        await repository.rpc('heartbeat', {
-          'p_lat': p.latitude,
-          'p_lng': p.longitude,
-          'p_share_client': shareClient,
-        });
-      } catch (e) {
-        if (!isClosed) {
-          emit(
-            state.copy(offline: isConnectivityError(e) ? true : state.offline),
-          );
-        }
-      } finally {
-        _sendingPosition = false;
-      }
+    _shareClient = shareClient;
+    _livePosition = live || shareClient;
+    void send(Position p) {
+      if (isClosed) return;
+      ownPosition.value = p;
+      _pendingPosition = p;
+      _schedulePositionFlush();
     }
 
-    await send(initial);
-    // Request a fresh fix even when the professional remains stationary.
-    _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) async {
-      try {
-        await send(await position());
-      } catch (e) {
-        if (!isClosed) {
-          emit(
-            state.copy(offline: isConnectivityError(e) ? true : state.offline),
-          );
+    send(initial);
+    // Relevé frais même à l'arrêt : la présence et la fraîcheur restent vraies.
+    _heartbeat = Timer.periodic(
+      Duration(seconds: _livePosition ? 15 : 30),
+      (_) async {
+        try {
+          send(await position());
+        } catch (e) {
+          if (!isClosed) {
+            emit(
+              state.copy(
+                offline: isConnectivityError(e) ? true : state.offline,
+              ),
+            );
+          }
+          // A missing location fix is not a manual offline action. Keep
+          // retrying; the server expires presence only after the grace period.
         }
-        // A missing location fix is not a manual offline action. Keep retrying;
-        // the server expires presence only after the heartbeat grace period.
-      }
-    });
+      },
+    );
     _location =
         Geolocator.getPositionStream(
           locationSettings: AndroidSettings(
-            accuracy: LocationAccuracy.high,
-            distanceFilter: 20,
-            intervalDuration: const Duration(seconds: 20),
+            accuracy: _livePosition
+                ? LocationAccuracy.bestForNavigation
+                : LocationAccuracy.high,
+            distanceFilter: _livePosition ? 5 : 20,
+            intervalDuration: Duration(seconds: _livePosition ? 3 : 20),
             foregroundNotificationConfig: product == Product.pro
                 ? const ForegroundNotificationConfig(
                     notificationTitle: 'eREA Pro · Localisation active',
-                    notificationText: 'Votre position est partagée pendant votre disponibilité.',
+                    notificationText:
+                        'Votre position est partagée pendant votre disponibilité.',
                     enableWakeLock: true,
                   )
                 : null,
@@ -670,11 +718,101 @@ class AppController extends Cubit<AppState> {
         );
   }
 
+  /// Envoie le dernier relevé en respectant un écart minimal entre deux
+  /// appels (2 s en prestation, 5 s en présence).
+  void _schedulePositionFlush() {
+    if (_positionFlush?.isActive ?? false) return;
+    final minGap = _livePosition
+        ? const Duration(seconds: 2)
+        : const Duration(seconds: 5);
+    final last = _lastPositionSentAt;
+    final wait = last == null
+        ? Duration.zero
+        : minGap - DateTime.now().difference(last);
+    _positionFlush = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => unawaited(_flushPosition()),
+    );
+  }
+
+  Future<void> _flushPosition() async {
+    final p = _pendingPosition;
+    if (p == null ||
+        _sendingPosition ||
+        isClosed ||
+        repository.db.auth.currentUser == null) {
+      return;
+    }
+    _pendingPosition = null;
+    _sendingPosition = true;
+    _lastPositionSentAt = DateTime.now();
+    try {
+      await repository.rpc('heartbeat', {
+        'p_lat': p.latitude,
+        'p_lng': p.longitude,
+        'p_share_client': _shareClient,
+      });
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copy(offline: isConnectivityError(e) ? true : state.offline));
+      }
+    } finally {
+      _sendingPosition = false;
+    }
+    // Un relevé arrivé pendant l'envoi part juste après : jamais perdu.
+    if (_pendingPosition != null) _schedulePositionFlush();
+  }
+
   Future<void> stopPosition() async {
     _heartbeat?.cancel();
     _heartbeat = null;
+    _positionFlush?.cancel();
+    _positionFlush = null;
+    _pendingPosition = null;
     await _location?.cancel();
     _location = null;
+  }
+
+  /// Le pro termine sa prestation : retour au rythme de présence.
+  Future<void> relaxPosition() async {
+    if (product != Product.pro || !_livePosition) return;
+    if (state.professional?['is_live'] == true) {
+      await watchPosition();
+    } else {
+      await stopPosition();
+      _livePosition = false;
+    }
+  }
+
+  /// Client qui se rend au salon : sa position est partagée avec le pro
+  /// tant que la commande est acceptée, puis le partage s'arrête.
+  void syncClientTravel(Json? order) {
+    if (product != Product.client || isClosed) return;
+    final id = order?['id']?.toString();
+    final travels =
+        order?['travel_option'] == 'client_moves' &&
+        order?['status'] == 'accepted';
+    if (travels && id != null) {
+      if (_travelSharingOrder == id) return;
+      _travelSharingOrder = id;
+      unawaited(
+        watchPosition(shareClient: true, live: true).catchError((Object e) {
+          // Sans permission de localisation, le suivi continue côté pro
+          // (simple absence du repère client) : aucune erreur bloquante.
+          debugPrint('[Travel] Client position unavailable: ${e.runtimeType}');
+        }),
+      );
+      return;
+    }
+    final sharing = _travelSharingOrder;
+    if (sharing == null) return;
+    // Une vue en retard (commande encore « pending ») n'arrête rien.
+    if (order != null && id == sharing && order['status'] == 'pending') return;
+    if (order != null && id != sharing) return;
+    _travelSharingOrder = null;
+    _shareClient = false;
+    _livePosition = false;
+    unawaited(stopPosition());
   }
 
   void recovered() => emit(state.copy(recovering: false));
@@ -692,12 +830,16 @@ class AppController extends Cubit<AppState> {
     await _auth?.cancel();
     await _connectivity?.cancel();
     _stopWatch();
+    ownPosition.dispose();
     return super.close();
   }
 
   @override
   void emit(AppState state) {
-    if (!isClosed) super.emit(state);
+    if (isClosed) return;
+    super.emit(state);
+    // Client au salon : le partage suit la commande, quel que soit l'écran.
+    if (product == Product.client) syncClientTravel(state.currentOrder);
   }
 }
 

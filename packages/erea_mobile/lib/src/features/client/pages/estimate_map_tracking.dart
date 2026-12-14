@@ -156,6 +156,12 @@ class _TrackingView extends StatelessWidget {
       subtitle = 'Profitez de votre moment. Paiement en espèces à la fin.';
       icon = Icons.auto_awesome_rounded;
       color = ReaColors.black;
+    } else if (order?['travel_option'] == 'client_moves') {
+      title = 'Rendez-vous au salon';
+      subtitle =
+          'Votre position est partagée avec le professionnel pendant le trajet.';
+      icon = Icons.storefront_rounded;
+      color = ReaColors.info;
     } else {
       title = 'Votre professionnel est en route !';
       subtitle = 'Suivez-le en direct sur la carte.';

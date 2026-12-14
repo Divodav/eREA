@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sons des canaux de notification : référencés par leur nom depuis Dart,
+     ils doivent survivre au rétrécissement des ressources. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/erea_new_request,@raw/erea_order_update,@raw/erea_pro_arrived,@raw/erea_notification" />

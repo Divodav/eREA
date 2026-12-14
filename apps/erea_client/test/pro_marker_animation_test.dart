@@ -12,11 +12,12 @@ import 'support/fake_supabase.dart';
 
 /// Dépôt minimal pour l'écran de suivi : commande acceptée + position du pro.
 class _TrackingRepository extends EreaRepository {
-  _TrackingRepository({required this.order, this.location})
+  _TrackingRepository({required this.order, this.location, this.salon})
     : super(FakeRealtimeSupabase());
 
   Json order;
   Json? location;
+  Json? salon;
 
   @override
   Future<List<Json>> rows(
@@ -29,6 +30,7 @@ class _TrackingRepository extends EreaRepository {
     if (table == 'order_locations') {
       return location == null ? const [] : [location!];
     }
+    if (table == 'salons') return salon == null ? const [] : [salon!];
     return const [];
   }
 
@@ -71,8 +73,11 @@ Json _location(double lat, double lng) => {
   'pro_lng': lng,
 };
 
-Widget _page(_TrackingRepository repository) {
-  final controller = AppController(Product.client, repository);
+Widget _page(
+  _TrackingRepository repository, {
+  Product product = Product.client,
+}) {
+  final controller = AppController(product, repository);
   controller.emit(const AppState(ready: true, onboardingSeen: true));
   return BlocProvider.value(
     value: controller,
@@ -154,6 +159,59 @@ void main() {
     // La reprise part de la position courante, donc reste au-dessus de -4.3600.
     expect(restarted.lat, greaterThan(-4.3600));
     expect(restarted.lat, lessThan(-4.3200));
+
+    await _unmount(tester);
+  });
+
+  testWidgets('salon : le pro voit le client se déplacer vers lui', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Json clientAt(double lat, double lng, String at) => {
+      ..._location(-4.3250, 15.3220),
+      'client_lat': lat,
+      'client_lng': lng,
+      'client_updated_at': at,
+      'client_sharing': true,
+    };
+
+    final repo = _TrackingRepository(
+      order: {
+        ..._order(),
+        'travel_option': 'client_moves',
+        'salon_id': 'salon-1',
+      },
+      location: clientAt(-4.3400, 15.3000, '2026-12-14T10:00:00Z'),
+      salon: {'id': 'salon-1', 'name': 'Salon Gombe', 'lat': -4.3250, 'lng': 15.3220},
+    );
+
+    await tester.pumpWidget(_page(repo, product: Product.pro));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final map = tester.widget<EreaMap>(find.byType(EreaMap));
+    // Rendez-vous = le salon ; repère suivi = le client.
+    expect(map.lat, closeTo(-4.3250, 1e-6));
+    expect(map.otherLat, closeTo(-4.3400, 1e-6));
+    expect(map.otherLabel, 'Client');
+
+    // Nouveau relevé 3 s plus tard (poll de secours des positions : 8 s).
+    repo.location = clientAt(-4.3300, 15.3100, '2026-12-14T10:00:03Z');
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1400));
+    final mid = _proMarker(tester);
+    expect(mid.lat, greaterThan(-4.3400));
+    expect(mid.lat, lessThan(-4.3300));
+
+    await tester.pump(const Duration(seconds: 2));
+    final settled = _proMarker(tester);
+    expect(settled.lat, closeTo(-4.3300, 1e-6));
+    expect(settled.lng, closeTo(15.3100, 1e-6));
 
     await _unmount(tester);
   });

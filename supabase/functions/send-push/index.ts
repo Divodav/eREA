@@ -140,6 +140,7 @@ async function sendNotification(
 ): Promise<boolean> {
   const target = allowedTarget(record.target, record.target_id);
   const link = target === null ? "" : `https://erea-app.com${target}`;
+  const sound = soundKey(record);
   const message = {
     token,
     // Keep private reasons and order details out of lock-screen previews.
@@ -152,10 +153,13 @@ async function sendNotification(
       target: record.target ?? "",
       target_id: record.target_id ?? "",
       deep_link_url: link,
+      // Clé du son eREA joué par l'app ouverte (jamais affichée).
+      sound,
     },
     android: {
       priority: "HIGH",
-      notification: { channel_id: "erea_orders" },
+      // Le canal porte le son de l'événement (app fermée).
+      notification: { channel_id: androidChannel(sound) },
     },
     apns: { payload: { aps: { sound: "default" } } },
   };
@@ -186,6 +190,39 @@ async function sendNotification(
     }
   }
   return false;
+}
+
+/** Son de l'événement, d'après le titre posé par la base (`app_private.notify`). */
+export function soundKey(record: Pick<NotificationRecord, "title" | "target">): string {
+  switch ((record.title ?? "").trim()) {
+    case "Nouvelle demande": return "new_request";
+    case "Prestataire trouvé": return "accepted";
+    case "Votre prestataire est arrivé": return "pro_arrived";
+    case "Prestation terminée":
+    case "Compte validé": return "completed";
+    case "Commande annulée": return "cancelled";
+    case "Nouvel avis": return "review";
+    case "Recharge réussie": return "payment";
+  }
+  switch (record.target) {
+    case "offer": return "new_request";
+    case "reviews": return "review";
+    case "recharge": return "payment";
+    default: return "notification";
+  }
+}
+
+/** Canaux créés par les apps (`EreaNotificationChannel`), un son chacun. */
+export function androidChannel(sound: string): string {
+  switch (sound) {
+    case "new_request": return "erea_requests";
+    case "pro_arrived": return "erea_arrivals";
+    case "accepted":
+    case "completed":
+    case "cancelled":
+    case "expired": return "erea_order_updates";
+    default: return "erea_account";
+  }
 }
 
 function safeTitle(target: string | null | undefined): string {

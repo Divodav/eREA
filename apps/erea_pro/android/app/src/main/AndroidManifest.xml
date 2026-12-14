@@ -20,7 +20,7 @@
             android:value="${googleMapsKey}" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="erea_orders" />
+            android:value="erea_requests" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification" />

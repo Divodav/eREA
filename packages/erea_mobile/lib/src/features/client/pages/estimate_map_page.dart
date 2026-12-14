@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app.dart';
@@ -146,11 +148,16 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   Timer? _pulseTimer;
   bool _pulseDim = false;
 
-  /// Déplacement continu du pro pendant le suivi (pas de saut).
-  late final AnimationController _proMove;
-  LatLng? _proFrom;
-  LatLng? _proTo;
+  /// Suivi en direct : le pro (et le client s'il se rend au salon)
+  /// glissent d'un relevé à l'autre, avec cap, trace et ligne d'approche.
+  late final LiveTrackingScene _live;
   bool _trackingFramed = false;
+  RealtimeChannel? _locationChannel;
+  AppController? _appController;
+
+  /// Dernier geste du client sur la carte pendant le suivi : la caméra
+  /// cesse de suivre un moment pour le laisser explorer.
+  DateTime? _userMovedAt;
 
   // ── Animation d'entrée des cartes pro ─────────────────────────────────────
   late final AnimationController _proCardsAnim;
@@ -160,7 +167,6 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   Json? _salon;
   String? _proAvatarUrl;
   String _proInitial = '';
-  BitmapDescriptor? _proLiveMarker;
   bool _proIdentityLoading = false;
   bool _proIdentityLoaded = false;
 
@@ -183,10 +189,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    _proMove = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
+    _live = LiveTrackingScene(vsync: this);
+    _appController = app(context);
+    _appController!.ownPosition.addListener(_syncLive);
 
     // Reprise d'un suivi existant : on reste sur la carte.
     final resumeId = widget.orderId;
@@ -224,7 +229,13 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     _adjustDebounce?.cancel();
     _pulseTimer?.cancel();
     _proCardsAnim.dispose();
-    _proMove.dispose();
+    _appController?.ownPosition.removeListener(_syncLive);
+    final channel = _locationChannel;
+    _locationChannel = null;
+    if (channel != null) {
+      unawaited(_appController!.repository.db.removeChannel(channel));
+    }
+    _live.dispose();
     super.dispose();
   }
 
@@ -325,6 +336,9 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       _center != null;
 
   void _onCameraMoveStarted() {
+    if (!_programmaticMove && _phase == _Phase.tracking) {
+      _userMovedAt = DateTime.now();
+    }
     if (_programmaticMove || !_canAdjust) return;
     _adjustDebounce?.cancel();
     if (!_userMoving) {
@@ -443,30 +457,11 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     );
   }
 
-  /// Cadre le client et le pro ensemble (pro trouvé, bouton Recentrer).
+  /// Cadre le rendez-vous et les deux parties (pro trouvé, Recentrer).
   void _frameTracking() {
-    final client = _clientPoint;
-    final pro = _proTo;
-    if (client == null && pro == null) return;
-    if (client == null || pro == null) {
-      unawaited(_moveCamera(CameraUpdate.newLatLngZoom((client ?? pro)!, 15)));
-      return;
-    }
-    final dLat = math.max((client.latitude - pro.latitude).abs(), 0.003);
-    final dLng = math.max((client.longitude - pro.longitude).abs(), 0.003);
-    final midLat = (client.latitude + pro.latitude) / 2;
-    final midLng = (client.longitude + pro.longitude) / 2;
-    unawaited(
-      _moveCamera(
-        CameraUpdate.newLatLngBounds(
-          LatLngBounds(
-            southwest: LatLng(midLat - dLat * 0.65, midLng - dLng * 0.65),
-            northeast: LatLng(midLat + dLat * 0.65, midLng + dLng * 0.65),
-          ),
-          64,
-        ),
-      ),
-    );
+    _userMovedAt = null;
+    final update = liveFrameUpdate(_live.framePoints(), padding: 64);
+    if (update != null) unawaited(_moveCamera(update));
   }
 
   /// Lieu de la prestation pendant le suivi (domicile ou salon).
@@ -483,16 +478,94 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     return _center;
   }
 
-  /// Position affichée du pro (interpolée entre deux relevés).
-  LatLng? get _proRendered {
-    final to = _proTo;
-    final from = _proFrom;
-    if (to == null) return null;
-    if (from == null || !_proMove.isAnimating) return to;
-    final t = Curves.easeInOut.transform(_proMove.value);
-    return LatLng(
-      from.latitude + (to.latitude - from.latitude) * t,
-      from.longitude + (to.longitude - from.longitude) * t,
+  /// Positions connues → scène animée. Le client qui se rend au salon se
+  /// voit bouger grâce au GPS du téléphone, sans attendre le serveur.
+  void _syncLive() {
+    if (!mounted) return;
+    final order = _dispatchOrder;
+    if (order == null || _phase != _Phase.tracking) return;
+    final positions = LiveOrderPositions.of(
+      order: order,
+      location: _proLocation,
+      salon: _salon,
+    );
+    final travels = LiveOrderPositions.clientTravels(order);
+    var me = positions.client;
+    var meAt = positions.clientAt;
+    final own = _appController?.ownPosition.value;
+    if (travels &&
+        own != null &&
+        DateTime.now().difference(own.timestamp).abs() <
+            const Duration(seconds: 30)) {
+      me = LatLng(own.latitude, own.longitude);
+      meAt = own.timestamp.toUtc();
+    }
+    _live.update(
+      destination: positions.destination ?? _clientPoint,
+      me: travels ? me : null,
+      meAt: meAt,
+      other: positions.pro,
+      otherAt: positions.proAt,
+    );
+    if (!_trackingFramed && _live.framePoints().length > 1) {
+      // Pro trouvé : rendez-vous et parties cadrés ensemble, une fois.
+      _trackingFramed = true;
+      _frameTracking();
+    } else {
+      unawaited(_keepLiveInView());
+    }
+  }
+
+  /// La caméra suit les repères qui approchent du bord, sauf si le client
+  /// vient de manipuler la carte.
+  Future<void> _keepLiveInView() async {
+    final moved = _userMovedAt;
+    if (moved != null &&
+        DateTime.now().difference(moved) < const Duration(seconds: 12)) {
+      return;
+    }
+    final points = _live.framePoints();
+    if (points.isEmpty) return;
+    try {
+      final region = await _mapController?.getVisibleRegion();
+      if (!mounted || region == null || liveAllVisible(region, points)) return;
+      _frameTracking();
+    } catch (_) {}
+  }
+
+  void _applyLiveStyles() {
+    if (!_mapsEnabled) return;
+    final controller = _appController;
+    if (controller == null) return;
+    String firstName(Object? name) =>
+        '${name ?? ''}'.trim().split(RegExp(r'\s+')).first;
+    final profile = controller.state.profile;
+    final ownPath = '${profile?['avatar_path'] ?? ''}'.trim();
+    final me = LivePeerStyle(
+      label: tr('Vous'),
+      color: liveMeColor,
+      avatarUrl: ownPath.isEmpty ? null : controller.repository.avatar(ownPath),
+      initial: firstName(profile?['full_name']),
+    );
+    final proName = firstName(_proContact?['full_name']);
+    final pro = LivePeerStyle(
+      label: proName.isEmpty ? tr('Professionnel') : proName,
+      color: liveOtherColor,
+      avatarUrl: _proAvatarUrl,
+      initial: proName.isEmpty ? _proInitial : proName,
+    );
+    final salonName = '${_salon?['name'] ?? ''}'.trim();
+    _live.setStyles(
+      me: me,
+      other: pro,
+      destination: _dispatchOrder?['travel_option'] == 'client_moves'
+          ? LivePeerStyle(
+              label: salonName.isEmpty ? tr('Salon') : salonName,
+              color: ReaColors.black,
+              icon: Icons.storefront_rounded,
+            )
+          : me,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
     );
   }
 
@@ -824,6 +897,14 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         setState(() => _phase = _Phase.tracking);
       }
 
+      // Le pro signale son arrivée : sonnette côté client.
+      if (previousStatus != null &&
+          _dispatchOrder?['arrived_at'] == null &&
+          order['arrived_at'] != null) {
+        unawaited(EreaAudioService.play(EreaSound.proArrived));
+        HapticFeedback.mediumImpact();
+      }
+
       // Transition vers completed
       if (newStatus == 'completed' && previousStatus != 'completed') {
         unawaited(EreaAudioService.play(EreaSound.completed));
@@ -833,7 +914,15 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       // Commande annulée (délai dépassé ou aucun pro disponible) —
       // arrêter le polling et prévenir le client.
       if (newStatus == 'cancelled' && previousStatus != 'cancelled') {
-        unawaited(EreaAudioService.play(EreaSound.expired));
+        // Recherche sans réponse → « expirée » ; annulation après
+        // acceptation → son d'annulation.
+        unawaited(
+          EreaAudioService.play(
+            previousStatus == 'accepted' || previousStatus == 'in_progress'
+                ? EreaSound.cancelled
+                : EreaSound.expired,
+          ),
+        );
         _dispatchPollTimer?.cancel();
       }
 
@@ -848,6 +937,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       }
 
       setState(() => _dispatchOrder = order);
+      // Au salon : le téléphone du client partage sa position dès l'acceptation.
+      app(context).syncClientTravel(order);
 
       // Contact + avatar du pro (une seule fois) et salle pour l'itinéraire.
       if (isTrackingStatus) {
@@ -855,9 +946,12 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         unawaited(_loadSalon(order));
       }
 
-      // Charger la position du pro si commande acceptée
+      // Positions en temps réel tant que la prestation est active.
       if (newStatus == 'accepted' || newStatus == 'in_progress') {
+        _subscribeLocations(orderId);
         unawaited(_loadProLocation(orderId));
+      } else {
+        _syncLive();
       }
     } catch (error) {
       // The previous order state stays visible; the next poll retries.
@@ -882,48 +976,22 @@ class _EstimateMapPageState extends State<EstimateMapPage>
         );
       }
 
-      final proId = order['pro_id']?.toString();
-      if (proId != null && proId.isNotEmpty) {
-        try {
-          final rows = await app(context).repository
-              .rows('profiles', field: 'id', value: proId, limit: 1);
-          if (mounted && rows.isNotEmpty) {
-            final profile = rows.first;
-            final name =
-                (profile['full_name'] ?? _proContact?['full_name'] ?? '')
-                    .toString()
-                    .trim();
-            setState(() {
-              _proAvatarUrl = profile['avatar_url']?.toString();
-              _proInitial = name.isEmpty ? '' : name[0].toUpperCase();
-            });
-          }
-        } catch (error) {
-          debugPrint(
-            '[EstimateMap] Pro profile unavailable: ${error.runtimeType}',
-          );
-        }
+      final contact = _proContact;
+      final name = '${contact?['full_name'] ?? ''}'.trim();
+      final avatarPath = '${contact?['avatar_path'] ?? ''}'.trim();
+      if (mounted) {
+        setState(() {
+          _proAvatarUrl = avatarPath.isEmpty
+              ? null
+              : app(context).repository.avatar(avatarPath);
+          _proInitial = name.isEmpty ? '' : name[0].toUpperCase();
+        });
       }
 
-      await _buildProLiveMarker();
+      _applyLiveStyles();
       _proIdentityLoaded = true;
     } finally {
       _proIdentityLoading = false;
-    }
-  }
-
-  /// Construit le marqueur avatar de la position live du pro.
-  Future<void> _buildProLiveMarker() async {
-    try {
-      final marker = await buildProAvatarMarker(
-        avatarUrl: _proAvatarUrl,
-        fallbackInitial: _proInitial,
-        isOnline: true,
-        size: 30,
-      );
-      if (mounted) setState(() => _proLiveMarker = marker);
-    } catch (error) {
-      debugPrint('[EstimateMap] Pro marker unavailable: ${error.runtimeType}');
     }
   }
 
@@ -935,11 +1003,43 @@ class _EstimateMapPageState extends State<EstimateMapPage>
     try {
       final rows = await app(context).repository
           .rows('salons', field: 'id', value: salonId, limit: 1);
-      if (mounted && rows.isNotEmpty) setState(() => _salon = rows.first);
+      if (mounted && rows.isNotEmpty) {
+        setState(() => _salon = rows.first);
+        _applyLiveStyles();
+        _syncLive();
+      }
     } catch (error) {
       debugPrint(
         '[EstimateMap] Salon details unavailable: ${error.runtimeType}',
       );
+    }
+  }
+
+  /// Abonnement temps réel aux positions de la commande (pro et client).
+  void _subscribeLocations(String orderId) {
+    if (_locationChannel != null) return;
+    try {
+      _locationChannel = app(context).repository.db
+          .channel('order-live:$orderId')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'order_locations',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'order_id',
+              value: orderId,
+            ),
+            callback: (payload) {
+              final row = payload.newRecord;
+              if (!mounted || row.isEmpty) return;
+              _applyLocation(Json.from({...?_proLocation, ...row}));
+            },
+          )
+          .subscribe();
+    } catch (error) {
+      // Le polling (6 s) reste le filet de sécurité.
+      debugPrint('[EstimateMap] Live channel unavailable: ${error.runtimeType}');
     }
   }
 
@@ -948,38 +1048,18 @@ class _EstimateMapPageState extends State<EstimateMapPage>
       final locations = await app(context).repository
           .rows('order_locations', field: 'order_id', value: orderId, limit: 1);
       if (!mounted || locations.isEmpty) return;
-      final proLat = (locations.first['pro_lat'] as num?)?.toDouble();
-      final proLng = (locations.first['pro_lng'] as num?)?.toDouble();
-      final next = proLat == null || proLng == null
-          ? null
-          : LatLng(proLat, proLng);
-      final moved = next != null && next != _proTo;
-      setState(() {
-        _proLocation = locations.first;
-        if (moved) {
-          // Le pro glisse depuis sa position affichée vers la nouvelle.
-          _proFrom = _proRendered ?? next;
-          _proTo = next;
-        }
-      });
-      if (moved) _proMove.forward(from: 0);
-
-      if (!_trackingFramed) {
-        // Pro trouvé : client et pro cadrés ensemble, une seule fois.
-        _trackingFramed = true;
-        _frameTracking();
-      } else if (next != null) {
-        // Ensuite la caméra ne bouge que si le pro sort de l'écran.
-        final region = await _mapController?.getVisibleRegion();
-        if (mounted && region != null && !region.contains(next)) {
-          _frameTracking();
-        }
-      }
+      _applyLocation(locations.first);
     } catch (error) {
       debugPrint(
         '[EstimateMap] Pro location unavailable: ${error.runtimeType}',
       );
     }
+  }
+
+  void _applyLocation(Json location) {
+    if (!mounted) return;
+    setState(() => _proLocation = location);
+    _syncLive();
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1174,32 +1254,8 @@ class _EstimateMapPageState extends State<EstimateMapPage>
   // ─────────────────────────────────────────────────────────────────────────
 
   Set<Marker> get _markers {
-    // Suivi : le lieu de la prestation et le pro (position interpolée).
-    if (_phase == _Phase.tracking) {
-      final client = _clientPoint;
-      final pro = _proRendered;
-      final completed = _dispatchOrder?['status'] == 'completed';
-      return {
-        if (client != null)
-          Marker(
-            markerId: const MarkerId('client'),
-            position: client,
-            icon: BitmapDescriptor.defaultMarkerWithHue(45),
-          ),
-        if (pro != null && !completed)
-          Marker(
-            markerId: const MarkerId('pro-live'),
-            position: pro,
-            anchor: const Offset(0.5, 0.5),
-            zIndexInt: 2,
-            icon:
-                _proLiveMarker ??
-                BitmapDescriptor.defaultMarkerWithHue(
-                  BitmapDescriptor.hueAzure,
-                ),
-          ),
-      };
-    }
+    // Suivi : rendez-vous, pro et (au salon) client, positions interpolées.
+    if (_phase == _Phase.tracking) return _live.markers();
 
     if (_home) {
       // Uniquement les marqueurs dont l'avatar est prêt. Pendant la recherche
@@ -1281,7 +1337,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
               curve: Curves.easeOut,
               child: _mapsEnabled
                   ? AnimatedBuilder(
-                      animation: _proMove,
+                      animation: _live,
                       builder: (context, _) => GoogleMap(
                         initialCameraPosition: CameraPosition(
                           target: center,
@@ -1325,6 +1381,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
                         scrollGesturesEnabled: _canAdjust || tracking,
                         zoomGesturesEnabled: _canAdjust || tracking,
                         markers: _markers,
+                        polylines: tracking ? _live.polylines() : const {},
                       ),
                     )
                   : const _FallbackMap(),
@@ -1388,6 +1445,40 @@ class _EstimateMapPageState extends State<EstimateMapPage>
                       tooltip: 'Revenir à ma position GPS',
                       onPressed: _locationBusy ? null : _backToGps,
                     ),
+            ),
+
+          // ── Fraîcheur de la position suivie ────────────────────────────
+          if (tracking &&
+              _dispatchOrder?['status'] != 'completed' &&
+              (_live.other.hasPoint || _live.me.hasPoint))
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 86,
+              left: 16,
+              right: 76,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: AnimatedBuilder(
+                  animation: _live,
+                  builder: (context, _) {
+                    // Au salon, le client suit d'abord son propre trajet.
+                    final mine =
+                        _live.me.hasPoint &&
+                        _dispatchOrder?['travel_option'] == 'client_moves';
+                    final mover = mine ? _live.me : _live.other;
+                    final target = mover.target;
+                    final destination = _live.destination;
+                    return LiveStatusChip(
+                      who: tr(mine ? 'de votre téléphone' : 'du professionnel'),
+                      updatedAt: mine
+                          ? _live.meUpdatedAt
+                          : _live.otherUpdatedAt,
+                      distanceMeters: target == null || destination == null
+                          ? null
+                          : liveMetersBetween(target, destination),
+                    );
+                  },
+                ),
+              ),
             ),
 
           // ── Panneau flottant (sa hauteur s'anime, la carte ne bouge pas) ─

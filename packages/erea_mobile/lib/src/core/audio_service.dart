@@ -1,57 +1,194 @@
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
-/// Service audio centralisé eREA.
-/// Gère la lecture des sons de notifications à chaque événement métier.
-/// Silencieux en cas d'erreur (mode silencieux, fichier absent, etc.).
+/// Service audio centralisé eREA : un son par événement métier.
+///
+/// - Les sons vivent dans le package `erea_mobile` : ils sont embarqués sous
+///   `packages/erea_mobile/assets/sounds/` (et non `assets/sounds/`).
+/// - Ils sont joués comme des notifications : volume « notifications »,
+///   mode Ne pas déranger et interrupteur silencieux iOS respectés, et la
+///   musique de l'utilisateur est seulement atténuée, pas coupée.
+/// - Un même son déclenché plusieurs fois de suite (temps réel, push,
+///   changement d'écran) n'est joué qu'une fois.
+/// - Silencieux en cas d'erreur : jamais d'exception.
 class EreaAudioService {
   EreaAudioService._();
 
-  static final AudioPlayer _player = AudioPlayer();
+  static const _soundsPrefix = 'packages/erea_mobile/assets/sounds/';
+
+  /// Fenêtre pendant laquelle un même son n'est pas rejoué.
+  static const dedupeWindow = Duration(seconds: 4);
+
+  static Future<AudioPlayer>? _main;
+  static Future<AudioPlayer>? _tick;
+  static final AudioCache _cache = AudioCache(prefix: _soundsPrefix);
+  static final Map<EreaSound, DateTime> _lastPlayed = {};
+
+  /// Désactivable (tests, préférences futures).
+  static bool enabled = true;
+
+  /// Sons effectivement lancés (tests).
+  @visibleForTesting
+  static final List<EreaSound> played = [];
+
+  static AudioContext get _context => AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.notificationEvent,
+      audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.ambient,
+      options: const {AVAudioSessionOptions.mixWithOthers},
+    ),
+  );
+
+  static Future<AudioPlayer> _player({required bool tick}) => tick
+      ? (_tick ??= _createPlayer())
+      : (_main ??= _createPlayer());
+
+  static Future<AudioPlayer> _createPlayer() async {
+    final player = AudioPlayer()..audioCache = _cache;
+    await player.setReleaseMode(ReleaseMode.stop);
+    await player.setAudioContext(_context);
+    return player;
+  }
 
   /// Joue un son eREA. Ne lève jamais d'exception.
   static Future<void> play(EreaSound sound) async {
+    if (!enabled) return;
+    final now = DateTime.now();
+    final last = _lastPlayed[sound];
+    if (last != null && now.difference(last) < dedupeWindow) return;
+    _lastPlayed[sound] = now;
+    played.add(sound);
     try {
-      await _player.stop();
-      await _player.play(AssetSource('sounds/${sound.filename}'));
+      // Les tics du compte à rebours ont leur propre lecteur : ils ne
+      // coupent jamais la sonnerie d'une nouvelle demande.
+      final tick = sound == EreaSound.countdown;
+      final AudioPlayer player;
+      try {
+        player = await _player(tick: tick);
+      } catch (_) {
+        // Lecteur non créé (plugin absent) : on retentera au prochain son.
+        if (tick) {
+          _tick = null;
+        } else {
+          _main = null;
+        }
+        rethrow;
+      }
+      await player.stop();
+      await player.play(AssetSource(sound.filename));
     } catch (e) {
-      // Silencieux : mode avion, fichier absent, mode silencieux système.
+      // Silencieux : mode avion, fichier absent, plugin indisponible.
       debugPrint(
         '[EreaAudio] Impossible de jouer ${sound.filename}: ${e.runtimeType}',
       );
     }
   }
 
-  /// Libère les ressources du lecteur audio.
-  static Future<void> dispose() async {
-    try {
-      await _player.dispose();
-    } catch (error) {
-      debugPrint('[EreaAudio] Player disposal failed: ${error.runtimeType}');
+  /// Son associé à une notification eREA (ligne `notifications` ou push).
+  ///
+  /// [soundKey] : clé envoyée par le serveur dans les push (`data.sound`).
+  /// Sinon, le titre posé par la base et la cible font foi.
+  static EreaSound soundFor({String? soundKey, String? title, String? target}) {
+    final byKey = EreaSound.fromKey(soundKey);
+    if (byKey != null) return byKey;
+    switch ((title ?? '').trim()) {
+      case 'Nouvelle demande':
+        return EreaSound.newOffer;
+      case 'Prestataire trouvé':
+        return EreaSound.offerAccepted;
+      case 'Votre prestataire est arrivé':
+        return EreaSound.proArrived;
+      case 'Prestation terminée':
+      case 'Compte validé':
+        return EreaSound.completed;
+      case 'Commande annulée':
+        return EreaSound.cancelled;
+      case 'Nouvel avis':
+        return EreaSound.review;
+      case 'Recharge réussie':
+        return EreaSound.payment;
     }
+    switch (target) {
+      case 'offer':
+        return EreaSound.newOffer;
+      case 'reviews':
+        return EreaSound.review;
+      case 'recharge':
+        return EreaSound.payment;
+    }
+    return EreaSound.notification;
+  }
+
+  @visibleForTesting
+  static void resetForTest() {
+    _lastPlayed.clear();
+    played.clear();
+  }
+
+  /// Libère les ressources audio.
+  static Future<void> dispose() async {
+    for (final player in [_main, _tick]) {
+      try {
+        await (await player)?.dispose();
+      } catch (error) {
+        debugPrint('[EreaAudio] Player disposal failed: ${error.runtimeType}');
+      }
+    }
+    _main = null;
+    _tick = null;
   }
 }
 
-/// Catalogue des sons de l'application eREA.
+/// Catalogue des sons eREA (générés par `scripts/generate_sounds.py`).
 enum EreaSound {
-  /// Client confirme une commande → deux notes ascendantes (C5→E5).
-  orderConfirmed('confirm.wav'),
+  /// Client : demande envoyée → souffle montant puis « ping ».
+  orderConfirmed('confirm.wav', 'confirm'),
 
-  /// Pro reçoit une nouvelle offre → double pulse A5 urgent.
-  newOffer('new_offer.wav'),
+  /// Pro : nouvelle demande → motif de marimba insistant, joué deux fois.
+  newOffer('new_request.wav', 'new_request'),
 
-  /// Pro accepte la commande → arpège C5-E5-G5 côté client.
-  offerAccepted('accepted.wav'),
+  /// Client : un pro a accepté → arpège de carillon lumineux.
+  offerAccepted('accepted.wav', 'accepted'),
 
-  /// Compte à rebours < 10 secondes → tick sec haute fréquence.
-  countdown('countdown.wav'),
+  /// Client : le pro est arrivé → « ding-dong » de sonnette.
+  proArrived('pro_arrived.wav', 'pro_arrived'),
 
-  /// Commande expirée → notes descendantes E5→C4.
-  expired('expired.wav'),
+  /// Compte à rebours < 10 s → tic de bois sec.
+  countdown('countdown.wav', 'countdown'),
 
-  /// Prestation terminée → fanfare courte C5-E5-G5-C6.
-  completed('completed.wav');
+  /// Recherche expirée → trois notes descendantes discrètes.
+  expired('expired.wav', 'expired'),
 
-  const EreaSound(this.filename);
+  /// Commande annulée → deux notes douces descendantes.
+  cancelled('cancelled.wav', 'cancelled'),
+
+  /// Prestation terminée / compte validé → accord qui s'épanouit.
+  completed('completed.wav', 'completed'),
+
+  /// Recharge réussie → pièces qui tintent.
+  payment('payment.wav', 'payment'),
+
+  /// Nouvel avis → scintillement ascendant.
+  review('review.wav', 'review'),
+
+  /// Information de compte → « pop » doux à deux notes.
+  notification('notification.wav', 'notification');
+
+  const EreaSound(this.filename, this.key);
   final String filename;
+
+  /// Clé partagée avec le serveur (`send-push`, champ `data.sound`).
+  final String key;
+
+  static EreaSound? fromKey(String? key) {
+    if (key == null || key.isEmpty) return null;
+    for (final sound in values) {
+      if (sound.key == key) return sound;
+    }
+    return null;
+  }
 }

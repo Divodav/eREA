@@ -365,7 +365,7 @@ class _EreaMapState extends State<EreaMap> {
                 _fit();
               },
               onTap: onTap,
-              style: isDark ? _darkMapStyle : null,
+              style: isDark ? ereaDarkMapStyle : null,
               zoomControlsEnabled: false,
               myLocationButtonEnabled: false,
               mapToolbarEnabled: false,
@@ -433,7 +433,7 @@ double _metersBetween(LatLng a, LatLng b) {
 }
 
 /// Style Google Maps sombre, accordé aux surfaces anthracite de l'app.
-const _darkMapStyle = '''
+const ereaDarkMapStyle = '''
 [
   {"elementType":"geometry","stylers":[{"color":"#1d1d21"}]},
   {"elementType":"labels.icon","stylers":[{"visibility":"off"}]},

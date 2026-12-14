@@ -30,7 +30,9 @@ class OrderController extends Cubit<OrderState> {
   final EreaRepository repository;
   final String id;
   Timer? timer;
+  Timer? _locationTimer;
   Timer? _refreshDebounce;
+  bool _locationLoading = false;
   RealtimeChannel? _channel;
   bool loading = false;
   bool _refreshAfterLoad = false;
@@ -58,7 +60,9 @@ class OrderController extends Cubit<OrderState> {
             column: 'order_id',
             value: id,
           ),
-          callback: (_) => _scheduleRealtimeLoad(),
+          // Positions : appliquées telles quelles, sans recharger la commande
+          // (une mise à jour toutes les 2-3 s pendant le trajet).
+          callback: _applyLocationChange,
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -76,6 +80,54 @@ class OrderController extends Cubit<OrderState> {
     timer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => unawaited(load()),
+    );
+    // Filet de sécurité si le temps réel décroche : positions seules.
+    _locationTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => unawaited(refreshLocation()),
+    );
+  }
+
+  bool get _tracking =>
+      ['accepted', 'in_progress'].contains(state.order?['status']);
+
+  void _applyLocationChange(PostgresChangePayload payload) {
+    final row = payload.newRecord;
+    if (isClosed || row.isEmpty || '${row['order_id']}' != id) return;
+    _emitLocation(Json.from({...?state.location, ...row}));
+  }
+
+  /// Relit uniquement la ligne de positions de la commande.
+  Future<void> refreshLocation() async {
+    if (!_tracking || _locationLoading || loading || isClosed) return;
+    _locationLoading = true;
+    try {
+      final rows = await repository.rows(
+        'order_locations',
+        field: 'order_id',
+        value: id,
+        limit: 1,
+      );
+      final row = rows.firstOrNull;
+      if (row != null) _emitLocation(row);
+    } catch (_) {
+      // Le prochain relevé ou rechargement complet réessaie.
+    } finally {
+      _locationLoading = false;
+    }
+  }
+
+  void _emitLocation(Json location) {
+    if (isClosed) return;
+    emit(
+      OrderState(
+        order: state.order,
+        location: location,
+        contact: state.contact,
+        salon: state.salon,
+        events: state.events,
+        error: state.error,
+      ),
     );
   }
 
@@ -162,6 +214,7 @@ class OrderController extends Cubit<OrderState> {
   @override
   Future<void> close() async {
     timer?.cancel();
+    _locationTimer?.cancel();
     _refreshDebounce?.cancel();
     final channel = _channel;
     _channel = null;
