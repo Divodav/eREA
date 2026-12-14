@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app.dart';
 import '../../ui.dart';
 
 class ReviewPage extends StatefulWidget {
@@ -216,7 +217,8 @@ class _ReviewPageState extends State<ReviewPage> {
                       duration: const Duration(seconds: 2),
                     ),
                   );
-                  back(context);
+                  // Avis envoyé : retour direct à l'accueil.
+                  AppShell.goHome(context);
                 }
               },
       ),

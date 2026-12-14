@@ -299,11 +299,22 @@ class AppShell extends StatefulWidget {
     return true;
   }
 
+  /// Ferme toutes les pages ouvertes par-dessus la coquille et affiche
+  /// l'onglet Accueil, même si le client venait de l'Historique.
+  static void goHome(BuildContext context) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    final shell = _AppShellState._active;
+    if (shell != null && shell.mounted) shell._select(homeTab);
+  }
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  /// Coquille affichée (une seule à la fois), pour [AppShell.goHome].
+  static _AppShellState? _active;
+
   int index = 0;
 
   void _select(int tab) {
@@ -317,6 +328,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _active = this;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Côté client, le suivi reste sur la carte : aucun écran de commande
@@ -347,6 +359,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (identical(_active, this)) _active = null;
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_deepLinkSubscription?.cancel());
     unawaited(_pushOpenedSubscription?.cancel());

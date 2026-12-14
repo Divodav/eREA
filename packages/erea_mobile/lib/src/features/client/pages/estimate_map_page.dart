@@ -8,6 +8,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app.dart';
 import '../../../controller.dart';
 import '../../../core/audio_service.dart';
 import '../../../domain.dart';
@@ -1089,6 +1090,7 @@ class _EstimateMapPageState extends State<EstimateMapPage>
           onWhatsApp: _openWhatsApp,
           onItinerary: _openItinerary,
           onReview: _openReview,
+          onHome: () => AppShell.goHome(context),
         );
       default:
         return _SearchView(

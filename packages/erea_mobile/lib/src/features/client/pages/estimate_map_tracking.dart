@@ -110,6 +110,7 @@ class _TrackingView extends StatelessWidget {
   final VoidCallback? onWhatsApp;
   final VoidCallback? onItinerary;
   final VoidCallback? onReview;
+  final VoidCallback? onHome;
 
   const _TrackingView({
     required this.order,
@@ -120,6 +121,7 @@ class _TrackingView extends StatelessWidget {
     required this.onWhatsApp,
     required this.onItinerary,
     required this.onReview,
+    required this.onHome,
   });
 
   @override
@@ -271,7 +273,7 @@ class _TrackingView extends StatelessWidget {
         ],
 
         // ── Actions ────────────────────────────────────────────────────
-        if (phone.isNotEmpty || onItinerary != null) ...[
+        if (phone.isNotEmpty || (onItinerary != null && !completed)) ...[
           const SizedBox(height: 10),
           Row(
             children: [
@@ -286,9 +288,9 @@ class _TrackingView extends StatelessWidget {
                     onPressed: onWhatsApp,
                   ),
                 ),
-              if (phone.isNotEmpty && onItinerary != null)
+              if (phone.isNotEmpty && onItinerary != null && !completed)
                 const SizedBox(width: 8),
-              if (onItinerary != null)
+              if (onItinerary != null && !completed)
                 Expanded(
                   child: ReaButton(
                     label: tr('Itinéraire'),
@@ -308,6 +310,16 @@ class _TrackingView extends StatelessWidget {
             icon: Icons.star_outline_rounded,
             height: 44,
             onPressed: onReview,
+          ),
+        ],
+        if (completed && onHome != null) ...[
+          const SizedBox(height: 8),
+          ReaButton(
+            label: tr('Retour à l’accueil'),
+            icon: Icons.home_outlined,
+            height: 44,
+            isSecondary: true,
+            onPressed: onHome,
           ),
         ],
       ],

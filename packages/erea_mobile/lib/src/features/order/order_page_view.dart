@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app.dart';
 import '../../client_pages.dart';
 import '../../common_pages.dart';
 import '../../core/audio_service.dart';
@@ -371,18 +372,32 @@ class _OrderPageState extends State<OrderPage> {
           'Retour à l’accueil',
           icon: Icons.home_outlined,
           secondary: status == 'cancelled',
-          onPressed: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          onPressed: () => AppShell.goHome(context),
         );
       }
       return null;
     }
 
     if (status == 'completed') {
-      return ActionButton(
-        'Noter la prestation',
-        icon: Icons.star_outline_rounded,
-        onPressed: () => open(context, ReviewPage(widget.id)),
+      // Deux choix : noter le professionnel, ou revenir à l'accueil.
+      // Après l'envoi de la note, ReviewPage ramène elle-même à l'accueil.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ActionButton(
+            'Noter la prestation',
+            icon: Icons.star_outline_rounded,
+            onPressed: () => open(context, ReviewPage(widget.id)),
+          ),
+          const SizedBox(height: 8),
+          ActionButton(
+            'Retour à l’accueil',
+            icon: Icons.home_outlined,
+            secondary: true,
+            onPressed: () => AppShell.goHome(context),
+          ),
+        ],
       );
     }
     if (status == 'cancelled' || searchExpired) {

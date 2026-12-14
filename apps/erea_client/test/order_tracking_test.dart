@@ -55,6 +55,15 @@ class _OrderRepository extends EreaRepository {
   }
 }
 
+/// Le faux dépôt n'a pas de session : on évite le rechargement du compte
+/// qui suit chaque action, sans effet sur ce qu'on vérifie ici.
+class _QuietController extends AppController {
+  _QuietController(super.product, super.repository);
+
+  @override
+  Future<void> refresh({bool forceWait = false}) async {}
+}
+
 Widget _page({
   required Json order,
   Json? location,
@@ -252,6 +261,7 @@ void main() {
 
     expect(find.text('Prestation terminée'), findsOneWidget);
     expect(find.text('Noter la prestation'), findsOneWidget);
+    expect(find.text('Retour à l’accueil'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Commander à nouveau'),
       240,
@@ -391,6 +401,98 @@ void main() {
     expect(repository.rpcCalls, isNot(contains('progress_order:arrive')));
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('client : après l’envoi de la note, retour direct à l’accueil', (
+    tester,
+  ) async {
+    final repository = _OrderRepository(
+      order: _order(status: 'completed'),
+      location: _location(),
+      person: _person(),
+    );
+    final AppController controller = _QuietController(
+      Product.client,
+      repository,
+    )..emit(const AppState(ready: true, onboardingSeen: true));
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: controller,
+        child: MaterialApp(
+          theme: ReaTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => open(context, const OrderPage('order-test')),
+                  child: const Text('ACCUEIL'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Accueil → suivi terminé → page de notation.
+    await tester.tap(find.text('ACCUEIL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Noter la prestation'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewPage), findsOneWidget);
+
+    await tester.tap(find.text('Envoyer mon avis'));
+    await tester.pumpAndSettle();
+
+    expect(repository.rpcCalls, contains('submit_review'));
+    // Ni la notation ni le suivi : le client est de retour à l'accueil.
+    expect(find.byType(ReviewPage), findsNothing);
+    expect(find.byType(OrderPage), findsNothing);
+    expect(find.text('ACCUEIL'), findsOneWidget);
+    expect(find.text('Merci pour votre avis !'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await controller.close();
+  });
+
+  testWidgets('client : « Retour à l’accueil » quitte l’écran terminé', (
+    tester,
+  ) async {
+    final controller = AppController(
+      Product.client,
+      _OrderRepository(
+        order: _order(status: 'completed'),
+        person: _person(),
+      ),
+    )..emit(const AppState(ready: true, onboardingSeen: true));
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: controller,
+        child: MaterialApp(
+          theme: ReaTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => open(context, const OrderPage('order-test')),
+                  child: const Text('ACCUEIL'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ACCUEIL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retour à l’accueil'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OrderPage), findsNothing);
+    expect(find.text('ACCUEIL'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await controller.close();
   });
 
   testWidgets('le suivi reste lisible en grand texte sur petit écran', (
