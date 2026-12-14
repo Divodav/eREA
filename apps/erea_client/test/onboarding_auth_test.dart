@@ -102,7 +102,7 @@ void main() {
 
     expect(find.text('Créer votre compte'), findsOneWidget);
     expect(find.text('Nom complet'), findsOneWidget);
-    expect(find.text('Téléphone WhatsApp (+243)'), findsOneWidget);
+    expect(find.text('Téléphone WhatsApp (+243) – facultatif'), findsOneWidget);
     expect(find.text('Créer mon compte'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

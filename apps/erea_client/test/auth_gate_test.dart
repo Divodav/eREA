@@ -82,7 +82,9 @@ void main() {
             profile: {
               'id': 'user-1',
               'role': product.name,
-              'full_name': 'Awa',
+              // Pro : le numéro WhatsApp manque. Client : le numéro est
+              // facultatif, c'est le nom trop court qui impose la finalisation.
+              'full_name': product == Product.pro ? 'Awa' : 'A',
               'phone_number': null,
             },
           ),
