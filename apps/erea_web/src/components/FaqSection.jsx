@@ -40,7 +40,7 @@ export default function FaqSection() {
                   className="w-full px-6 py-5 flex items-center justify-between text-left gap-4 hover:bg-zinc-100/50 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-200/70 text-zinc-700">
+                    <span className="text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-200/70 text-zinc-700">
                       {faq.category}
                     </span>
                     <span className="font-display font-bold text-base text-zinc-900">

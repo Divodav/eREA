@@ -55,6 +55,7 @@ import {
   useToast,
 } from '../components/ui.jsx';
 import { ActionDialog, KYC_REASONS, ROLE_OPTIONS, action } from '../components/ActionDialog.jsx';
+import { profileTableFor } from '../profile-source.js';
 
 const KYC_DOCUMENTS = [
   { kind: 'front', label: 'Pièce d’identité — recto' },
@@ -93,10 +94,10 @@ async function many(table, select, filters, { orderBy = 'created_at', ascending 
   return data ?? [];
 }
 
-async function actorNames(rows) {
+async function actorNames(rows, role) {
   const ids = [...new Set(rows.map((row) => row.actor_id).filter(Boolean))];
   if (!ids.length) return rows;
-  const { data, error } = await db.from('profiles').select('id,full_name').in('id', ids);
+  const { data, error } = await db.from(profileTableFor(role)).select('id,full_name').in('id', ids);
   if (error) throw error;
   const names = new Map((data ?? []).map((row) => [row.id, row.full_name]));
   return rows.map((row) => ({ ...row, actor_name: names.get(row.actor_id) ?? null }));
@@ -110,72 +111,80 @@ async function auditTrail(role, targetId) {
     { target_id: targetId },
     { limit: 8 }
   );
-  return actorNames(rows);
+  return actorNames(rows, role);
 }
 
 async function loadDetail(kind, id, role) {
   if (kind === 'clients') {
-    const profile = await one('profiles', PROFILE_SELECT, { id });
-    if (!profile) throw Error('Ce compte client est introuvable.');
-    const [orders, reviews, audit] = await Promise.all([
+    const [profile, orders, reviews, audit] = await Promise.all([
+      one(profileTableFor(role), PROFILE_SELECT, { id }),
       many('orders', ORDER_SELECT, { client_id: id }, { limit: 10 }),
       many('reviews', REVIEW_SELECT, { client_id: id }, { limit: 10 }),
       auditTrail(role, id),
     ]);
+    if (!profile) throw Error('Ce compte client est introuvable.');
     return { row: profile, profile, orders, reviews, audit };
   }
 
   if (kind === 'pros' || kind === 'kyc') {
-    const pro = await one('pro_profiles', PRO_SELECT, { id });
+    const [pro, profile] = await Promise.all([
+      one('pro_profiles', PRO_SELECT, { id }),
+      one(profileTableFor(role), PROFILE_SELECT, { id }),
+    ]);
     if (!pro) throw Error('Ce dossier professionnel est introuvable.');
-    const profile = await one('profiles', PROFILE_SELECT, { id });
-    const [services, salon, orders, reviews] = await Promise.all([
+    const [services, salon, orders, reviews, documents, wallets, audit] = await Promise.all([
       many('pro_services', 'id,service_type,currency,base_price,is_active', { pro_id: id }, { orderBy: 'service_type', limit: 20 }),
       one('salons', 'id,pro_id,name,address,lat,lng,share_opening,is_active', { pro_id: id }),
       many('orders', ORDER_SELECT, { pro_id: id }, { limit: 10 }),
       many('reviews', REVIEW_SELECT, { pro_id: id }, { limit: 10 }),
+      canRead(role, 'documents')
+        ? many('pro_documents', 'id,pro_id,kind,object_path,created_at', { pro_id: id }, { limit: 6 })
+        : Promise.resolve([]),
+      canRead(role, 'finance')
+        ? many('wallet_accounts', 'pro_id,currency,balance,updated_at', { pro_id: id }, { orderBy: 'updated_at', limit: 4 })
+        : Promise.resolve([]),
+      auditTrail(role, id),
     ]);
-    const documents = canRead(role, 'documents')
-      ? await many('pro_documents', 'id,pro_id,kind,object_path,created_at', { pro_id: id }, { limit: 6 })
-      : [];
-    const wallets = canRead(role, 'finance')
-      ? await many('wallet_accounts', 'pro_id,currency,balance,updated_at', { pro_id: id }, { orderBy: 'updated_at', limit: 4 })
-      : [];
-    const audit = await auditTrail(role, id);
     return { row: pro, pro, profile, documents, services, salon, orders, reviews, wallets, audit };
   }
 
   if (kind === 'orders') {
-    const order = await one('orders', ORDER_SELECT, { id });
-    if (!order) throw Error('Cette commande est introuvable.');
-    const [client, pro, events, location, dispute, audit] = await Promise.all([
-      order.client_id ? one('profiles', PROFILE_SELECT, { id: order.client_id }) : null,
-      order.pro_id ? one('profiles', PROFILE_SELECT, { id: order.pro_id }) : null,
+    const [order, events, location, dispute, audit] = await Promise.all([
+      one('orders', ORDER_SELECT, { id }),
       many('order_events', 'id,order_id,status,actor_id,detail,created_at', { order_id: id }, { ascending: true, limit: 50 }),
       one('order_locations', 'order_id,address,landmark,origin_lat,origin_lng,pro_updated_at,client_updated_at', { order_id: id }),
       one('disputes', DISPUTE_SELECT, { order_id: id }),
       auditTrail(role, id),
     ]);
+    if (!order) throw Error('Cette commande est introuvable.');
+    const [client, pro] = await Promise.all([
+      order.client_id ? one(profileTableFor(role), PROFILE_SELECT, { id: order.client_id }) : null,
+      order.pro_id ? one(profileTableFor(role), PROFILE_SELECT, { id: order.pro_id }) : null,
+    ]);
     return { row: order, order, client, pro, events, location, dispute, audit };
   }
 
   if (kind === 'disputes') {
-    const dispute = await one('disputes', DISPUTE_SELECT, { id });
-    if (!dispute) throw Error('Ce litige est introuvable.');
-    const [order, rawMessages, audit] = await Promise.all([
-      dispute.order_id ? one('orders', ORDER_SELECT, { id: dispute.order_id }) : null,
+    const [dispute, rawMessages, audit] = await Promise.all([
+      one('disputes', DISPUTE_SELECT, { id }),
       many('dispute_messages', 'id,dispute_id,author_id,body,is_internal,created_at', { dispute_id: id }, { ascending: true, limit: 60 }),
       auditTrail(role, id),
     ]);
+    if (!dispute) throw Error('Ce litige est introuvable.');
+    const order = await one(
+      'orders',
+      ORDER_SELECT,
+      { id: dispute.order_id },
+    );
     const [client, pro, author] = await Promise.all([
-      order?.client_id ? one('profiles', PROFILE_SELECT, { id: order.client_id }) : null,
-      order?.pro_id ? one('profiles', PROFILE_SELECT, { id: order.pro_id }) : null,
-      dispute.author_id ? one('profiles', PROFILE_SELECT, { id: dispute.author_id }) : null,
+      order?.client_id ? one(profileTableFor(role), PROFILE_SELECT, { id: order.client_id }) : null,
+      order?.pro_id ? one(profileTableFor(role), PROFILE_SELECT, { id: order.pro_id }) : null,
+      dispute.author_id ? one(profileTableFor(role), PROFILE_SELECT, { id: dispute.author_id }) : null,
     ]);
     const authorIds = [...new Set(rawMessages.map((message) => message.author_id).filter(Boolean))];
     let messageNames = new Map();
     if (authorIds.length) {
-      const { data, error } = await db.from('profiles').select('id,full_name').in('id', authorIds);
+      const { data, error } = await db.from(profileTableFor(role)).select('id,full_name').in('id', authorIds);
       if (error) throw error;
       messageNames = new Map((data ?? []).map((row) => [row.id, row.full_name]));
     }
@@ -187,12 +196,14 @@ async function loadDetail(kind, id, role) {
   }
 
   if (kind === 'recharges') {
-    const recharge = await one('recharge_requests', RECHARGE_SELECT, { id });
-    if (!recharge) throw Error('Cette recharge est introuvable.');
-    const [pro, events] = await Promise.all([
-      recharge.pro_id ? one('profiles', PROFILE_SELECT, { id: recharge.pro_id }) : null,
+    const [recharge, events] = await Promise.all([
+      one('recharge_requests', RECHARGE_SELECT, { id }),
       many('payment_events', 'id,recharge_id,event_key,payload,created_at', { recharge_id: id }, { limit: 10 }),
     ]);
+    if (!recharge) throw Error('Cette recharge est introuvable.');
+    const pro = recharge.pro_id
+      ? await one(profileTableFor(role), PROFILE_SELECT, { id: recharge.pro_id })
+      : null;
     return { row: recharge, recharge, pro, events };
   }
 
@@ -200,17 +211,19 @@ async function loadDetail(kind, id, role) {
     const review = await one('reviews', REVIEW_SELECT, { id });
     if (!review) throw Error('Cet avis est introuvable.');
     const [client, pro, order] = await Promise.all([
-      review.client_id ? one('profiles', PROFILE_SELECT, { id: review.client_id }) : null,
-      review.pro_id ? one('profiles', PROFILE_SELECT, { id: review.pro_id }) : null,
+      review.client_id ? one(profileTableFor(role), PROFILE_SELECT, { id: review.client_id }) : null,
+      review.pro_id ? one(profileTableFor(role), PROFILE_SELECT, { id: review.pro_id }) : null,
       review.order_id ? one('orders', ORDER_SELECT, { id: review.order_id }) : null,
     ]);
     return { row: review, review, client, pro, order };
   }
 
   if (kind === 'admins') {
-    const membership = await one('admin_memberships', 'user_id,admin_role,is_active,created_at', { user_id: id });
+    const [membership, profile] = await Promise.all([
+      one('admin_memberships', 'user_id,admin_role,is_active,created_at', { user_id: id }),
+      one(profileTableFor(role), PROFILE_SELECT, { id }),
+    ]);
     if (!membership) throw Error('Cette adhésion administrateur est introuvable.');
-    const profile = await one('profiles', PROFILE_SELECT, { id });
     return { row: membership, membership, profile };
   }
 
@@ -277,14 +290,14 @@ function DocumentViewer({ viewer, onClose }) {
       {/* Barre de décompte */}
       <div style={{ marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
-          <span className="muted" style={{ fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span className="muted" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
             <ShieldAlert size={12} aria-hidden="true" />
             {expired
               ? 'Lien expiré — refermez et rouvrez la pièce.'
               : `Lien signé valide encore ${remaining} s`}
           </span>
           {!expired && (
-            <span style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', color: countdownColor, fontWeight: 600 }}>
+            <span style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums', color: countdownColor, fontWeight: 600 }}>
               {remaining}s
             </span>
           )}
@@ -427,7 +440,7 @@ function KycChecklist({ documents, onOpen, canOpen }) {
     <div>
       {/* En-tête progression */}
       <div className="inline between" style={{ marginBottom: 8 }}>
-        <span className="muted" style={{ fontSize: 11.5, fontWeight: 500 }}>
+        <span className="muted" style={{ fontSize: 12, fontWeight: 500 }}>
           {present.length} / 3 pièces reçues
         </span>
         <Badge tone={present.length === 3 ? 'good' : present.length > 0 ? 'warn' : 'bad'}>
@@ -486,8 +499,8 @@ function KycChecklist({ documents, onOpen, canOpen }) {
                 </span>
                 {/* Libellé */}
                 <span style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{doc.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{doc.label}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 1 }}>
                     {found ? `Déposé ${relativeTime(found.created_at)}` : 'Pièce manquante'}
                   </div>
                 </span>
@@ -504,7 +517,7 @@ function KycChecklist({ documents, onOpen, canOpen }) {
                   Consulter
                 </button>
               ) : found ? (
-                <span style={{ fontSize: 11, color: 'var(--text-4)' }}>Accès restreint</span>
+                <span style={{ fontSize: 12, color: 'var(--text-4)' }}>Accès restreint</span>
               ) : null}
             </li>
           );
@@ -513,7 +526,7 @@ function KycChecklist({ documents, onOpen, canOpen }) {
 
       {/* Message d'accès */}
       {canOpen && present.length === 0 && (
-        <p className="muted" style={{ fontSize: 11.5, marginTop: 12, textAlign: 'center' }}>
+        <p className="muted" style={{ fontSize: 12, marginTop: 12, textAlign: 'center' }}>
           Aucun document déposé par le professionnel.
         </p>
       )}
@@ -845,6 +858,46 @@ export function DetailPage({ kind }) {
     );
   }
 
+  if (
+    kind === 'recharges' && row.currency === 'CDF' &&
+    ['pending', 'unknown'].includes(row.status) && canAct(role, 'retry_recharge')
+  ) {
+    actions.push(
+      <Button
+        key="retry-recharge"
+        icon={RefreshCw}
+        variant="danger"
+        onClick={() =>
+          setDialog({
+            type: 'authorize_recharge_retry',
+            title: 'Autoriser une nouvelle tentative',
+            subtitle: 'La tentative actuelle sera clôturée et le professionnel pourra en créer une nouvelle.',
+            warning:
+              'À confirmer uniquement après avoir vérifié dans Flexpaie ou auprès de l’opérateur que le paiement précédent a échoué ou n’a pas été débité. Ne validez pas si son résultat reste incertain.',
+            fields: [
+              {
+                key: 'confirmation',
+                label: 'Résultat de la vérification',
+                options: [
+                  { value: 'provider_failed', label: 'Flexpaie confirme l’échec' },
+                  { value: 'not_charged', label: 'Aucun débit constaté auprès de l’opérateur' },
+                ],
+              },
+            ],
+            initial: { confirmation: '' },
+            reasonLabel: 'Référence ou détail de vérification',
+            reasonHint:
+              'Indiquez le résultat observé dans Flexpaie ou auprès de l’opérateur, ainsi que la référence contrôlée.',
+            submitLabel: 'Clôturer et autoriser la reprise',
+            danger: true,
+          })
+        }
+      >
+        Autoriser la reprise
+      </Button>
+    );
+  }
+
   if (kind === 'admins' && canAct(role, 'membership')) {
     actions.push(
       <Button
@@ -1067,11 +1120,11 @@ export function DetailPage({ kind }) {
                           <Badge tone="gold" dot={false}>
                             CDF
                           </Badge>
-                          <span className="muted" style={{ fontSize: 11 }}>
+                          <span className="muted" style={{ fontSize: 12 }}>
                             {relativeTime(wallet.updated_at)}
                           </span>
                         </span>
-                        <strong className="tnum" style={{ fontSize: 15 }}>
+                        <strong className="tnum" style={{ fontSize: 14 }}>
                           {money(wallet.balance, wallet.currency)}
                         </strong>
                       </div>
@@ -1081,7 +1134,7 @@ export function DetailPage({ kind }) {
                   <Empty title="Wallet CDF indisponible" message="Aucun solde CDF n’est disponible pour ce professionnel." />
                 )}
                 {data.wallets?.some((wallet) => wallet.currency !== 'CDF') ? (
-                  <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+                  <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                     Un solde antérieur est conservé et doit être rapproché manuellement.
                   </p>
                 ) : null}
@@ -1107,7 +1160,7 @@ export function DetailPage({ kind }) {
                 </p>
               )}
               {data.services?.some((service) => service.currency !== 'CDF') ? (
-                <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+                <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                   Un ancien tarif est masqué jusqu’à son rapprochement.
                 </p>
               ) : null}
@@ -1132,7 +1185,7 @@ export function DetailPage({ kind }) {
             </Card>
 
             <Card title="Garde-fous" icon={ShieldAlert}>
-              <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
                 Chaque décision est revalidée côté serveur (rôle, AAL2, état courant). Les
                 documents ne sont consultables que via une URL signée de 120 s et chaque
                 accès est journalisé. Le dossier ne peut pas être modifié directement
@@ -1333,7 +1386,7 @@ export function DetailPage({ kind }) {
             </Card>
 
             <Card title="Garde-fous" icon={ShieldAlert}>
-              <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
                 La clôture exige une justification et notifie les deux parties. Les notes
                 internes ne sont jamais visibles par les utilisateurs. Chaque action est
                 revalidée côté serveur et journalisée.
@@ -1389,7 +1442,7 @@ export function DetailPage({ kind }) {
                           background: 'rgba(0,0,0,0.3)',
                           maxHeight: 140,
                           overflow: 'auto',
-                          fontSize: 10.5,
+                          fontSize: 12,
                           color: 'var(--text-2)',
                         }}
                       >
@@ -1414,7 +1467,7 @@ export function DetailPage({ kind }) {
                   manuellement avant une nouvelle vérification.
                 </span>
               </div>
-              <p className="muted" style={{ fontSize: 11.5, marginTop: 10, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.6 }}>
                 La vérification réinterroge Flexpaie et met à jour le statut. Toute
                 correction manuelle passe par l’ajustement de wallet, avec référence
                 de dossier et clé d’idempotence.
@@ -1442,7 +1495,7 @@ export function DetailPage({ kind }) {
                 <Stars rating={row.rating} />
                 <StatusBadge value={row.status} />
               </div>
-              <p style={{ fontSize: 13.5, lineHeight: 1.7, color: 'var(--text-2)', whiteSpace: 'pre-wrap' }}>
+              <p style={{ fontSize: 14, lineHeight: 1.7, color: 'var(--text-2)', whiteSpace: 'pre-wrap' }}>
                 {row.comment || 'Sans commentaire.'}
               </p>
               <div className="divider" />
@@ -1458,7 +1511,7 @@ export function DetailPage({ kind }) {
           </div>
           <div className="stack">
             <Card title="Modération" icon={ShieldAlert}>
-              <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
+              <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
                 Masquer un avis le retire immédiatement du profil public. Cette action est
                 journalisée et le professionnel peut la contester auprès du support.
               </p>
@@ -1530,6 +1583,7 @@ export function DetailPage({ kind }) {
           initial={dialog.initial}
           reasonRequired={dialog.reasonRequired !== false}
           reasonLabel={dialog.reasonLabel}
+          reasonHint={dialog.reasonHint}
           submitLabel={dialog.submitLabel}
           onClose={() => setDialog(null)}
           onDone={() => setDialog(null)}
@@ -1584,6 +1638,15 @@ export function DetailPage({ kind }) {
             }
             if (dialog.type === 'moderate_review') {
               await action('moderate_review', id, { status: values.status }, reason);
+              await remote.reload();
+              return;
+            }
+            if (dialog.type === 'authorize_recharge_retry') {
+              await rpc('authorize_recharge_retry', {
+                p_id: id,
+                p_confirmation: values.confirmation,
+                p_reason: reason,
+              });
               await remote.reload();
               return;
             }

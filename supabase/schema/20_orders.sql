@@ -14,11 +14,14 @@ begin
 end $$;
 create function app_private.release_pro(p_pro uuid) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
- update pro_profiles p set is_in_service=false,is_live=(p.verification_status='approved'
-  and p.heartbeat_at>now()-make_interval(secs=>s.presence_seconds)
-  and not a.is_suspended and a.deleted_at is null
-  and w.balance>=s.minimum_cdf)
- from profiles a,wallet_accounts w,app_settings s where p.id=p_pro and a.id=p.id and w.pro_id=p.id and w.currency=p.active_currency;
+ update pro_profiles p set is_in_service=false,
+  is_live=p.is_live and p.verification_status='approved'
+   and p.heartbeat_at is not null
+   and p.heartbeat_at>now()-make_interval(secs=>s.presence_seconds)
+   and not a.is_suspended and a.deleted_at is null
+   and (s.promo_live_enabled or coalesce((select w.balance from wallet_accounts w where w.pro_id=p.id and w.currency='CDF'),0)>=s.minimum_cdf),
+  updated_at=now()
+ from profiles a,app_settings s where p.id=p_pro and a.id=p.id;
 end $$;
 create function app_private.order_event(p_order uuid,p_status order_status,p_detail text default null) returns void language sql security definer set search_path=public,pg_temp as $$
  insert into order_events(order_id,status,actor_id,detail) values(p_order,p_status,auth.uid(),p_detail)
@@ -50,6 +53,8 @@ begin
  return coalesce((select jsonb_agg(to_jsonb(c)) from (
   select p.id,ps.base_price,p.current_lat as lat,p.current_lng as lng,
          s.id as salon_id,s.name as salon_name,s.lat as salon_lat,s.lng as salon_lng,
+         coalesce(r.rating,0)::numeric as rating,
+         coalesce(r.review_count,0)::bigint as review_count,
          st_distance(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography)/1000 as straight_km
   from pro_profiles p
   join profiles a on a.id=p.id
@@ -57,6 +62,10 @@ begin
   left join wallet_accounts w on w.pro_id=p.id and w.currency=p_currency
   cross join app_settings cfg
   left join salons s on s.pro_id=p.id and s.is_active
+  left join lateral (
+   select round(avg(rv.rating)::numeric,2) as rating,count(*) as review_count
+   from reviews rv where rv.pro_id=p.id and rv.status='published'
+  ) r on true
   where p.is_live and not p.is_in_service and p.verification_status='approved'
     and not a.is_suspended and a.deleted_at is null
     and ps.is_active and ps.service_type=p_service and ps.currency=p_currency
@@ -66,7 +75,7 @@ begin
     and st_dwithin(p.location,st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,cfg.radius_km*1000)
     and (p_travel='pro_moves' or s.id=p_salon)
   order by p.location <-> st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,
-           p.system_score desc
+           coalesce(r.rating,0) desc,coalesce(r.review_count,0) desc,p.id
   limit 6
  ) c),'[]'::jsonb);
 end;
@@ -262,9 +271,9 @@ begin
  select * into p from pro_profiles where id=u for update;
  select * into s from app_settings;
  select balance into b from wallet_accounts where pro_id=u and currency=o.currency for update;
- if not p.is_live or p.is_in_service or p.verification_status<>'approved' or p.heartbeat_at<now()-make_interval(secs=>s.presence_seconds) or p.active_currency is distinct from o.currency or (not s.promo_live_enabled and coalesce(b,0)<s.minimum_cdf) then raise exception 'Votre disponibilité ou votre solde a changé.'; end if;
+ if not p.is_live or p.is_in_service or p.verification_status<>'approved' or p.heartbeat_at is null or p.heartbeat_at<=now()-make_interval(secs=>s.presence_seconds) or p.active_currency is distinct from o.currency or (not s.promo_live_enabled and coalesce(b,0)<s.minimum_cdf) then raise exception 'Votre disponibilité ou votre solde a changé.'; end if;
  update orders set pro_id=u,status='accepted',accepted_at=now() where id=o.id;
- update pro_profiles set is_live=false,is_in_service=true where id=u;
+ update pro_profiles set is_live=true,is_in_service=true,updated_at=now() where id=u;
  update dispatch_offers set status=case when id=p_offer then 'accepted' else 'cancelled' end where order_id=o.id and status in ('offered','queued');
  update order_locations set pro_lat=p.current_lat,pro_lng=p.current_lng,pro_updated_at=p.heartbeat_at where order_id=o.id;
  perform app_private.order_event(o.id,'accepted');

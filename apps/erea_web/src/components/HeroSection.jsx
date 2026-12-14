@@ -68,7 +68,7 @@ export default function HeroSection() {
                 loading="eager"
               />
             </div>
-            <figcaption className="mt-4 flex items-baseline justify-between gap-4 text-[10px] font-semibold uppercase tracking-caps text-erea-muted">
+            <figcaption className="mt-4 flex items-baseline justify-between gap-4 text-xs font-semibold uppercase tracking-caps text-erea-muted">
               <span>Manucure</span>
               <span>À domicile ou en salon</span>
             </figcaption>

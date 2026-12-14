@@ -47,7 +47,7 @@ export default function ContactPage() {
               Ouvrir WhatsApp · +243 817 947 605
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </a>
-            <p className="mt-4 text-[11px] leading-relaxed text-erea-muted">
+            <p className="mt-4 text-xs leading-relaxed text-erea-muted">
               Ce site n’enregistre pas votre demande. Elle est transmise à eREA uniquement
               si vous l’envoyez dans WhatsApp.
             </p>

@@ -123,7 +123,7 @@ export default function DownloadSection() {
                     href={store.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-erea-ink transition-colors hover:bg-erea-yellow"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-erea-ink transition-colors hover:bg-erea-yellow"
                   >
                     <store.icon className="h-4 w-4" aria-hidden="true" />
                     <span>Voir sur {store.label}</span>

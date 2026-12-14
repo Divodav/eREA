@@ -1,0 +1,29 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "Z78WD2CMRW.com.erea.client",
+        "paths": [
+          "/orders/*",
+          "/disputes/*",
+          "/profile",
+          "/kyc",
+          "/reviews",
+          "/recharge"
+        ]
+      },
+      {
+        "appID": "Z78WD2CMRW.com.erea.pro",
+        "paths": [
+          "/orders/*",
+          "/disputes/*",
+          "/profile",
+          "/kyc",
+          "/reviews",
+          "/recharge"
+        ]
+      }
+    ]
+  }
+}

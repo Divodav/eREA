@@ -51,33 +51,45 @@ class Screen extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(right: 8), child: action!),
         ],
       ),
-      body: SafeArea(child: child),
+      // Un toucher en dehors d'un champ ferme le clavier : le pavé numérique
+      // iOS n'a pas de touche « OK », sans cela l'utilisateur reste bloqué.
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: SafeArea(child: child),
+      ),
       bottomNavigationBar: bottom == null
           ? null
-          : SafeArea(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                decoration: BoxDecoration(
-                  color: isDark ? ReaColors.darkCard : ReaColors.white,
-                  border: Border(
-                    top: BorderSide(
-                      color: isDark
-                          ? ReaColors.darkBorder
-                          : ReaColors.greyBorder,
-                      width: 1,
-                    ),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.3 : 0.04,
+          : Padding(
+              // Garde le bouton principal visible au-dessus du clavier.
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  decoration: BoxDecoration(
+                    color: isDark ? ReaColors.darkCard : ReaColors.white,
+                    border: Border(
+                      top: BorderSide(
+                        color: isDark
+                            ? ReaColors.darkBorder
+                            : ReaColors.greyBorder,
+                        width: 1,
                       ),
-                      blurRadius: 10,
-                      offset: const Offset(0, -3),
                     ),
-                  ],
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.3 : 0.04,
+                        ),
+                        blurRadius: 10,
+                        offset: const Offset(0, -3),
+                      ),
+                    ],
+                  ),
+                  child: bottom,
                 ),
-                child: bottom,
               ),
             ),
     );

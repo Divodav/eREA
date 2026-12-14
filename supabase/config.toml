@@ -421,3 +421,6 @@ verify_jwt = false
 # checks the private x-erea-push-secret header before using Firebase Admin.
 [functions.send-push]
 verify_jwt = false
+
+[functions.reconcile-pending-recharges]
+verify_jwt = false

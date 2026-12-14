@@ -10,7 +10,8 @@ class Field extends StatefulWidget {
   final bool secret, requiredField;
   final int lines;
   final IconData? icon;
-  final String? hint;
+  final String? hint, helper;
+  final TextInputAction? inputAction;
   final String? Function(String?)? validator;
 
   const Field(
@@ -23,6 +24,8 @@ class Field extends StatefulWidget {
     this.lines = 1,
     this.icon,
     this.hint,
+    this.helper,
+    this.inputAction,
     this.validator,
   });
 
@@ -50,9 +53,12 @@ class _FieldState extends State<Field> {
         keyboardType: widget.keyboard,
         obscureText: _obscured,
         maxLines: widget.secret ? 1 : widget.lines,
-        textInputAction: widget.lines > 1
-            ? TextInputAction.newline
-            : TextInputAction.next,
+        textInputAction:
+            widget.inputAction ??
+            (widget.lines > 1 ? TextInputAction.newline : TextInputAction.next),
+        onFieldSubmitted: widget.inputAction == TextInputAction.done
+            ? (_) => FocusManager.instance.primaryFocus?.unfocus()
+            : null,
         style: TextStyle(
           fontFamily: 'Inter',
           fontSize: 15,
@@ -61,6 +67,9 @@ class _FieldState extends State<Field> {
         decoration: InputDecoration(
           labelText: tr(widget.label),
           hintText: widget.hint,
+          helperText: widget.helper == null ? null : tr(widget.helper!),
+          helperMaxLines: 2,
+          errorMaxLines: 3,
           prefixIcon: widget.icon != null
               ? Icon(
                   widget.icon,
@@ -75,14 +84,17 @@ class _FieldState extends State<Field> {
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 20,
-                    color: isDark ? const Color(0xFF9CA3AF) : ReaColors.textMuted,
+                    color: isDark
+                        ? const Color(0xFF9CA3AF)
+                        : ReaColors.textMuted,
                   ),
                   tooltip: _obscured ? tr('Afficher') : tr('Masquer'),
                   onPressed: () => setState(() => _obscured = !_obscured),
                 )
               : null,
         ),
-        validator: widget.validator ??
+        validator:
+            widget.validator ??
             (v) => widget.requiredField && (v?.trim().isEmpty ?? true)
                 ? tr('Ce champ est obligatoire.')
                 : null,

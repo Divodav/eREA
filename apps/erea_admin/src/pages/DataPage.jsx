@@ -17,6 +17,7 @@ import { catalog } from '../catalog.js';
 import { csv } from '../backend.js';
 import { maskName, maskPhone, money } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
+import { profileTableFor, searchProfiles } from '../profile-source.js';
 import {
   Badge,
   Button,
@@ -70,6 +71,7 @@ export function DataPage({ kind }) {
   const [exporting, setExporting] = useState(false);
   const [invite, setInvite] = useState(null);
   const masked = masksPii(role);
+  const dataTable = config.table === 'profiles' ? profileTableFor(role) : config.table;
 
   const update = useCallback(
     (key, value) => {
@@ -125,21 +127,9 @@ export function DataPage({ kind }) {
           return isUuid ? { query: q.eq('id', term) } : { empty: true };
         }
 
-        if (config.searchMode === 'profiles') {
-          const looksLikeReference = /[0-9]/.test(term) && term.length >= 8;
-          if (config.searchFields?.length && looksLikeReference) {
-            const ors = config.searchFields.map((field) => `${field}.ilike.%${term}%`);
-            if (isUuid) ors.push(`id.eq.${term}`);
-            return { query: q.or(ors.join(',')) };
-          }
-          const { data, error } = await db
-            .from('profiles')
-            .select('id')
-            .or(`full_name.ilike.%${term}%,phone_number.ilike.%${term}%`)
-            .limit(200);
-          if (error) throw error;
-          let ids = (data ?? []).map((row) => row.id);
-          if (isUuid) ids = [...new Set([...ids, term])];
+        if (config.searchMode === 'profiles' || config.table === 'profiles') {
+          const result = await searchProfiles(term, 200);
+          const ids = result.rows.map((row) => row.id);
           if (!ids.length) return { empty: true };
           return { query: q.in(config.nameField ?? 'id', ids) };
         }
@@ -153,7 +143,7 @@ export function DataPage({ kind }) {
       }
       return { query: q };
     },
-    [config, filters]
+    [config, filters, role]
   );
 
   const enrich = useCallback(
@@ -161,7 +151,7 @@ export function DataPage({ kind }) {
       if (!config.names || !rows.length) return rows;
       const ids = [...new Set(rows.map((row) => row[config.nameField ?? 'id']).filter(Boolean))];
       if (!ids.length) return rows;
-      const { data, error } = await db.from('profiles').select('id,full_name').in('id', ids);
+      const { data, error } = await db.from(profileTableFor(role)).select('id,full_name').in('id', ids);
       if (error) throw error;
       const names = new Map((data ?? []).map((row) => [row.id, row.full_name]));
       return rows.map((row) => ({
@@ -169,13 +159,13 @@ export function DataPage({ kind }) {
         full_name: names.get(row[config.nameField ?? 'id']) ?? 'Compte',
       }));
     },
-    [config]
+    [config, role]
   );
 
   const remote = useRemote(
     async () => {
       const prepared = await applyFilters(
-        db.from(config.table).select(config.select, { count: 'exact' })
+        db.from(dataTable).select(config.select, { count: 'exact' })
       );
       if (!prepared || prepared.empty) return { rows: [], count: 0 };
       const { data, error, count } = await prepared.query
@@ -184,7 +174,7 @@ export function DataPage({ kind }) {
       if (error) throw error;
       return { rows: await enrich(data ?? []), count: count ?? 0 };
     },
-    [kind, page, filters],
+    [kind, page, filters, role],
     { pollMs: 0 }
   );
 
@@ -195,7 +185,7 @@ export function DataPage({ kind }) {
     setExporting(true);
     try {
       const all = await fetchAll(async (from, to) => {
-        const prepared = await applyFilters(db.from(config.table).select(config.select));
+        const prepared = await applyFilters(db.from(dataTable).select(config.select));
         if (!prepared || prepared.empty) return { data: [], error: null };
         return prepared.query
           .order(config.orderBy, { ascending: config.orderAsc ?? false })
@@ -525,7 +515,7 @@ export function DataPage({ kind }) {
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
       </Card>
 
-      <p className="muted" style={{ marginTop: 10, fontSize: 11 }}>
+      <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
         {filterCount > 1
           ? 'Filtres combinables · la pagination et l’export s’appliquent au résultat filtré complet.'
           : 'La pagination et l’export s’appliquent au résultat filtré complet, pas seulement à la page affichée.'}

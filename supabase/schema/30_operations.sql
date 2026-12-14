@@ -31,13 +31,32 @@ begin
  select s.*,a.full_name,a.avatar_path,ps.base_price,ps.currency,
  (select round(avg(r.rating),1) from reviews r where r.pro_id=p.id and r.status='published') rating,
  (select count(*) from reviews r where r.pro_id=p.id and r.status='published') review_count,
- p.is_live and p.heartbeat_at>now()-interval '2 minutes' as available
+ coalesce(p.is_live and not p.is_in_service and p.heartbeat_at is not null and p.heartbeat_at>now()-make_interval(secs=>(select presence_seconds from app_settings)),false) as available
  from salons s join pro_profiles p on p.id=s.pro_id join profiles a on a.id=p.id
  join pro_services ps on ps.pro_id=p.id
  where s.is_active and p.verification_status='approved' and not a.is_suspended and a.deleted_at is null
  and ps.is_active and ps.service_type=p_service and ps.currency=p_currency limit 100
  ) t),'[]'::jsonb);
 end $$;
+
+create or replace function public.get_active_pros()
+returns table(id uuid,display_name text,commune text,avatar_url text,avg_rating numeric,service_type text)
+language sql security definer stable set search_path=public,pg_temp as $$
+ select distinct on (p.id)
+  p.id,coalesce(nullif(trim(pr.full_name),''),'Artisan'),'Kinshasa'::text,
+  coalesce(pr.avatar_path,''),
+  coalesce(round((select avg(r.rating)::numeric from reviews r where r.pro_id=p.id and r.status='published'),1),0::numeric),
+  coalesce(ps.service_type::text,'')
+ from pro_profiles p
+ join profiles pr on pr.id=p.id
+ left join pro_services ps on ps.pro_id=p.id and ps.is_active
+ cross join app_settings cfg
+ where p.is_live and not p.is_in_service and p.verification_status='approved'
+  and pr.is_suspended=false and pr.deleted_at is null
+  and p.heartbeat_at>now()-make_interval(secs=>cfg.presence_seconds)
+ order by p.id,ps.service_type
+ limit 20;
+$$;
 
 create function public.admin_action(p_action text,p_target uuid default null,p_data jsonb default '{}',p_reason text default null) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare amount numeric; cur currency_code; b numeric; next_settings app_settings; old_settings jsonb; target_role text; previous jsonb;
@@ -105,6 +124,32 @@ begin
  return jsonb_build_object('ok',true,'balance',b);
 end $$;
 
+create function public.authorize_recharge_retry(
+ p_id uuid,p_confirmation text,p_reason text
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare r recharge_requests; before_state jsonb; retry_message text:='Le support a vérifié le paiement précédent. Vous pouvez lancer une nouvelle recharge.';
+begin
+ perform app_private.require_admin('finance');
+ if p_confirmation is null or p_confirmation not in ('provider_failed','not_charged') then
+  raise exception 'La vérification du paiement est obligatoire.';
+ end if;
+ if length(trim(coalesce(p_reason,'')))<12 then
+  raise exception 'Précisez la vérification effectuée auprès de Flexpaie ou de l’opérateur.';
+ end if;
+ select * into r from public.recharge_requests where id=p_id for update;
+ if not found then raise exception 'Recharge introuvable.'; end if;
+ if r.currency<>'CDF' then raise exception 'Cette recharge antérieure doit être traitée par le support.'; end if;
+ if r.status not in ('pending','unknown') then raise exception 'Cette recharge n’est plus en attente; aucune reprise n’est nécessaire.'; end if;
+ before_state:=jsonb_build_object('status',r.status,'reference',r.reference,'flexpaie_reference',r.flexpaie_reference,'amount',r.amount,'currency',r.currency);
+ update public.recharge_requests set status='failed',message=retry_message,updated_at=now() where id=p_id returning * into r;
+ perform app_private.audit('authorize_recharge_retry',p_id,trim(p_reason),jsonb_build_object(
+  'confirmation',p_confirmation,'before',before_state,
+  'after',jsonb_build_object('status',r.status,'reference',r.reference)
+ ));
+ perform app_private.notify(r.pro_id,'Nouvelle tentative autorisée','Après vérification de votre recharge précédente, vous pouvez en lancer une nouvelle.','recharge',r.id);
+ return jsonb_build_object('ok',true,'status',r.status,'recharge_id',r.id);
+end $$;
+
 create function public.admin_dashboard(p_days integer default 7) returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
 begin
  perform app_private.require_admin('read');
@@ -127,8 +172,11 @@ begin
  if not found then raise exception 'Compte professionnel indisponible.'; end if;
  select * into r from recharge_requests where idempotency_key=p_key;
  if found then
-  if r.pro_id<>p_pro or r.amount<>p_amount or r.currency<>p_currency or r.phone<>p_phone then raise exception 'Référence de recharge déjà utilisée.'; end if;
+  if r.pro_id<>p_pro or r.amount<>p_amount or r.currency<>p_currency or r.phone<>p_phone or r.operator<>p_operator then raise exception 'Référence de recharge déjà utilisée.'; end if;
   return r;
+ end if;
+ if (select count(*) from recharge_requests where pro_id=p_pro and created_at>now()-interval '1 minute')>=3 then
+  raise exception 'Trop de tentatives rapprochées. Attendez une minute avant de réessayer.';
  end if;
  insert into recharge_requests(pro_id,idempotency_key,amount,currency,phone,operator,reference)
  values(p_pro,p_key,p_amount,p_currency,p_phone,p_operator,'EREA_'||replace(p_key::text,'-','')) returning * into r;
@@ -160,6 +208,14 @@ end $$;
 create function public.dispatch_tick() returns void language plpgsql security definer set search_path=public,pg_temp as $$
 declare o record;
 begin
- update pro_profiles set is_live=false where is_live and heartbeat_at<now()-make_interval(secs=>(select presence_seconds from app_settings));
+ update pro_profiles p set is_live=false,updated_at=now()
+ from app_settings s
+ where p.is_live and (
+  p.heartbeat_at is null
+  or p.heartbeat_at<=now()-make_interval(secs=>s.presence_seconds)
+  or p.verification_status<>'approved'
+  or exists(select 1 from profiles a where a.id=p.id and (a.is_suspended or a.deleted_at is not null))
+  or (not s.promo_live_enabled and coalesce((select w.balance from wallet_accounts w where w.pro_id=p.id and w.currency='CDF'),0)<s.minimum_cdf)
+ );
  for o in select id from orders where status='pending' order by created_at limit 100 for update skip locked loop perform app_private.advance_dispatch(o.id); end loop;
 end $$;

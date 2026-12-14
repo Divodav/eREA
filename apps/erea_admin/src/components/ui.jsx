@@ -407,22 +407,32 @@ export function Checkbox({ label, ...props }) {
 
 export function CopyButton({ value, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const resetTimer = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(resetTimer.current), []);
+
   return (
     <button
       type="button"
       className="btn btn-ghost btn-sm"
       onClick={async () => {
+        window.clearTimeout(resetTimer.current);
         try {
           await navigator.clipboard.writeText(String(value ?? ''));
           setCopied(true);
-          window.setTimeout(() => setCopied(false), 1600);
+          setCopyError(false);
+          resetTimer.current = window.setTimeout(() => setCopied(false), 1600);
         } catch {
           setCopied(false);
+          setCopyError(true);
+          resetTimer.current = window.setTimeout(() => setCopyError(false), 2400);
         }
       }}
+      aria-live="polite"
     >
       {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-      {copied ? 'Copié' : label}
+      {copyError ? 'Copie impossible' : copied ? 'Copié' : label}
     </button>
   );
 }
@@ -546,16 +556,26 @@ const ToastContext = createContext({ push: () => {} });
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const timers = useRef(new Map());
+
+  useEffect(() => () => {
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current.clear();
+  }, []);
 
   const push = useCallback((toast) => {
     const id = crypto.randomUUID();
     setToasts((current) => [...current.slice(-2), { id, ...toast }]);
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      timers.current.delete(id);
       setToasts((current) => current.filter((item) => item.id !== id));
     }, 6000);
+    timers.current.set(id, timer);
   }, []);
 
   const dismiss = useCallback((id) => {
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
     setToasts((current) => current.filter((item) => item.id !== id));
   }, []);
 

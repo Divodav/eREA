@@ -37,7 +37,12 @@
   --btn-primary-bg: var(--brand-primary);
   --btn-primary-text: var(--on-brand-primary);
   --btn-primary-hover-bg: var(--brand-primary-hover);
+  --focus-ring: var(--brand-primary);
   --card-radius: 16px;
+  --type-caption: 12px;
+  --type-body: 14px;
+  --type-section: 18px;
+  --type-display: 26px;
 
   /* Alias conservés pour les composants existants. */
   --gold: var(--brand-primary);
@@ -61,8 +66,8 @@
   /* Texte */
   --text: var(--text-strong);
   --text-2: var(--text-body);
-  --text-3: #737a87;
-  --text-4: #4d5461;
+  --text-3: #969da9;
+  --text-4: #8b929e;
 
   /* Sémantique */
   --green: #34d399;
@@ -115,7 +120,7 @@ body {
     radial-gradient(800px 420px at 100% 0%, rgba(96, 165, 250, 0.04), transparent 60%);
   background-attachment: fixed;
   color: var(--text);
-  font-size: 13.5px;
+  font-size: var(--type-body);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -159,13 +164,13 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 ::selection {
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-brand-primary);
 }
 
 ::-webkit-scrollbar {
@@ -201,7 +206,7 @@ button {
 
 .mono {
   font-family: ui-monospace, 'Cascadia Code', 'Consolas', monospace;
-  font-size: 12px;
+  font-size: var(--type-caption);
   letter-spacing: -0.01em;
 }
 
@@ -248,7 +253,7 @@ button {
 }
 
 .eyebrow {
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -301,10 +306,10 @@ button {
   border-radius: 5px;
   background: var(--gold);
   padding: 3px 5px;
-  font-size: 8.5px;
+  font-size: var(--type-caption);
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: #0a0a0a;
+  color: var(--on-brand-primary);
 }
 
 .side-scroll {
@@ -319,7 +324,7 @@ button {
 
 .side-group-title {
   padding: 0 10px 8px;
-  font-size: 9.5px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -336,7 +341,7 @@ button {
   padding: 8px 10px;
   border-radius: var(--r-sm);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--type-body);
   font-weight: 500;
   transition:
     background var(--speed),
@@ -383,7 +388,7 @@ button {
   border-radius: 99px;
   padding: 1px 6px;
   background: rgba(255, 255, 255, 0.06);
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 700;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
@@ -406,7 +411,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 99px;
   padding: 4px 9px;
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 600;
   color: var(--text-2);
 }
@@ -422,7 +427,7 @@ button {
 .side-foot small {
   display: block;
   margin-top: 8px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-4);
 }
 
@@ -496,7 +501,7 @@ button {
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   color: var(--text);
   outline: none;
 }
@@ -512,7 +517,7 @@ button {
   border-radius: 5px;
   padding: 1px 5px;
   font-family: inherit;
-  font-size: 10px;
+  font-size: var(--type-caption);
   color: var(--text-3);
   cursor: pointer;
 }
@@ -544,7 +549,7 @@ button {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -580,12 +585,12 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   font-weight: 600;
 }
 
 .operator-role {
-  font-size: 10px;
+  font-size: var(--type-caption);
   color: var(--gold);
   font-weight: 600;
 }
@@ -601,7 +606,7 @@ button {
   background: var(--surface-3);
   border: 1px solid var(--line-strong);
   font-family: Montserrat, Inter, sans-serif;
-  font-size: 11px;
+  font-size: var(--type-caption);
   font-weight: 800;
   color: var(--text);
 }
@@ -609,19 +614,19 @@ button {
 .avatar.gold {
   background: var(--gold);
   border-color: transparent;
-  color: #0a0a0a;
+  color: var(--on-brand-primary);
 }
 
 .avatar.sm {
   height: 26px;
   width: 26px;
-  font-size: 9.5px;
+  font-size: var(--type-caption);
 }
 
 .avatar.lg {
   height: 52px;
   width: 52px;
-  font-size: 17px;
+  font-size: var(--type-section);
 }
 
 .content {
@@ -662,7 +667,7 @@ button {
   align-items: center;
   gap: 6px;
   margin-bottom: 8px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -679,14 +684,14 @@ button {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  font-size: 23px;
+  font-size: var(--type-section);
   font-weight: 800;
   letter-spacing: -0.035em;
 }
 
 .page-sub {
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   color: var(--text-2);
   max-width: 72ch;
 }
@@ -709,7 +714,7 @@ button {
   border: 1px solid transparent;
   border-radius: var(--r-sm);
   padding: 7px 13px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -729,12 +734,12 @@ button {
 }
 
 .btn-primary {
-  background: var(--gold);
-  color: #0a0a0a;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--gold-hover);
+  background: var(--btn-primary-hover-bg);
 }
 
 .btn-secondary {
@@ -771,13 +776,13 @@ button {
 .btn-sm {
   min-height: 28px;
   padding: 4px 9px;
-  font-size: 11px;
+  font-size: var(--type-caption);
 }
 
 .btn-lg {
   min-height: 44px;
   padding: 10px 18px;
-  font-size: 13px;
+  font-size: var(--type-body);
 }
 
 .btn-block {
@@ -831,6 +836,7 @@ button {
 .grid + .grid {
   margin-top: 16px;
 }
+
 /* Carte dont le contenu doit occuper toute la hauteur de la grille (graphique). */
 .card-fill {
   display: flex;
@@ -861,7 +867,7 @@ button {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -872,7 +878,7 @@ button {
 
 .card-sub {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -892,7 +898,7 @@ button {
   gap: 10px;
   border-top: 1px solid var(--line);
   padding: 12px 18px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -936,7 +942,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -946,7 +952,7 @@ button {
 .stat-value {
   margin-top: 9px;
   font-family: Montserrat, Inter, sans-serif;
-  font-size: 30px;
+  font-size: var(--type-display);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.045em;
@@ -955,7 +961,7 @@ button {
 }
 
 .stat-value small {
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 600;
   color: var(--text-3);
   letter-spacing: 0;
@@ -967,7 +973,7 @@ button {
   align-items: center;
   gap: 8px;
   margin-top: 9px;
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -977,7 +983,7 @@ button {
   gap: 3px;
   border-radius: 99px;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 700;
 }
 
@@ -1031,7 +1037,7 @@ button {
 table.data {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--type-body);
 }
 
 table.data thead th {
@@ -1042,7 +1048,7 @@ table.data thead th {
   background: var(--surface-2);
   padding: 11px 14px;
   text-align: left;
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1060,7 +1066,7 @@ table.data thead th .sort {
   padding: 0;
   text-align: left;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1119,7 +1125,7 @@ table.data td.num .sort {
 .cell-sub {
   display: block;
   margin-top: 1px;
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1149,7 +1155,7 @@ table.data td.num .sort {
   border: 1px solid var(--line);
   border-radius: 99px;
   padding: 2px 8px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   font-weight: 600;
   white-space: nowrap;
   color: var(--text-2);
@@ -1205,7 +1211,7 @@ table.data td.num .sort {
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.03);
   padding: 3px 7px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-2);
 }
 
@@ -1238,7 +1244,7 @@ table.data td.num .sort {
 
 .filter > span,
 .field-label {
-  font-size: 10px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1254,7 +1260,7 @@ table.data td.num .sort {
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.035);
   padding: 7px 10px;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   color: var(--text);
   transition:
     border-color var(--speed),
@@ -1305,12 +1311,12 @@ table.data td.num .sort {
 }
 
 .field-hint {
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
 .field-error {
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--red);
 }
 
@@ -1327,7 +1333,7 @@ table.data td.num .sort {
   border-radius: 6px;
   background: transparent;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: var(--type-caption);
   font-weight: 600;
   color: var(--text-3);
   transition:
@@ -1340,8 +1346,8 @@ table.data td.num .sort {
 }
 
 .segmented button.active {
-  background: var(--gold);
-  color: #0a0a0a;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .chips-row {
@@ -1365,7 +1371,7 @@ table.data td.num .sort {
   border: 0;
   background: transparent;
   padding: 10px 14px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   font-weight: 600;
   color: var(--text-3);
   white-space: nowrap;
@@ -1393,7 +1399,7 @@ table.data td.num .sort {
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.07);
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--type-caption);
   color: var(--text-2);
 }
 
@@ -1452,7 +1458,7 @@ table.data td.num .sort {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   font-weight: 600;
 }
 
@@ -1461,7 +1467,7 @@ table.data td.num .sort {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1469,7 +1475,7 @@ table.data td.num .sort {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1501,7 +1507,7 @@ table.data td.num .sort {
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.06);
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: var(--type-caption);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -1525,7 +1531,7 @@ table.data td.num .sort {
   gap: 12px;
   border-bottom: 1px solid var(--line-soft);
   padding: 8px 0;
-  font-size: 12.5px;
+  font-size: var(--type-body);
 }
 
 .kv-row:last-child {
@@ -1603,12 +1609,12 @@ table.data td.num .sort {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   font-weight: 600;
 }
 
 .timeline-time {
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   font-weight: 400;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
@@ -1616,7 +1622,7 @@ table.data td.num .sort {
 
 .timeline-note {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1646,13 +1652,13 @@ table.data td.num .sort {
 }
 
 .empty h3 {
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 700;
 }
 
 .empty p {
   max-width: 46ch;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1662,7 +1668,7 @@ table.data td.num .sort {
   justify-content: center;
   gap: 10px;
   padding: 44px 24px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1732,7 +1738,7 @@ table.data td.num .sort {
   border-radius: var(--r-md);
   background: var(--red-soft);
   padding: 10px 14px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: #fca5a5;
   margin-bottom: 16px;
 }
@@ -1745,7 +1751,7 @@ table.data td.num .sort {
   border-radius: var(--r-sm);
   background: rgba(255, 204, 0, 0.05);
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text-2);
 }
 
@@ -1823,7 +1829,7 @@ table.data td.num .sort {
   gap: 10px;
   border-top: 1px solid var(--line);
   padding: 11px 18px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1855,13 +1861,13 @@ table.data td.num .sort {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
 .note p {
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   color: var(--text-2);
   white-space: pre-wrap;
 }
@@ -1912,13 +1918,13 @@ table.data td.num .sort {
 }
 
 .modal-head h2 {
-  font-size: 15px;
+  font-size: var(--type-body);
   font-weight: 700;
 }
 
 .modal-head p {
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -1952,7 +1958,7 @@ table.data td.num .sort {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text-2);
 }
 
@@ -1965,7 +1971,7 @@ table.data td.num .sort {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  font-size: 12px;
+  font-size: var(--type-caption);
 }
 
 .diff-row {
@@ -2017,7 +2023,7 @@ table.data td.num .sort {
   background: var(--surface-2);
   padding: 11px 12px;
   box-shadow: var(--shadow-md);
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text);
   animation: rise 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -2052,7 +2058,7 @@ table.data td.num .sort {
   display: block;
   margin-bottom: 1px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-caption);
 }
 
 .toast button {
@@ -2087,7 +2093,7 @@ table.data td.num .sort {
   flex: 1;
   border: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: var(--type-body);
   color: var(--text);
   outline: none;
 }
@@ -2100,7 +2106,7 @@ table.data td.num .sort {
 
 .palette-group {
   padding: 8px 10px 4px;
-  font-size: 9.5px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2117,7 +2123,7 @@ table.data td.num .sort {
   background: transparent;
   padding: 9px 10px;
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   color: var(--text-2);
 }
 
@@ -2129,7 +2135,7 @@ table.data td.num .sort {
 
 .palette-item kbd {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: var(--type-caption);
   color: var(--text-4);
 }
 
@@ -2163,7 +2169,7 @@ table.data td.num .sort {
 }
 
 .auth-card h1 {
-  font-size: 21px;
+  font-size: var(--type-section);
   text-align: center;
   font-weight: 800;
 }
@@ -2171,7 +2177,7 @@ table.data td.num .sort {
 .auth-card .auth-sub {
   margin: 6px 0 22px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   color: var(--text-2);
 }
 
@@ -2190,14 +2196,14 @@ table.data td.num .sort {
   justify-content: space-between;
   gap: 10px;
   margin-top: 14px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
 }
 
 .auth-card small {
   display: block;
   margin-top: 18px;
   text-align: center;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   line-height: 1.5;
   color: var(--text-4);
 }
@@ -2209,7 +2215,7 @@ table.data td.num .sort {
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.025);
   padding: 9px 11px;
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -2237,7 +2243,7 @@ table.data td.num .sort {
   padding: 8px;
   text-align: center;
   font-family: ui-monospace, monospace;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--gold);
 }
 
@@ -2265,7 +2271,7 @@ table.data td.num .sort {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -2306,7 +2312,7 @@ table.data td.num .sort {
 
 .chart-value {
   height: 12px;
-  font-size: 10px;
+  font-size: var(--type-caption);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -2344,7 +2350,7 @@ table.data td.num .sort {
 }
 
 .chart-x {
-  font-size: 9.5px;
+  font-size: var(--type-caption);
   color: var(--text-4);
   white-space: nowrap;
 }
@@ -2354,7 +2360,7 @@ table.data td.num .sort {
   flex-wrap: wrap;
   gap: 14px;
   margin-top: 10px;
-  font-size: 10.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
 }
 
@@ -2411,7 +2417,7 @@ table.data td.num .sort {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text-2);
 }
 
@@ -2478,7 +2484,7 @@ table.data td.num .sort {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: var(--type-caption);
 }
 
 .finance-card dt {
@@ -2541,7 +2547,7 @@ table.data td.num .sort {
 }
 
 .section-title {
-  font-size: 11px;
+  font-size: var(--type-caption);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -2647,11 +2653,25 @@ table.data td.num .sort {
   }
 
   .page-title {
-    font-size: 20px;
+    font-size: var(--type-section);
   }
 }
 
 @media (max-width: 640px) {
+  .btn,
+  .icon-btn,
+  .btn-icon,
+  .input,
+  .select,
+  .textarea {
+    min-height: 48px;
+  }
+
+  .icon-btn,
+  .btn-icon {
+    min-width: 48px;
+  }
+
   .stats {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2688,11 +2708,15 @@ table.data td.num .sort {
   }
 
   .stat-value {
-    font-size: 26px;
+    font-size: var(--type-display);
   }
 
   .auth-card {
     padding: 22px 18px;
+  }
+
+  .auth-card .btn {
+    min-height: 48px;
   }
 }
 
@@ -2720,7 +2744,7 @@ table.data td.num .sort {
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.045);
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   font-weight: 500;
   padding: 5px 10px;
   cursor: pointer;
@@ -2783,7 +2807,7 @@ table.data td.num .sort {
   padding: 12px 16px;
   border-radius: var(--r-md);
   margin-bottom: 16px;
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 500;
 }
 
@@ -2862,7 +2886,7 @@ table.data td.num .sort {
   left: 22px;
 }
 .toggle-switch__label {
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 600;
   color: var(--text-2);
   transition: color 0.2s;
@@ -2910,7 +2934,7 @@ th.tnum {
 
 /* ---- Pagination améliorée ---- */
 .pagination-info {
-  font-size: 11.5px;
+  font-size: var(--type-caption);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -2947,17 +2971,17 @@ th.tnum {
   margin-bottom: 4px;
 }
 .audit-entry__action {
-  font-size: 12.5px;
+  font-size: var(--type-body);
   font-weight: 600;
   color: var(--text-1);
 }
 .audit-entry__meta {
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 .audit-entry__reason {
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--text-2);
   margin-top: 2px;
 }
@@ -2980,7 +3004,7 @@ th.tnum {
 }
 .amount-cdf::after {
   content: ' CDF';
-  font-size: 0.8em;
+  font-size: var(--type-caption);
   font-weight: 400;
   opacity: 0.65;
   margin-left: 2px;
@@ -3057,7 +3081,7 @@ th.tnum {
   grid-template-columns: 1fr 1fr 1fr;
   gap: 8px;
   padding: 8px 14px;
-  font-size: 12.5px;
+  font-size: var(--type-body);
   border-bottom: 1px solid var(--line);
   align-items: center;
 }

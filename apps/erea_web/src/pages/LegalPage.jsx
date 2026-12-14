@@ -33,10 +33,10 @@ const SECTIONS = [
               key={label}
               className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,190px),1fr] sm:gap-4"
             >
-              <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-erea-muted">
+              <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-erea-muted">
                 {label}
               </dt>
-              <dd className="text-[0.8125rem] font-medium text-erea-ink">{value}</dd>
+              <dd className="text-sm font-medium text-erea-ink">{value}</dd>
             </div>
           ))}
         </dl>
@@ -135,7 +135,7 @@ export default function LegalPage() {
       highlight={
         <div className="flex flex-col gap-4 rounded-xl border border-erea-line bg-erea-paper p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-erea-muted">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-erea-muted">
               Société éditrice
             </p>
             <p className="mt-2 font-display text-lg font-bold text-erea-ink">eREA SARL</p>

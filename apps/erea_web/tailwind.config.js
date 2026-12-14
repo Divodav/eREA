@@ -6,9 +6,9 @@ export default {
       colors: {
         erea: {
           yellow: '#FFCC00',
-          yellowDeep: '#E8B400',
+          yellowDeep: '#E6B800',
           yellowSoft: '#FFF6D1',
-          ink: '#0B0B0C',
+          ink: '#0F0F11',
           onyx: '#101013',
           coal: '#17171B',
           paper: '#FBFBF8',

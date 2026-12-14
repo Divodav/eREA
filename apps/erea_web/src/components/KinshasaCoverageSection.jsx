@@ -29,10 +29,10 @@ export default function KinshasaCoverageSection() {
             >
               <div>
                 <div className="flex items-center justify-between gap-1 mb-2">
-                  <span className="text-[10px] uppercase font-extrabold text-zinc-400 tracking-wider">
+                  <span className="text-xs uppercase font-extrabold text-zinc-400 tracking-wider">
                     {c.zone}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     Actif
                   </span>

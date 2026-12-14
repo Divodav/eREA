@@ -53,3 +53,7 @@ apps/erea_client/ios/Flutter/Secrets.xcconfig
 apps/erea_pro/ios/Flutter/Secrets.xcconfig
 .vercel
 .env*
+
+# Certificats Apple et configuration locale de l’éditeur (restent sur le poste)
+*.cer
+.claude/launch.json

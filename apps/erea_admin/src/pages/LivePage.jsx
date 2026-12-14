@@ -6,6 +6,7 @@ import { masksPii } from '../capabilities.js';
 import { useAuth } from '../auth.jsx';
 import { date, maskCoord, maskName, relativeTime } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
+import { profileTableFor } from '../profile-source.js';
 import {
   Badge,
   Button,
@@ -63,7 +64,11 @@ function CoverageMap({ pros, onOpen, masked }) {
               <circle cx={position.x} cy={position.y * 0.68} r={stale ? 1.1 : 1.7} fill={color} opacity="0.9">
                 <title>
                   {masked ? 'Professionnel' : pro.full_name} ·{' '}
-                  {serving ? 'en prestation' : live ? 'en ligne' : 'hors ligne'}
+                  {serving
+                    ? `en prestation · ${live ? 'en ligne' : 'hors ligne'}`
+                    : live
+                    ? 'en ligne'
+                    : 'hors ligne'}
                 </title>
               </circle>
               {!stale && live ? (
@@ -113,7 +118,7 @@ export function Live() {
       let names = new Map();
       if (ids.length) {
         const { data: profiles, error: profileError } = await db
-          .from('profiles')
+          .from(profileTableFor(role))
           .select('id,full_name,phone_number')
           .in('id', ids);
         if (profileError) throw profileError;
@@ -125,7 +130,7 @@ export function Live() {
         phone_number: names.get(row.id)?.phone_number ?? null,
       }));
     },
-    [],
+    [role],
     { pollMs: 30000, realtime: ['pro_profiles'] }
   );
 
@@ -172,7 +177,17 @@ export function Live() {
       <ErrorBanner message={remote.error} onRetry={remote.reload} />
 
       <div className="stats">
-        <StatCard label="En ligne" value={rows.filter((row) => row.is_live).length} meta="prêts à recevoir" icon={MapPin} />
+        <StatCard
+          label="En ligne"
+          value={rows.filter((row) => row.is_live).length}
+          meta="inclut les pros en prestation"
+          icon={MapPin}
+        />
+        <StatCard
+          label="Disponibles"
+          value={rows.filter((row) => row.is_live && !row.is_in_service).length}
+          meta="peuvent recevoir une demande"
+        />
         <StatCard label="En prestation" value={rows.filter((row) => row.is_in_service).length} meta="missions en cours" />
         <StatCard
           label="Positions anciennes"
@@ -180,7 +195,6 @@ export function Live() {
           meta="+ de 2 minutes sans signal"
           icon={ShieldAlert}
         />
-        <StatCard label="Pros géolocalisés" value={rows.filter((row) => positionOf(row)).length} meta="sur le périmètre Kinshasa" />
       </div>
 
       <div className="grid grid-side">
@@ -276,7 +290,9 @@ export function Live() {
                         </td>
                         <td>
                           {row.is_in_service ? (
-                            <Badge tone="warn">En prestation</Badge>
+                            <Badge tone={row.is_live ? 'warn' : 'neutral'}>
+                              {row.is_live ? 'En prestation · en ligne' : 'En prestation · hors ligne'}
+                            </Badge>
                           ) : row.is_live ? (
                             <Badge tone="good" pulse>
                               En ligne

@@ -34,7 +34,7 @@ begin
   p := null;
  end if;
  if p is not null and exists(select 1 from public.profiles where phone_number=p and id<>new.id) then
-  raise exception 'phone_already_exists: Ce numéro de téléphone (+243) est déjà associé à un autre compte eREA.' using errcode='23505';
+  raise exception 'Unable to create account.' using errcode='23505';
  end if;
  insert into public.profiles(id,role,full_name,phone_number) values(new.id,r,n,p)
  on conflict(id) do update set full_name=coalesce(nullif(excluded.full_name,''),public.profiles.full_name),phone_number=coalesce(excluded.phone_number,public.profiles.phone_number);
@@ -47,7 +47,10 @@ end $$;
 create trigger erea_auth_created after insert on auth.users for each row execute function app_private.auth_created();
 
 create function public.check_phone_available(p_phone text) returns boolean language sql stable security definer set search_path=public,pg_temp as $$
- select not exists(select 1 from public.profiles where phone_number=trim(p_phone) and (auth.uid() is null or id<>auth.uid()));
+ select case
+  when (select auth.uid()) is null then true
+  else not exists(select 1 from public.profiles where phone_number=trim(p_phone) and id<>(select auth.uid()))
+ end;
 $$;
 
 create function public.save_profile(p_name text,p_phone text,p_avatar text default null,p_role text default null) returns public.profiles language plpgsql security definer set search_path=public,pg_temp as $$
@@ -140,12 +143,11 @@ begin
  if not found then raise exception 'Compte professionnel requis.'; end if;
  p_currency:='CDF';
  if p.is_in_service and p_currency<>p.active_currency then raise exception 'Terminez votre prestation avant de changer de devise.'; end if;
- if not p_live then update pro_profiles set is_live=false,active_currency=p_currency where id=u; return jsonb_build_object('is_live',false); end if;
+ if not p_live then update pro_profiles set is_live=false,active_currency='CDF',updated_at=now() where id=u; return jsonb_build_object('is_live',false); end if;
  select * into s from app_settings;
  minimum:=s.minimum_cdf;
  select balance into b from wallet_accounts where pro_id=u and currency=p_currency;
  if p.verification_status<>'approved' then raise exception 'Votre identité doit être validée avant de passer en Live.'; end if;
- if p.is_in_service then raise exception 'Une prestation est déjà en cours.'; end if;
  if not s.promo_live_enabled and b<minimum then return jsonb_build_object('is_live',false,'reason','insufficient_balance','balance',b,'minimum',minimum,'missing',minimum-b); end if;
  if p_lat is null or p_lng is null or p_lat not between -5 and -3 or p_lng not between 14 and 17 then raise exception 'Activez votre position dans la zone de Kinshasa.'; end if;
  update pro_profiles set is_live=true,active_currency=p_currency,current_lat=p_lat,current_lng=p_lng,location=st_setsrid(st_makepoint(p_lng,p_lat),4326)::geography,heartbeat_at=now(),updated_at=now() where id=u;

@@ -8,7 +8,9 @@
     "apps/erea_web"
   ],
   "scripts": {
-    "start:admin": "npm --workspace=apps/erea_admin run dev",
+    "start:admin": "npm --workspace=apps/erea_admin run dev:dev",
+    "start:admin:dev": "npm --workspace=apps/erea_admin run dev:dev",
+    "start:admin:prod": "npm --workspace=apps/erea_admin run dev:prod",
     "start:web": "npm --workspace=apps/erea_web run dev",
     "build:admin": "npm --workspace=apps/erea_admin run build",
     "build:web": "npm --workspace=apps/erea_web run build",

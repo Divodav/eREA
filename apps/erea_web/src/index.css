@@ -8,20 +8,33 @@
    ------------------------------------------------------------------ */
 :root {
   --erea-yellow: #ffcc00;
-  --erea-yellow-deep: #e8b400;
-  --erea-ink: #0b0b0c;
+  --erea-yellow-deep: #e6b800;
+  --erea-ink: #0f0f11;
   --erea-onyx: #101013;
   --erea-paper: #fbfbf8;
   --erea-line: #e6e3dc;
 
+  --brand-primary: var(--erea-yellow);
+  --brand-primary-hover: var(--erea-yellow-deep);
+  --on-brand-primary: var(--erea-ink);
   --bg-canvas: var(--erea-paper);
   --bg-surface: #ffffff;
   --text-strong: var(--erea-ink);
   --text-body: #35353b;
   --text-muted: #6d6d74;
-  --border-hairline: var(--erea-line);
+  --border-default: var(--erea-line);
+  --border-hairline: var(--border-default);
 
-  --radius-card: 1.25rem;
+  --btn-primary-bg: var(--brand-primary);
+  --btn-primary-text: var(--on-brand-primary);
+  --btn-primary-hover-bg: var(--brand-primary-hover);
+  --focus-ring: var(--erea-ink);
+  --card-radius: 1.25rem;
+  --radius-card: var(--card-radius);
+  --type-caption: 0.75rem;
+  --type-body: 0.875rem;
+  --type-section: 1.125rem;
+  --type-display: 1.625rem;
   --shadow-card: 0 1px 2px rgba(11, 11, 12, 0.04);
 }
 
@@ -61,7 +74,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--erea-ink);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 3px;
     border-radius: 2px;
   }
@@ -95,7 +108,7 @@
   }
 
   .eyebrow {
-    @apply inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-caps text-erea-muted;
+    @apply inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-caps text-erea-muted;
   }
 
   .eyebrow::before {
@@ -120,16 +133,22 @@
   }
 
   .lead {
-    @apply text-[1.0625rem] leading-[1.65] text-erea-muted sm:text-lg;
+    @apply text-base leading-[1.65] text-erea-muted;
   }
 
   /* Boutons ------------------------------------------------------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-[0.9375rem] font-semibold transition duration-200 ease-cubic focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold transition duration-200 ease-cubic focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply bg-erea-yellow text-erea-ink shadow-soft hover:bg-erea-yellowDeep hover:shadow-lift active:translate-y-px;
+    @apply shadow-soft hover:shadow-lift active:translate-y-px;
+    background-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--btn-primary-hover-bg);
   }
 
   .btn-dark {
@@ -145,11 +164,11 @@
   }
 
   .btn-sm {
-    @apply gap-1.5 rounded-lg px-4 py-2.5 text-[0.8125rem];
+    @apply gap-1.5 rounded-lg px-4 py-2.5 text-sm;
   }
 
   .link-arrow {
-    @apply inline-flex items-center gap-2 text-[0.9375rem] font-semibold text-erea-ink transition-colors hover:text-erea-ink/70;
+    @apply inline-flex items-center gap-2 text-sm font-semibold text-erea-ink transition-colors hover:text-erea-ink/70;
   }
 
   .link-arrow svg {

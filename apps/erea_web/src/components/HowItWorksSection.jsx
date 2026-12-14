@@ -50,7 +50,7 @@ export default function HowItWorksSection() {
                 <h3 className="font-display text-xl font-bold leading-snug text-erea-ink">
                   {step.title}
                 </h3>
-                <p className="mt-3 max-w-xl text-[0.9375rem] leading-relaxed text-erea-muted">
+                <p className="mt-3 max-w-xl text-sm leading-relaxed text-erea-muted">
                   {step.description}
                 </p>
               </div>

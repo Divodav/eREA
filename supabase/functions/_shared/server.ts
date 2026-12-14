@@ -24,25 +24,54 @@ export async function json(req: Request) {
 }
 export async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await admin.rpc(name, args);
-  if (error) throw new HttpError(error.code === '42501' ? 403 : 400, error.message);
+  if (error) {
+    if (error.code === '42501') throw new HttpError(403, 'Accès refusé.');
+    if (error.code === '23505' || error.code?.startsWith('23')) {
+      throw new HttpError(409, 'Cette action est déjà traitée ou n’est plus disponible.');
+    }
+    throw new HttpError(400, 'La demande n’a pas pu être traitée. Vérifiez les informations puis réessayez.');
+  }
   return data;
 }
 export function serve(handler: (req: Request) => Promise<unknown>) {
   Deno.serve(async req => {
     const origin = req.headers.get('origin');
     const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173,https://admin.erea-app.com,https://www.admin.erea-app.com').split(',');
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Vary': 'Origin',
+      'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
+    };
     if (origin && allowed.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
     if (origin && !allowed.includes(origin)) return new Response(JSON.stringify({ error: 'Origine refusée.' }), { status: 403, headers });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'Méthode refusée.' }), { status: 405, headers });
     try { return new Response(JSON.stringify(await handler(req)), { status: 200, headers }); }
-    catch (e) { const error = e as Error; console.error(error.name, error.message);
+    catch (e) { const error = e as Error; console.error('edge_function_failed', { name: error.name, code: (e as { code?: string })?.code });
       return new Response(JSON.stringify({ error: e instanceof HttpError ? error.message : 'Le service est momentanément indisponible.' }), { status: e instanceof HttpError ? e.status : 500, headers }); }
   });
 }
 export async function request(endpoint: string, options: RequestInit) {
-  const response = await fetch(endpoint, { ...options, signal: AbortSignal.timeout(12000) });
+  const target = new URL(endpoint);
+  const allowedHosts = new Set([
+    'backend.flexpay.cd',
+    'apicheck.flexpaie.com',
+    'routes.googleapis.com',
+  ]);
+  if (target.protocol !== 'https:' || !allowedHosts.has(target.hostname) || target.username || target.password) {
+    throw new HttpError(502, 'Le service de paiement est momentanément indisponible.');
+  }
+  const response = await fetch(target, {
+    ...options,
+    redirect: 'error',
+    signal: AbortSignal.timeout(12000),
+  });
   if (!response.ok) throw new HttpError(502, 'Le service externe ne répond pas. Nous vérifions votre demande.');
   return response.json();
 }

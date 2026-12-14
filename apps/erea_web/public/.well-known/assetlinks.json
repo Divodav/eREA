@@ -1,0 +1,26 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.erea.client",
+      "sha256_cert_fingerprints": [
+        "56:8A:50:45:1A:86:AE:92:02:1E:3B:E2:7A:52:E8:30:15:C1:92:3D:1B:37:8F:64:5F:B6:84:A7:27:DA:6E:D2"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.erea.pro",
+      "sha256_cert_fingerprints": [
+        "41:EB:E5:EF:4D:42:7B:BB:D4:B1:FE:12:E9:F7:AC:E9:F6:17:CB:47:64:46:F3:5A:F8:1A:B0:87:C1:03:07:CE"
+      ]
+    }
+  }
+]

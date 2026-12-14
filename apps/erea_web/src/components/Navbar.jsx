@@ -61,7 +61,7 @@ export default function Navbar() {
               <Link
                 key={link.href}
                 to={`/${link.href}`}
-                className="group relative py-2 text-[0.8125rem] font-medium text-erea-body transition-colors hover:text-erea-ink"
+                className="group relative py-2 text-sm font-medium text-erea-body transition-colors hover:text-erea-ink"
               >
                 {link.label}
                 <span className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-erea-ink transition-transform duration-300 ease-cubic group-hover:scale-x-100" />
@@ -82,7 +82,7 @@ export default function Navbar() {
             aria-expanded={open}
             aria-controls="menu-mobile"
             aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-erea-line text-erea-ink lg:hidden"
+            className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-erea-line text-erea-ink lg:hidden"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>

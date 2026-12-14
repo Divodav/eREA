@@ -112,9 +112,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
+  /// Le numéro WhatsApp reste obligatoire pour les professionnels (vérification
+  /// d'identité), mais il est facultatif pour les clients.
+  bool get _phoneRequired => app(context).product == Product.pro;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final phoneRequired = _phoneRequired;
 
     return Screen(
       widget.requiredProfile ? 'Finaliser mon inscription' : 'Mon profil',
@@ -126,6 +131,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             )
           : null,
       child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(24),
         children: [
           if (widget.requiredProfile) ...[
@@ -153,7 +159,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       tr(
                         app(context).product == Product.pro
                             ? 'Bienvenue sur eREA Pro ! Confirmez votre nom et votre numéro WhatsApp (+243) pour accéder à votre espace professionnel.'
-                            : 'Bienvenue sur eREA ! Indiquez votre numéro WhatsApp (+243) pour finaliser votre compte et commander vos services.',
+                            : 'Bienvenue sur eREA ! Vérifiez votre nom pour finaliser votre compte. Le numéro WhatsApp est facultatif.',
                       ),
                       style: const TextStyle(fontSize: 12.5, height: 1.4),
                     ),
@@ -265,11 +271,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
               children: [
                 Field('Nom complet', name, icon: Icons.person_outline),
                 Field(
-                  'Téléphone WhatsApp (+243)',
+                  phoneRequired
+                      ? 'Téléphone WhatsApp (+243)'
+                      : 'Téléphone WhatsApp (+243) – facultatif',
                   telephone,
                   icon: Icons.phone_android_outlined,
                   keyboard: TextInputType.phone,
+                  inputAction: TextInputAction.done,
+                  hint: '0812345678',
+                  helper: 'Exemple : 0812345678 ou +243 812 345 678',
                   validator: (v) {
+                    if (!phoneRequired && (v ?? '').trim().isEmpty) {
+                      return null;
+                    }
                     try {
                       phone(v ?? '');
                       return null;
@@ -290,18 +304,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
       bottom: ActionButton(
         widget.requiredProfile ? 'Accéder à l’application' : 'Enregistrer',
         onPressed: () async {
+          FocusManager.instance.primaryFocus?.unfocus();
           if (!key.currentState!.validate()) return;
           final controller = app(context);
           final ok = await controller.perform(() async {
-            final normalizedPhone = phone(telephone.text);
-            final phoneAvailable = await controller.repository.rpc(
-              'check_phone_available',
-              {'p_phone': normalizedPhone},
-            );
-            if (phoneAvailable == false) {
-              throw StateError(
-                'Ce numéro de téléphone ($normalizedPhone) est déjà associé à un autre compte eREA.',
+            // Numéro vide autorisé côté client : on enregistre alors null.
+            final String? normalizedPhone =
+                !phoneRequired && telephone.text.trim().isEmpty
+                ? null
+                : phone(telephone.text);
+            if (normalizedPhone != null) {
+              final phoneAvailable = await controller.repository.rpc(
+                'check_phone_available',
+                {'p_phone': normalizedPhone},
               );
+              if (phoneAvailable == false) {
+                throw StateError(
+                  'Ce numéro de téléphone ($normalizedPhone) est déjà associé à un autre compte eREA.',
+                );
+              }
             }
             await controller.repository.rpc('save_profile', {
               'p_name': name.text.trim(),

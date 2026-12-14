@@ -31,11 +31,11 @@ export default function Footer() {
                 className="h-11 w-auto object-contain"
               />
             </Link>
-            <p className="mt-5 max-w-sm text-[0.8125rem] leading-relaxed text-white/70">
+            <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/70">
               eREA prépare un service de mise en relation pour des soins de beauté à domicile
               ou en salon à Kinshasa. Les réservations ne sont pas encore ouvertes.
             </p>
-            <p className="mt-3 text-[11px] leading-relaxed text-white/40">
+            <p className="mt-3 text-xs leading-relaxed text-white/75">
               Les professionnels seront vérifiés avant l’ouverture. Objectif de couverture :
               les 24 communes de Kinshasa.
             </p>
@@ -43,10 +43,10 @@ export default function Footer() {
 
           {/* Navigation plateforme */}
           <nav aria-label="Navigation de la plateforme" className="md:col-span-3">
-            <h2 className="text-[10px] font-semibold uppercase tracking-caps text-white/35">
+            <h2 className="text-xs font-semibold uppercase tracking-caps text-white/75">
               Plateforme
             </h2>
-            <ul className="mt-4 space-y-2.5 text-[0.8125rem]">
+            <ul className="mt-4 space-y-2.5 text-sm">
               {PLATFORM_LINKS.map(([label, href]) => (
                 <li key={href}>
                   <Link
@@ -57,7 +57,7 @@ export default function Footer() {
                   </Link>
                 </li>
               ))}
-              <li className="pt-2 text-[11px] text-white/35">
+              <li className="pt-2 text-xs text-white/75">
                 Kinshasa, RDC
               </li>
             </ul>
@@ -65,10 +65,10 @@ export default function Footer() {
 
           {/* Cadre légal & conformité */}
           <nav aria-label="Cadre légal et conformité" className="md:col-span-4">
-            <h2 className="text-[10px] font-semibold uppercase tracking-caps text-erea-yellow">
+            <h2 className="text-xs font-semibold uppercase tracking-caps text-erea-yellow">
               Cadre Légal & Sécurité
             </h2>
-            <ul className="mt-4 space-y-2.5 text-[0.8125rem]">
+            <ul className="mt-4 space-y-2.5 text-sm">
               {LEGAL_LINKS.map(([label, href]) => (
                 <li key={href}>
                   <Link
@@ -84,10 +84,10 @@ export default function Footer() {
         </div>
 
         {/* Barre inférieure de copyright et accès direct */}
-        <div className="flex flex-col gap-4 pt-6 text-[11px] text-white/40 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 pt-6 text-xs text-white/75 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} eREA SARL. Tous droits réservés.</p>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <Link to="/cgu" className="transition-colors hover:text-white">
               CGU
             </Link>
@@ -105,7 +105,7 @@ export default function Footer() {
             </Link>
           </div>
 
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-erea-yellow/80">
+          <p className="font-display text-xs font-semibold uppercase tracking-[0.22em] text-erea-yellow/80">
             Votre style, en un clic.
           </p>
         </div>

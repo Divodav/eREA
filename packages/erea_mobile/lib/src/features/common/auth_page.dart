@@ -54,6 +54,9 @@ class _AuthPageState extends State<AuthPage> {
     setState(() => isRegister = registerMode);
   }
 
+  /// Le numéro WhatsApp est obligatoire pour eREA Pro, facultatif pour le client.
+  bool get _phoneRequired => app(context).product == Product.pro;
+
   Future<void> submit() async {
     if (_authBusy) return;
     FocusScope.of(context).unfocus();
@@ -70,15 +73,21 @@ class _AuthPageState extends State<AuthPage> {
             'Veuillez accepter les conditions générales et la politique de confidentialité pour créer votre compte.',
           );
         }
-        final normalizedPhone = phone(telephone.text);
-        final phoneAvailable = await controller.repository.rpc(
-          'check_phone_available',
-          {'p_phone': normalizedPhone},
-        );
-        if (phoneAvailable == false) {
-          throw StateError(
-            'Ce numéro de téléphone ($normalizedPhone) est déjà associé à un compte eREA. Connectez-vous ou utilisez un autre numéro.',
+        // Numéro facultatif côté client : vide => aucun numéro enregistré.
+        final String? normalizedPhone =
+            !_phoneRequired && telephone.text.trim().isEmpty
+            ? null
+            : phone(telephone.text);
+        if (normalizedPhone != null) {
+          final phoneAvailable = await controller.repository.rpc(
+            'check_phone_available',
+            {'p_phone': normalizedPhone},
           );
+          if (phoneAvailable == false) {
+            throw StateError(
+              'Ce numéro de téléphone ($normalizedPhone) est déjà associé à un compte eREA. Connectez-vous ou utilisez un autre numéro.',
+            );
+          }
         }
         final result = await controller.repository.db.auth.signUp(
           email: email.text.trim().toLowerCase(),
@@ -319,11 +328,20 @@ class _AuthPageState extends State<AuthPage> {
                               icon: Icons.person_outline_rounded,
                             ),
                             Field(
-                              'Téléphone WhatsApp (+243)',
+                              _phoneRequired
+                                  ? 'Téléphone WhatsApp (+243)'
+                                  : 'Téléphone WhatsApp (+243) – facultatif',
                               telephone,
                               icon: Icons.phone_android_outlined,
                               keyboard: TextInputType.phone,
+                              hint: '0812345678',
+                              helper:
+                                  'Exemple : 0812345678 ou +243 812 345 678',
                               validator: (v) {
+                                if (!_phoneRequired &&
+                                    (v ?? '').trim().isEmpty) {
+                                  return null;
+                                }
                                 try {
                                   phone(v ?? '');
                                   return null;

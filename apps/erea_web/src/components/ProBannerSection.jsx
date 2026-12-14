@@ -18,7 +18,7 @@ export default function ProBannerSection() {
             <br />
             <span className="text-erea-yellow">vos conditions.</span>
           </h2>
-          <p className="mt-6 max-w-xl text-[0.9375rem] leading-relaxed text-white/65">
+          <p className="mt-6 max-w-xl text-sm leading-relaxed text-white/65">
             À l’ouverture, les professionnels pourront recevoir des demandes proches,
             fixer leurs tarifs et gérer leur agenda. Le taux de commission en vigueur est
             actuellement de 20 % et peut être ajusté par l’équipe eREA. Chaque offre indique
@@ -30,7 +30,7 @@ export default function ProBannerSection() {
         <dl className="divide-y divide-white/10 self-center border-y border-white/10 lg:col-span-5">
           {FACTS.map(([label, value]) => (
             <div key={label} className="flex items-baseline justify-between gap-8 py-6">
-              <dt className="text-[10px] font-semibold uppercase tracking-caps text-white/40">
+              <dt className="text-xs font-semibold uppercase tracking-caps text-white/75">
                 {label}
               </dt>
               <dd className="text-right text-sm font-semibold text-white">{value}</dd>

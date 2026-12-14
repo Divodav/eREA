@@ -63,7 +63,7 @@ const SECTIONS = [
           La position d’un client est une donnée sensible. Elle est traitée avec un
           dispositif de floutage à trois niveaux :
         </p>
-        <div className="my-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[0.8125rem] leading-relaxed text-amber-950">
+        <div className="my-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
           <strong className="block text-amber-950">Système de floutage intelligent</strong>
           Lorsqu’une demande de soin est diffusée auprès des artisans à proximité, l’adresse
           exacte et le numéro de téléphone du client sont masqués. L’artisan ne voit qu’un
@@ -200,7 +200,7 @@ export default function PrivacyPage() {
             ],
           ].map(([term, detail]) => (
             <div key={term}>
-              <p className="font-display text-[0.8125rem] font-bold text-erea-ink">{term}</p>
+              <p className="font-display text-sm font-bold text-erea-ink">{term}</p>
               <p className="mt-1 text-xs leading-relaxed text-erea-muted">{detail}</p>
             </div>
           ))}

@@ -40,7 +40,7 @@ String phone(String input) {
   if (value.length == 9) value = '243$value';
   if (!RegExp(r'^243[0-9]{9}$').hasMatch(value)) {
     throw const FormatException(
-      'Indiquez un numéro congolais valide (+243 et 9 chiffres).',
+      'Numéro invalide. Saisissez 9 chiffres après +243, par exemple 0812345678 ou +243 812 345 678.',
     );
   }
   return '+$value';

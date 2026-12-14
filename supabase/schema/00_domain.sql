@@ -25,6 +25,8 @@ create table public.admin_memberships (
  admin_role text not null check(admin_role in ('super_admin','support','finance','read_only')),
  is_active boolean not null default true, created_at timestamptz not null default now()
 );
+create index profiles_suspended_clients_idx
+ on public.profiles(role,is_suspended,created_at desc);
 create table public.app_settings (
  id boolean primary key default true check(id),
  commission_rate numeric(5,4) not null default .20 check(commission_rate between 0 and 1),
@@ -54,10 +56,15 @@ create table public.pro_profiles (
  current_lng double precision check(current_lng between -180 and 180),
  location extensions.geography(point,4326), heartbeat_at timestamptz,
  system_score integer not null default 100 check(system_score between 0 and 100),
- updated_at timestamptz not null default now(),
- check(not (is_live and is_in_service))
+ updated_at timestamptz not null default now()
 );
+-- is_live records the professional's online choice. A professional can stay
+-- online while serving; is_in_service independently blocks further offers.
 create index pro_location_idx on public.pro_profiles using gist(location);
+create index pro_verification_queue_idx
+ on public.pro_profiles(verification_status,updated_at asc);
+create index pro_stale_live_idx
+ on public.pro_profiles(heartbeat_at asc) where is_live;
 create table public.wallet_accounts (
  pro_id uuid not null references public.pro_profiles(id),
  currency public.currency_code not null, balance numeric(12,2) not null default 0,
@@ -116,6 +123,11 @@ create unique index one_active_client_order on public.orders(client_id) where st
 create unique index one_active_pro_order on public.orders(pro_id) where status in ('accepted','in_progress');
 create index orders_history_idx on public.orders(created_at desc);
 create index orders_pro_history_idx on public.orders(pro_id,created_at desc);
+create index orders_client_history_idx on public.orders(client_id,created_at desc);
+create index orders_client_status_history_idx on public.orders(client_id,status,created_at desc);
+create index orders_pro_status_history_idx on public.orders(pro_id,status,created_at desc);
+create index orders_pending_queue_idx on public.orders(status,created_at asc);
+create index orders_salon_client_idx on public.orders(salon_id,client_id);
 create table public.order_locations (
  order_id uuid primary key references public.orders(id),
  origin_lat double precision not null, origin_lng double precision not null,
@@ -136,10 +148,12 @@ create table public.dispatch_offers (
  offered_at timestamptz, expires_at timestamptz, unique(order_id,pro_id)
 );
 create index dispatch_pro_idx on public.dispatch_offers(pro_id,status,expires_at);
+create index dispatch_order_status_idx on public.dispatch_offers(order_id,status);
 create table public.order_events (
  id bigint generated always as identity primary key, order_id uuid not null references public.orders(id),
  status public.order_status not null, actor_id uuid, detail text, created_at timestamptz not null default now()
 );
+create index order_events_order_history_idx on public.order_events(order_id,created_at asc);
 create table public.wallet_transactions (
  id uuid primary key default gen_random_uuid(), pro_id uuid not null references public.pro_profiles(id),
  currency public.currency_code not null, amount numeric(12,2) not null check(amount<>0),
@@ -160,11 +174,14 @@ create table public.recharge_requests (
  status text not null default 'pending' check(status in ('pending','success','failed','unknown')),
  message text, initiated_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
-create unique index one_pending_recharge on public.recharge_requests(pro_id) where status in ('pending','unknown');
+create index recharge_pro_history_idx on public.recharge_requests(pro_id,created_at desc);
+create index recharge_queue_idx on public.recharge_requests(status,created_at asc);
 create table public.payment_events (
  id bigint generated always as identity primary key, recharge_id uuid references public.recharge_requests(id),
  event_key text not null unique, payload jsonb not null, created_at timestamptz not null default now()
 );
+create index payment_events_recharge_idx
+ on public.payment_events(recharge_id,created_at desc);
 create table public.reviews (
  id uuid primary key default gen_random_uuid(), order_id uuid not null unique references public.orders(id),
  client_id uuid not null references public.profiles(id), pro_id uuid not null references public.pro_profiles(id),
@@ -172,6 +189,8 @@ create table public.reviews (
  tags text[] not null default '{}', status text not null default 'published' check(status in ('published','reported','hidden')),
  created_at timestamptz not null default now()
 );
+create index reviews_pro_history_idx on public.reviews(pro_id,created_at desc);
+create index reviews_report_queue_idx on public.reviews(status,created_at asc);
 create table public.disputes (
  id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders(id),
  author_id uuid not null references public.profiles(id), reason text not null,
@@ -179,11 +198,14 @@ create table public.disputes (
  status text not null default 'open' check(status in ('open','in_progress','resolved','rejected')),
  assigned_to uuid references public.profiles(id), resolution text, created_at timestamptz not null default now(), resolved_at timestamptz
 );
+create index disputes_order_idx on public.disputes(order_id);
+create index disputes_queue_idx on public.disputes(status,created_at asc);
 create table public.dispute_messages (
  id uuid primary key default gen_random_uuid(), dispute_id uuid not null references public.disputes(id),
  author_id uuid not null references public.profiles(id), body text not null check(length(body) between 1 and 5000),
  is_internal boolean not null default false, created_at timestamptz not null default now()
 );
+create index dispute_messages_dispute_history_idx on public.dispute_messages(dispute_id,created_at asc);
 create table public.notifications (
  id uuid primary key default gen_random_uuid(), user_id uuid not null references public.profiles(id),
  title text not null, body text not null, target text, target_id uuid,

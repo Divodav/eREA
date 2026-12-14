@@ -42,7 +42,7 @@ serve(async req => {
   const rawCandidates: Record<string, unknown>[] =
     Array.isArray(candidates) ? candidates : [];
 
-  // Enrichir avec les profils publics (prénom, avatar, note)
+  // Enrichir avec les informations strictement nécessaires (initiale, avatar, note)
   // On ne retourne jamais l'identifiant ni la position exacte du pro.
   const proIds: string[] = rawCandidates
     .map(c => c.id as string)
@@ -81,16 +81,13 @@ serve(async req => {
     const proId = candidate.id as string;
     const profile = profilesMap[proId] ?? {};
     const fullName = (profile.full_name as string | undefined) ?? '';
-    // Anonymiser : uniquement le prénom (1er mot)
-    const firstName = fullName.trim().split(' ')[0] ?? '';
-    const initial = firstName.charAt(0).toUpperCase() || '?';
+    const initial = fullName.trim().charAt(0).toUpperCase() || '?';
 
     return {
       lat: Math.round(Number(candidate.lat) * 100) / 100,
       lng: Math.round(Number(candidate.lng) * 100) / 100,
       distance_km: Math.round(Number(candidate.straight_km ?? 0) * 10) / 10,
       base_price: Number(candidate.base_price ?? 0),
-      first_name: firstName,
       initial,
       avatar_url: (profile.avatar_url ?? null) as string | null,
       rating: ratingsMap[proId] ?? null,

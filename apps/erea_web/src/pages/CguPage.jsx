@@ -200,7 +200,7 @@ export default function CguPage() {
       sections={SECTIONS}
       highlight={
         <div className="rounded-xl border border-erea-line bg-erea-paper p-5 sm:p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-erea-muted">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-erea-muted">
             L’essentiel en trois points
           </p>
           <dl className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -213,7 +213,7 @@ export default function CguPage() {
               ['Prix verrouillé', 'Le total est figé avant la confirmation de la commande.'],
             ].map(([term, detail]) => (
               <div key={term}>
-                <dt className="font-display text-[0.8125rem] font-bold text-erea-ink">{term}</dt>
+                <dt className="font-display text-sm font-bold text-erea-ink">{term}</dt>
                 <dd className="mt-1 text-xs leading-relaxed text-erea-muted">{detail}</dd>
               </div>
             ))}

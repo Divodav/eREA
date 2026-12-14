@@ -4,6 +4,35 @@ import path from 'path';
 
 const productionSupabaseHost = 'jlhxekawyooctjoigbbe.supabase.co';
 
+export function validatePublicSupabaseKey(key) {
+  if (typeof key !== 'string' || !key) {
+    throw new Error('Production Admin builds require the public Supabase URL and key.');
+  }
+  if (key.startsWith('sb_secret_')) {
+    throw new Error('A Supabase secret key cannot be embedded in a browser build.');
+  }
+  if (key.startsWith('sb_publishable_')) {
+    if (key.length <= 'sb_publishable_'.length) {
+      throw new Error('Production Admin builds require a valid publishable Supabase key.');
+    }
+    return;
+  }
+
+  const segments = key.split('.');
+  if (segments.length !== 3) {
+    throw new Error('Browser builds accept only an anon or publishable Supabase key.');
+  }
+  try {
+    const header = JSON.parse(Buffer.from(segments[0], 'base64url').toString('utf8'));
+    const payload = JSON.parse(Buffer.from(segments[1], 'base64url').toString('utf8'));
+    if (!['HS256', 'ES256', 'RS256'].includes(header.alg) || payload.role !== 'anon') {
+      throw new Error('non-public JWT');
+    }
+  } catch {
+    throw new Error('Browser builds accept only an anon or publishable Supabase key.');
+  }
+}
+
 export function validateProductionEnvironment(env) {
   if (env.VITE_APP_ENV !== 'production') {
     throw new Error('Production Admin builds require VITE_APP_ENV=production.');
@@ -22,31 +51,16 @@ export function validateProductionEnvironment(env) {
     throw new Error('Production Admin builds must target the provisioned REA PROD Supabase project over HTTPS.');
   }
 
-  const key = env.VITE_SUPABASE_ANON_KEY;
-  if (key.startsWith('sb_secret_')) {
-    throw new Error('A Supabase secret key cannot be embedded in a browser build.');
-  }
-  if (key.startsWith('eyJ')) {
-    try {
-      const payload = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
-      if (payload.role !== 'anon') throw new Error('non-public JWT role');
-    } catch {
-      throw new Error('Production Admin builds accept only an anon or publishable Supabase key.');
-    }
-  } else if (!key.startsWith('sb_publishable_')) {
-    throw new Error('Production Admin builds accept only an anon or publishable Supabase key.');
-  }
+  validatePublicSupabaseKey(env.VITE_SUPABASE_ANON_KEY);
 }
 
 export default defineConfig(({ mode, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
+  if (env.VITE_SUPABASE_ANON_KEY) {
+    validatePublicSupabaseKey(env.VITE_SUPABASE_ANON_KEY);
+  }
   if (env.VITE_APP_ENV === 'production' && !isPreview) {
     validateProductionEnvironment(env);
-  } else if (!isPreview) {
-    const key = env.VITE_SUPABASE_ANON_KEY || '';
-    if (key.startsWith('sb_secret_')) {
-      throw new Error('A Supabase secret key cannot be embedded in a browser build.');
-    }
   }
 
   return {

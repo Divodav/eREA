@@ -65,6 +65,7 @@ export const ACTION_ACCESS = {
   moderate_review: ['super_admin', 'support'],
   adjust_wallet: ['super_admin', 'finance'],
   reconcile_recharge: ['super_admin', 'finance'],
+  retry_recharge: ['super_admin', 'finance'],
   settings: ['super_admin'],
   membership: ['super_admin'],
   invite_admin: ['super_admin'],
@@ -99,7 +100,7 @@ export function canEditSettings(role) {
 
 /** Rôles dont les données personnelles sont masquées par défaut. */
 export function masksPii(role) {
-  return role === 'read_only';
+  return role !== 'super_admin';
 }
 
 /** Une action est-elle visible dans l'interface pour ce rôle ? */

@@ -99,7 +99,7 @@ export function Meta({ label, value, dark = false }) {
   return (
     <div>
       <dt
-        className={`text-[10px] font-semibold uppercase tracking-[0.16em] ${
+        className={`text-xs font-semibold uppercase tracking-[0.16em] ${
           dark ? 'text-erea-mutedDark' : 'text-erea-muted'
         }`}
       >

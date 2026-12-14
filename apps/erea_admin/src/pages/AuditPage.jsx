@@ -193,7 +193,7 @@ export function Audit() {
             />
           </div>
           <span className="spacer" />
-          <span className="muted" style={{ fontSize: 11 }}>
+          <span className="muted" style={{ fontSize: 12 }}>
             {total} événement{total > 1 ? 's' : ''}
           </span>
         </div>
@@ -313,7 +313,7 @@ export function Audit() {
                 background: 'rgba(0,0,0,0.35)',
                 maxHeight: 320,
                 overflow: 'auto',
-                fontSize: 11,
+                fontSize: 12,
                 color: 'var(--text-2)',
               }}
             >

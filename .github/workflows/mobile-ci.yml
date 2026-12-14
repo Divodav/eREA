@@ -1,0 +1,85 @@
+name: Mobile CI
+
+on:
+  pull_request:
+    paths:
+      - apps/erea_client/**
+      - apps/erea_pro/**
+      - packages/erea_mobile/**
+      - packages/erea_ui/**
+      - fastlane/**
+      - scripts/ci/**
+      - Gemfile
+      - .github/workflows/mobile-ci.yml
+      - .github/workflows/mobile-release.yml
+  push:
+    branches: [main, develop]
+    paths:
+      - apps/erea_client/**
+      - apps/erea_pro/**
+      - packages/erea_mobile/**
+      - packages/erea_ui/**
+      - fastlane/**
+      - scripts/ci/**
+      - Gemfile
+      - .github/workflows/mobile-ci.yml
+      - .github/workflows/mobile-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze eREA ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [client, pro]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          channel: stable
+          cache: true
+          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+      - name: Resolve dependencies
+        working-directory: apps/erea_${{ matrix.app }}
+        run: flutter pub get
+      - name: Analyze
+        working-directory: apps/erea_${{ matrix.app }}
+        run: flutter analyze --fatal-infos
+
+  tests:
+    name: Mobile tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          channel: stable
+          cache: true
+          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+      - name: Resolve shared package dependencies
+        working-directory: packages/erea_mobile
+        run: flutter pub get
+      - name: Test shared package
+        working-directory: packages/erea_mobile
+        run: flutter test --no-pub
+      - name: Resolve client app dependencies
+        working-directory: apps/erea_client
+        run: flutter pub get
+      - name: Test client and Pro flows
+        working-directory: apps/erea_client
+        run: flutter test --no-pub

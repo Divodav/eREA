@@ -8,38 +8,43 @@
 
 ## 1. Identité de Marque, Logo Officiel & Philosophie Visuelle
 
-L'identité visuelle d'eREA allie l'énergie, l'élégance et la rigueur professionnelle. Conçue pour ressortir avec force et distinction sur les écrans mobiles et web :
-- **Le Jaune eREA (#FCBA00 / #FFC500)** incarne la lumière, le prestige, la beauté rayonnante et l'optimisme.
-- **Le Noir onyx (#111015 / #0F0F11)** confère une assise prestigieuse, premium et structurée.
-- **Le Blanc pur (#FFFFFF)** apporte la clarté et l'éclat des contrastes.
+eREA est une place de marché de beauté et de soins à la demande en RDC. Son identité associe la créativité et le style à la confiance nécessaire pour réserver un professionnel et gérer une prestation.
+
+- **Archétype** : le Guide (expertise, confiance et clarté), avec une expression secondaire de Créateur (style, beauté et expression personnelle).
+- **Proposition de valeur** : permettre au client de trouver et réserver un professionnel de beauté à proximité, tout en donnant au professionnel les outils pour développer et gérer son activité.
+- **Publics** : clients qui recherchent un service fiable et simple; professionnels qui veulent être visibles, recevoir des demandes et suivre leur activité; équipe d'administration qui doit piloter le service avec précision.
+- **Voix** : chaleureuse, claire, fiable et valorisante. Les textes sont en français simple, expliquent les conséquences d'une action et évitent les promesses non garanties.
 - **Signature officielle** : **« VOTRE STYLE, EN UN CLIC. »**
+
+Le jaune eREA **`#FFCC00`** est l'accent numérique de référence. Le noir onyx **`#0F0F11`** porte les textes et les surfaces sombres; le blanc **`#FFFFFF`** et le papier **`#FBFBF8`** créent les surfaces claires. Les écrans clairs privilégient la confiance et la lecture; l'Admin et les vues sombres du Pro privilégient la concentration. Le texte posé sur le jaune reste noir.
 
 ### 1.1. Déclinaisons Officielles du Logo eREA
 
 Le logo eREA se décline en 5 versions maîtresses adaptées à chaque contexte d'affichage :
 
 1. **Version Fond Clair (`logo.png`)** : 
-   - Fond transparent, monogramme `è` noir onyx (#111015) surmonté d'un point jaune or (#FCBA00), lettrage `REA` jaune or avec la lettre `A` stylisée sous forme de tondeuse de précision professionnelle.
+   - Fond transparent, monogramme `è` noir onyx (#0F0F11) surmonté d'un point jaune, lettrage `REA` jaune avec la lettre `A` stylisée sous forme de tondeuse de précision professionnelle.
    - Signature en bas : `VOTRE STYLE, EN UN CLIC.` en noir onyx.
    - Utilisation : Navbar claire, courriers, documents officiels, interfaces sur fond blanc.
 
 2. **Version Fond Sombre (`logo_dark.png`)** :
-   - Fond transparent, monogramme `è` blanc pur (#FFFFFF) avec point jaune or (#FCBA00), lettrage `REA` et tondeuse jaune or avec accents nets.
+   - Fond transparent, monogramme `è` blanc pur (#FFFFFF) avec point jaune, lettrage `REA` et tondeuse jaune avec accents nets.
    - Signature en bas : `VOTRE STYLE, EN UN CLIC.` en blanc pur.
    - Utilisation : Console eREA Admin, écrans Splash, Footer sombre, mode nuit de l'application Pro.
 
 3. **Version Jaune Marque (`logo_yellow.png` / `logo_card_yellow.png`)** :
-   - Fond jaune doré marque (#FCBA00), lettrage et tondeuse en noir profond avec point d'accent blanc pur.
+   - Fond jaune marque (#FFCC00), lettrage et tondeuse en noir profond avec point d'accent blanc pur.
    - Utilisation : Bannières promotionnelles, supports événementiels, écrans de transition.
 
 4. **Monogramme & Icône d'Application (`icon_512.png`, `favicon.png`, `favicon.svg`)** :
-   - Monogramme `è` emblématique centré sur un squircle jaune or (#FCBA00).
+   - Monogramme `è` emblématique centré sur un squircle jaune (#FFCC00).
    - Utilisation : Icônes d'application mobile, favicons navigateurs web, avatars et badges de notification.
 
 5. **Spécifications Techniques du Logo** :
    - **Ratio horizontal étalon** : `2.40:1` (ex: 744 × 310 px).
    - **Zone de protection minimale** : 15% de la hauteur du logo sur les 4 côtés.
-   - **Interdiction formelle** : Toute déformation d'anamorphose ou altération de la tondeuse intégrée dans la lettre `A`.
+   - **Interdiction formelle** : toute déformation ou altération de la tondeuse intégrée dans la lettre `A`.
+   - Les icônes d'interface utilisent un trait cohérent de 1,5 à 2 px (ou dp); conserver une même famille d'icônes dans un écran.
 
 ---
 
@@ -63,7 +68,17 @@ Le logo eREA se décline en 5 versions maîtresses adaptées à chaque contexte 
 | `erea-surface` | **`#1A1A1E`** | `rgb(26, 26, 30)` | Fond des cartes et conteneurs sur thème sombre. |
 | `erea-white` | **`#FFFFFF`** | `rgb(255, 255, 255)`| Fond principal de l'application Client (clarté et confiance). |
 
-### 2.2. Tokens Sémantiques (Statuts Applicatifs)
+### 2.2. Architecture des tokens
+
+Les styles partagés suivent trois couches afin de garder les mêmes intentions entre Flutter et React :
+
+1. **Primitifs** : palette brute (`erea-yellow`, `erea-black`, `erea-white`, couleurs d'état).
+2. **Sémantiques** : rôle visuel (`brand-primary`, `bg-canvas`, `bg-surface`, `text-strong`, `text-muted`, `border-default`).
+3. **Composants** : propriétés d'un composant (`button-primary-bg`, `button-primary-text`, `card-radius`, `field-focus-ring`).
+
+Les thèmes clairs et sombres peuvent choisir des surfaces différentes, mais leurs accents, statuts, textes et états interactifs gardent le même sens.
+
+### 2.3. Tokens Sémantiques (Statuts Applicatifs)
 
 | Statut Métier | Nom du Token | Valeur Hex | Exemple d'Application |
 | :--- | :--- | :--- | :--- |
@@ -80,34 +95,36 @@ Le logo eREA se décline en 5 versions maîtresses adaptées à chaque contexte 
 
 ## 3. Typographie & Hiérarchie Textuelle
 
-Le système typographique combine deux polices modernes et hautement lisibles :
+Le système utilise au plus deux familles, déjà chargées dans les interfaces :
 1. **Montserrat** : Dédiée aux titres d'impact, logos, chiffres de prix et boutons CTA.
 2. **Inter** : Dédiée au corps de texte, descriptions de soins, formulaires et mentions légales.
+
+Un écran n'emploie pas plus de quatre tailles de texte ni plus de trois graisses. Les montants, compteurs et identifiants utilisent des chiffres tabulaires; leur mise en forme ne doit pas remplacer le libellé ni l'unité CDF.
 
 ```text
 ÉCHELLE TYPOGRAPHIQUE eREA :
 
-Display XL   40px / 900 Black     "eREA" (Splash, Titres vitrine)
-Titre 1      28px / 800 Extrabold "Choisissez votre soin"
-Titre 2      22px / 700 Bold      "Dégradé Homme + Barbe"
-Titre 3      18px / 600 Semibold  "Détail de la commande"
-Body Large   16px / 500 Medium    Textes de présentation, libellés boutons
-Body Regular 14px / 400 Regular   Descriptions de prestations, explications
-Caption      12px / 400 Regular   Horodatages, mentions légales, aide
-Monospace    13px / 600 Semibold  Montants en CDF, codes de parrainage, IDs
+Display      26px / 700 Bold      Titre principal et valeur mise en avant
+Section      18px / 600 Semibold  Titre de section et détail important
+Body         14px / 400 Regular   Descriptions, formulaires et boutons
+Caption      12px / 400 Regular   Aide, statuts, horodatages et mentions
 ```
+
+Pour les montants, utiliser Inter avec chiffres tabulaires (`font-variant-numeric: tabular-nums`) dans ces mêmes tailles; ne pas ajouter une police monospace à l'interface.
 
 ---
 
 ## 4. Échelle Spatiale, Grille & Rayons de Courbure
 
 ### 4.1. Grille et Espacements (Base 8 dp)
-Tous les espacements (marges internes `padding` et externes `margin`) respectent des multiples de 8 dp :
+Les espacements suivent une grille de 8 dp et restent des multiples de 4 dp :
 - `4 dp` : Micro-espacement (entre une icône et son libellé).
 - `8 dp` : Espacement compact (entre deux badges ou options).
 - `16 dp` : **Marge latérale standard sur tous les écrans mobiles**.
 - `24 dp` : Séparation entre deux sections logiques d'un écran.
 - `32 dp` à `48 dp` : Respirations de bas de page ou marges d'en-tête.
+
+Le padding des cartes est de 20 à 24 dp sur mobile et de 24 à 32 dp sur desktop.
 
 ### 4.2. Rayons de Courbure (Border Radius)
 eREA adopte des formes arrondies et douces, inspirées de l'univers des cosmétiques :
@@ -123,7 +140,7 @@ eREA adopte des formes arrondies et douces, inspirées de l'univers des cosméti
 ### 5.1. Bouton Principal (`ReaButton`)
 - **Hauteur tactile minimale** : **48 dp** (confort d'usage au pouce).
 - **Positionnement** : Épinglé en bas d'écran (*Sticky Bottom Bar*) sur les étapes critiques (validation de devis, acceptation de course, confirmation de fin de soin).
-- **États intégrés** : Actif, Pressé, Désactivé (fond grisé, clic inopérant), Chargement (spinner centré, texte masqué).
+- **États intégrés** : Actif, Pressé, Focus, Désactivé (fond grisé, clic inopérant) et Chargement (spinner avec libellé conservé).
 
 ### 5.2. Badges de Statut (`ReaBadge`)
 Indicateurs visuels associant une pastille de couleur (`dot`) et un libellé clair :
@@ -156,3 +173,14 @@ Sur les smartphones à grand écran, plus de 75 % des interactions s'effectuent 
 │  └───────────────────────────┘  │
 └─────────────────────────────────┘
 ```
+
+---
+
+## 7. Accessibilité, états et feedback
+
+- Les cibles tactiles mesurent au moins **48 × 48 dp** sur Android et **44 × 44 pt** sur iOS. Les contrôles de l'Admin et du site atteignent 48 px sur les petits écrans.
+- Le clavier permet d'atteindre les contrôles dans un ordre logique; le focus reste visible et les dialogues se ferment avec `Escape`.
+- Le contraste minimal est de **4,5:1** pour le texte courant et de **3:1** pour le grand texte. La couleur n'est jamais le seul indicateur d'un statut.
+- Chaque composant interactif présente les états par défaut, appuyé/survolé, focus, chargement/désactivé et erreur/vide. Une action en cours garde un libellé compréhensible par les lecteurs d'écran.
+- Une recherche vide ou sans résultat explique la situation et propose une suite utile. Les listes vides guident vers l'action suivante; une erreur indique comment réessayer sans masquer des données potentiellement périmées.
+- Les animations respectent le réglage système de réduction des mouvements. Les ombres des surfaces colorées sont teintées, jamais noir pur.

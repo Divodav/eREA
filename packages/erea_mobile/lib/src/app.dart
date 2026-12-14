@@ -243,7 +243,9 @@ class AppGate extends StatelessWidget {
           ),
         );
       }
-      if (state.profile!['phone_number'] == null ||
+      // Le numéro WhatsApp n'est exigé que pour les professionnels ;
+      // côté client il reste facultatif.
+      if ((expected == 'pro' && state.profile!['phone_number'] == null) ||
           (state.profile!['full_name'] ?? '').toString().length < 2 ||
           (expected == 'pro' && state.professional == null))
         return const EditProfilePage(requiredProfile: true);

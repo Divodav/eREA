@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -342,10 +342,10 @@ export function Settings() {
                                   transition: 'left 0.2s', display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,.3)',
                                 }} />
                               </button>
-                              <span style={{ fontSize: 13, fontWeight: 600, color: values[field.key] ? 'var(--gold, #F5A623)' : 'var(--text-2, #888)' }}>
+                              <span style={{ fontSize: 14, fontWeight: 600, color: values[field.key] ? 'var(--gold, #F5A623)' : 'var(--text-2, #888)' }}>
                                 {values[field.key] ? 'Activé' : 'Désactivé'}
                               </span>
-                              {promoBusy && <span style={{ fontSize: 11, color: 'var(--text-2)' }}>Enregistrement…</span>}
+                              {promoBusy && <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Enregistrement…</span>}
                               {promoError && <span className="field-error">{promoError}</span>}
                             </div>
                           ) : field.type === 'textarea' ? (
@@ -459,7 +459,7 @@ export function Settings() {
                           {sanitizeCurrencyHistory(entry.justification) || 'Sans justification.'}
                         </p>
                         {changedKeys.length ? (
-                          <p className="muted" style={{ fontSize: 10.5, marginTop: 4 }}>
+                          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                             Valeurs publiées :{' '}
                             {changedKeys
                               .slice(0, 6)
@@ -476,13 +476,13 @@ export function Settings() {
             </Card>
 
             <Card title="Procédure" icon={ShieldCheck}>
-              <ol className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6, fontSize: 11.5, color: 'var(--text-2)' }}>
+              <ol className="stack" style={{ margin: 0, paddingLeft: 18, gap: 6, fontSize: 12, color: 'var(--text-2)' }}>
                 <li>Vérifier l’aperçu avant/après et les bornes métier.</li>
                 <li>Publier avec une justification compréhensible par un auditeur.</li>
                 <li>Contrôler le résultat sur une commande de recette.</li>
                 <li>Restaurer les valeurs précédentes en cas d’écart inattendu.</li>
               </ol>
-              <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+              <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
                 Une restauration crée une nouvelle entrée d’audit ; l’historique n’est jamais
                 réécrit.
               </p>

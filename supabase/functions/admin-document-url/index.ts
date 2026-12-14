@@ -8,6 +8,7 @@ serve(async req=>{
   if(document_id){
     const {data:doc,error}=await admin.from('pro_documents').select('pro_id,object_path').eq('id',document_id).single();
     if(error||!doc) throw new HttpError(404,'Document introuvable.');
+    if(typeof doc.object_path!=='string'||!doc.object_path.startsWith(`${doc.pro_id}/`)||doc.object_path.includes('..')) throw new HttpError(404,'Document introuvable.');
     bucket='kyc-documents'; path=doc.object_path; target=doc.pro_id; action='view_kyc_document'; details={document_id};
   }else{
     if(!Number.isInteger(attachment_index)||attachment_index<0||attachment_index>4) throw new HttpError(400,'Pièce jointe invalide.');
