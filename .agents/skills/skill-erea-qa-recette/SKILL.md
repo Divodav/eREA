@@ -26,7 +26,7 @@ Cette compétence régit l'ensemble de la démarche d'assurance qualité (QA), l
 | :--- | :--- | :--- | :--- |
 | **eREA Client** | `apps/erea_client` | `flutter test` | Logique BLoC, masquage de coordonnées (privacy), règles de calcul tarifaire, flux de réservation |
 | **eREA Pro** | `apps/erea_pro` | `flutter test` | Logique d'activation Live, solde minimal du wallet, upload KYC, acceptation de dispatch |
-| **Packages Dart** | `packages/erea_*` | `flutter test` | Constantes Kinshasa, entités pures, conversion et formatage devises USD/CDF |
+| **Packages Dart** | `packages/erea_*` | `flutter test` | Constantes Kinshasa, entités pures, formatage des montants CDF |
 | **eREA Admin** | `apps/erea_admin` | `npm test` | Politiques d'accès AAL2/RBAC, formatters, résilience de rendu KYC, modales de décision |
 | **Build Web Admin** | `apps/erea_admin` | `npx vite build --mode development` | Vérification de la compilation JSX/Tailwind, bundling sans erreur de syntaxe |
 | **Backend Supabase** | `supabase/` | `supabase test db` (ou vérifications SQL) | Intégrité des clés étrangères, absence de récursion RLS, conformité RPC |
@@ -55,7 +55,7 @@ Avant de valider une livraison ou une tâche majeure, dérouler ce cycle de rece
   ├── 3. Pro : Passage en statut Live (vérification solde wallet >= S_min)
   ├── 4. Client : Recherche par commune Kinshasa, calcul prix nuit/jour
   ├── 5. Client & Pro : Acceptation de course et ouverture du chat WhatsApp
-  └── 6. Pro : Fin de course, prélèvement commission 20% sur wallet
+  └── 6. Pro : Fin de course, prélèvement de la commission (taux du devis) sur le wallet
 ```
 
 ---

@@ -6,8 +6,8 @@ import { admin, HttpError, json, rpc, serve, user } from '../_shared/server.ts';
  * Réutilise strictement `quote_candidates` (KYC, Live, heartbeat, wallet,
  * devise, rayon) et ne renvoie jamais la position exacte d'un pro.
  * Les coordonnées sont arrondies à ~1 km pour la carte.
- * Retourne également les profils anonymisés (initiale, note, prix de base)
- * pour l'affichage des cartes de pros sur la carte client.
+ * Retourne des repères anonymisés (initiale, note) et le tarif unique eREA.
+ * Aucune photo de pro n'est transmise avant qu'une commande soit acceptée.
  */
 serve(async req => {
   const { id } = await user(req);
@@ -42,24 +42,21 @@ serve(async req => {
   const rawCandidates: Record<string, unknown>[] =
     Array.isArray(candidates) ? candidates : [];
 
-  // Enrichir avec les informations strictement nécessaires (initiale, avatar, note)
+  // Enrichir avec les informations strictement nécessaires (initiale, note)
   // On ne retourne jamais l'identifiant ni la position exacte du pro.
   const proIds: string[] = rawCandidates
     .map(c => c.id as string)
     .filter(Boolean);
 
-  let profilesMap: Record<string, { full_name?: string; avatar_url?: string }> = {};
+  const profilesMap: Record<string, { full_name?: string }> = {};
   if (proIds.length > 0) {
     const { data: profiles } = await admin
       .from('profiles')
-      .select('id, full_name, avatar_url')
+      .select('id, full_name')
       .in('id', proIds);
     if (Array.isArray(profiles)) {
       for (const p of profiles) {
-        profilesMap[p.id] = {
-          full_name: p.full_name ?? '',
-          avatar_url: p.avatar_url ?? null,
-        };
+        profilesMap[p.id] = { full_name: p.full_name ?? '' };
       }
     }
   }
@@ -89,7 +86,6 @@ serve(async req => {
       distance_km: Math.round(Number(candidate.straight_km ?? 0) * 10) / 10,
       base_price: Number(candidate.base_price ?? 0),
       initial,
-      avatar_url: (profile.avatar_url ?? null) as string | null,
       rating: ratingsMap[proId] ?? null,
     };
   });

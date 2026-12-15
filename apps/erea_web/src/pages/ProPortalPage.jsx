@@ -16,6 +16,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  MINIMUM_CDF,
+  MINIMUM_RECHARGE_CDF,
+  formatCdf,
+  normalizedPhone,
+  parseAmount,
+  rechargeAmountError,
+} from '../lib/recharge.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -32,8 +40,6 @@ const OPERATORS = [
 
 const AMOUNTS = [15000, 25000, 50000, 100000];
 const ACTIVE_STATUSES = new Set(['pending', 'unknown']);
-const MINIMUM_CDF = 5000;
-const MINIMUM_RECHARGE_CDF = 15000;
 
 // Aperçu local uniquement (`npm run dev` puis /espace-pro?demo) : affiche
 // l'espace connecté avec des données fictives, sans aucun appel réseau.
@@ -49,10 +55,6 @@ const DEMO_REQUESTS = [
   { id: 'd3', amount: 50000, currency: 'CDF', phone: '243812345678', operator: 'airtel', reference: 'EREA-RC-2N6W9X', status: 'failed', created_at: new Date(Date.now() - 9 * 86400000).toISOString() },
 ];
 
-function formatCdf(value) {
-  const amount = Number(value ?? 0);
-  return `${new Intl.NumberFormat('fr-CD', { maximumFractionDigits: 0 }).format(amount)} CDF`;
-}
 
 function formatDate(value) {
   if (!value) return '—';
@@ -65,16 +67,6 @@ function formatDate(value) {
   }).format(date);
 }
 
-function normalizedPhone(value) {
-  let digits = value.replace(/\D/g, '');
-  if (digits.startsWith('00243')) digits = digits.slice(2);
-  if (digits.startsWith('0')) digits = `243${digits.slice(1)}`;
-  if (digits.length === 9) digits = `243${digits}`;
-  if (!/^243\d{9}$/.test(digits)) {
-    throw new Error('Saisissez un numéro Mobile Money RDC valide (+243 et 9 chiffres).');
-  }
-  return digits;
-}
 
 function statusFor(request) {
   switch (request?.status) {
@@ -389,9 +381,10 @@ export default function ProPortalPage() {
     if ((!supabase && !DEMO) || !profile || working) return;
     setError('');
     setNotice('');
-    const amountValue = Number(amount.replace(/[\s,]/g, ''));
-    if (!Number.isInteger(amountValue) || amountValue < 15000) {
-      setError('Le montant minimum est de 15 000 CDF.');
+    const amountValue = parseAmount(amount);
+    const amountError = rechargeAmountError(amountValue);
+    if (amountError) {
+      setError(amountError);
       return;
     }
     let mobile;

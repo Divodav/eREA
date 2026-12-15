@@ -16,8 +16,6 @@ import 'repository.dart';
 import 'core/audio_service.dart';
 import 'core/external_navigation.dart';
 
-const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
-
 class AppController extends Cubit<AppState> {
   final Product product;
   final EreaRepository repository;
@@ -369,7 +367,7 @@ class AppController extends Cubit<AppState> {
           professional = await repository.own('pro_profiles');
         }
         final professionalRow = professional;
-        if (professionalRow != null && !_hideProWalletForPlay) {
+        if (professionalRow != null) {
           try {
             final eligibility =
                 await repository.rpc('pro_order_eligibility') as Map;
@@ -432,6 +430,7 @@ class AppController extends Cubit<AppState> {
           String table,
           String column, {
           void Function(PostgresChangePayload payload)? onChange,
+          bool Function(PostgresChangePayload payload)? shouldRefresh,
         }) {
           channel.onPostgresChanges(
             event: PostgresChangeEvent.all,
@@ -444,7 +443,7 @@ class AppController extends Cubit<AppState> {
             ),
             callback: (payload) {
               onChange?.call(payload);
-              unawaited(refresh());
+              if (shouldRefresh?.call(payload) ?? true) unawaited(refresh());
             },
           );
         }
@@ -464,10 +463,17 @@ class AppController extends Cubit<AppState> {
           },
         );
         if (product == Product.pro) {
-          listenToOwnRows('pro_profiles', 'id');
-          if (!_hideProWalletForPlay) {
-            listenToOwnRows('wallet_accounts', 'pro_id');
-          }
+          // `heartbeat` réécrit cette ligne à chaque position envoyée : seul un
+          // changement de statut justifie un rafraîchissement complet.
+          listenToOwnRows(
+            'pro_profiles',
+            'id',
+            shouldRefresh: (payload) => proProfileStatusChanged(
+              state.professional,
+              payload.newRecord,
+            ),
+          );
+          listenToOwnRows('wallet_accounts', 'pro_id');
           listenToOwnRows('dispatch_offers', 'pro_id');
         }
         _channel = channel.subscribe();
@@ -564,11 +570,10 @@ class AppController extends Cubit<AppState> {
       );
       if (resumeProPresence) {
         unawaited(
-          watchPosition(
-            live: professional?['is_in_service'] == true,
-          ).catchError((Object error) {
-            if (!isClosed) emit(state.copy(error: friendlyError(error)));
-          }),
+          watchPosition(live: professional?['is_in_service'] == true)
+              .catchError((Object error) {
+                if (!isClosed) emit(state.copy(error: friendlyError(error)));
+              }),
         );
       }
       _retryAttempt = 0;
@@ -591,11 +596,19 @@ class AppController extends Cubit<AppState> {
     }
   }
 
+  /// Un même compte peut être client et pro : chaque app n'affiche que les
+  /// notifications qui la concernent (`audience` nulle = les deux).
+  bool notificationForThisApp(Map<String, dynamic> row) {
+    final audience = row['audience'];
+    return audience == null || audience == product.name;
+  }
+
   /// Son d'une notification reçue pendant que l'app est ouverte.
   void playNotificationSound(Map<String, dynamic> row) {
     if (isClosed || row.isEmpty || row['read_at'] != null) return;
     // Mêmes règles que la liste : la version Pro n'expose pas les recharges.
     if (product == Product.pro && row['target'] == 'recharge') return;
+    if (!notificationForThisApp(row)) return;
     unawaited(
       EreaAudioService.play(
         EreaAudioService.soundFor(
@@ -611,7 +624,7 @@ class AppController extends Cubit<AppState> {
     try {
       final rows = await repository.db
           .from('notifications')
-          .select('id,title,body,target,target_id,read_at,created_at')
+          .select('id,title,body,target,target_id,audience,read_at,created_at')
           .order('created_at', ascending: false)
           .limit(50)
           .timeout(const Duration(seconds: 15));
@@ -619,6 +632,7 @@ class AppController extends Cubit<AppState> {
       final notifications = rows
           .map((row) => Json.from(row as Map))
           .where((row) => product != Product.pro || row['target'] != 'recharge')
+          .where(notificationForThisApp)
           .toList();
       emit(state.copy(notifications: notifications, notificationsLoaded: true));
     } catch (_) {
@@ -669,53 +683,67 @@ class AppController extends Cubit<AppState> {
 
     send(initial);
     // Relevé frais même à l'arrêt : la présence et la fraîcheur restent vraies.
-    _heartbeat = Timer.periodic(
-      Duration(seconds: _livePosition ? 15 : 30),
-      (_) async {
-        try {
-          send(await position());
-        } catch (e) {
-          if (!isClosed) {
-            emit(
-              state.copy(
-                offline: isConnectivityError(e) ? true : state.offline,
-              ),
-            );
-          }
-          // A missing location fix is not a manual offline action. Keep
-          // retrying; the server expires presence only after the grace period.
+    _heartbeat = Timer.periodic(Duration(seconds: _livePosition ? 15 : 30), (
+      _,
+    ) async {
+      try {
+        send(await position());
+      } catch (e) {
+        // Pas de relevé GPS (intérieur, GPS lent) : le téléphone est pourtant
+        // allumé. On renvoie la dernière position connue pour que le pro
+        // reste en ligne ; seul un téléphone éteint ou sans réseau cesse de
+        // donner signe de vie.
+        final last = ownPosition.value;
+        if (last != null) send(last);
+        if (!isClosed) {
+          emit(
+            state.copy(offline: isConnectivityError(e) ? true : state.offline),
+          );
+        }
+      }
+    });
+    final accuracy = _livePosition
+        ? LocationAccuracy.bestForNavigation
+        : LocationAccuracy.high;
+    final distanceFilter = _livePosition ? 5 : 20;
+    // Pro en ligne : l'app continue de donner signe de vie hors de l'écran.
+    // Android : service au premier plan (notification permanente) avec
+    // verrou de veille. iPhone : mode « localisation en arrière-plan »
+    // (UIBackgroundModes dans eREA Pro uniquement).
+    final pro = product == Product.pro;
+    final LocationSettings settings =
+        defaultTargetPlatform == TargetPlatform.iOS
+        ? AppleSettings(
+            accuracy: accuracy,
+            distanceFilter: distanceFilter,
+            activityType: ActivityType.otherNavigation,
+            pauseLocationUpdatesAutomatically: false,
+            allowBackgroundLocationUpdates: pro,
+            showBackgroundLocationIndicator: pro,
+          )
+        : AndroidSettings(
+            accuracy: accuracy,
+            distanceFilter: distanceFilter,
+            intervalDuration: Duration(seconds: _livePosition ? 3 : 20),
+            foregroundNotificationConfig: pro
+                ? const ForegroundNotificationConfig(
+                    notificationTitle: 'eREA Pro · En ligne',
+                    notificationText: 'Vous restez visible pour les demandes proches, même hors de l’application.',
+                    enableWakeLock: true,
+                    setOngoing: true,
+                  )
+                : null,
+          );
+    _location = Geolocator.getPositionStream(locationSettings: settings).listen(
+      send,
+      onError: (Object e) {
+        if (!isClosed) {
+          emit(
+            state.copy(offline: isConnectivityError(e) ? true : state.offline),
+          );
         }
       },
     );
-    _location =
-        Geolocator.getPositionStream(
-          locationSettings: AndroidSettings(
-            accuracy: _livePosition
-                ? LocationAccuracy.bestForNavigation
-                : LocationAccuracy.high,
-            distanceFilter: _livePosition ? 5 : 20,
-            intervalDuration: Duration(seconds: _livePosition ? 3 : 20),
-            foregroundNotificationConfig: product == Product.pro
-                ? const ForegroundNotificationConfig(
-                    notificationTitle: 'eREA Pro · Localisation active',
-                    notificationText:
-                        'Votre position est partagée pendant votre disponibilité.',
-                    enableWakeLock: true,
-                  )
-                : null,
-          ),
-        ).listen(
-          send,
-          onError: (Object e) {
-            if (!isClosed) {
-              emit(
-                state.copy(
-                  offline: isConnectivityError(e) ? true : state.offline,
-                ),
-              );
-            }
-          },
-        );
   }
 
   /// Envoie le dernier relevé en respectant un écart minimal entre deux
@@ -754,7 +782,9 @@ class AppController extends Cubit<AppState> {
       });
     } catch (e) {
       if (!isClosed) {
-        emit(state.copy(offline: isConnectivityError(e) ? true : state.offline));
+        emit(
+          state.copy(offline: isConnectivityError(e) ? true : state.offline),
+        );
       }
     } finally {
       _sendingPosition = false;
@@ -922,6 +952,28 @@ String friendlyError(Object error) {
     return 'Une erreur est survenue. Réessayez.';
   }
   return cleaned;
+}
+
+/// Vrai si la ligne `pro_profiles` reçue change un statut affiché par l'app
+/// Pro. Les seuls battements de présence (`heartbeat_at`, position,
+/// `updated_at`) ne déclenchent pas de rafraîchissement complet.
+@visibleForTesting
+bool proProfileStatusChanged(
+  Map<String, dynamic>? known,
+  Map<String, dynamic> incoming,
+) {
+  if (known == null || incoming.isEmpty) return true;
+  const statusColumns = [
+    'is_live',
+    'is_in_service',
+    'verification_status',
+    'verification_reason',
+    'document_type',
+    'active_currency',
+  ];
+  return statusColumns.any(
+    (column) => incoming.containsKey(column) && incoming[column] != known[column],
+  );
 }
 
 bool isConnectivityError(Object error) {

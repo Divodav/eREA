@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../app.dart';
 import '../../../controller.dart';
@@ -12,13 +12,14 @@ import '../../../domain.dart';
 import '../../../ui.dart';
 import '../../../order_page.dart';
 import '../../../common_pages.dart';
+import '../../../core/external_navigation.dart';
+import 'background_guide.dart';
+import 'billing_portal.dart';
 import 'kyc_page.dart';
 import 'pro_setup_page.dart';
 import 'reviews_page.dart';
 import 'salon_page.dart';
 import 'services_page.dart';
-
-const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
 
 class ProHome extends StatelessWidget {
   const ProHome({super.key});
@@ -48,14 +49,13 @@ class ProHome extends StatelessWidget {
           orders: state.orders,
         ),
         builder: (context, state) {
-          final androidStoreBuild =
-              defaultTargetPlatform == TargetPlatform.android;
           final professional = state.professional;
           final live = professional?['is_live'] == true;
-          // Android Play builds do not expose or read wallet features. The
-          // server remains authoritative when the professional goes online.
+          // Tant que l'éligibilité n'a pas pu être lue, on laisse essayer : le
+          // serveur reste seul juge au passage en ligne.
           final walletEligible =
-              _hideProWalletForPlay || professional?['wallet_eligible'] == true;
+              professional?['wallet_eligible'] == true ||
+              professional?['wallet_eligibility_known'] != true;
           final approved = professional?['verification_status'] == 'approved';
           final currentOrder = state.currentOrder;
           final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -174,13 +174,8 @@ class ProHome extends StatelessWidget {
                                   '${professional?['verification_reason'] ?? ''}'
                                       .trim(),
                               onToggle: (value) => _toggleLive(context, value),
-                              onReceiveOrders: () => _receiveOrders(
-                                context,
-                                walletEligible,
-                                androidStoreBuild,
-                              ),
-                              hideFinancialDetails:
-                                  _hideProWalletForPlay || androidStoreBuild,
+                              onManageBilling: () =>
+                                  openProBillingPortal(context),
                               onKyc: () => open(context, const ProSetupPage()),
                             ),
                             if (currentOrder != null) ...[
@@ -252,7 +247,7 @@ class ProHome extends StatelessWidget {
                                     SizedBox(
                                       width: width,
                                       child: _QuickTile(
-                                        label: 'Services & tarifs',
+                                        label: 'Mes services',
                                         icon: Icons.content_cut_rounded,
                                         isDark: isDark,
                                         onTap: () =>
@@ -342,7 +337,11 @@ class ProHome extends StatelessWidget {
             'p_lng': position.longitude,
           })
           .catchError((Object error) {
-            if (defaultTargetPlatform == TargetPlatform.android) {
+            // Un refus métier du serveur (identité à valider, commande client
+            // en cours, position hors zone…) est affiché tel quel : seul un
+            // incident technique garde le message de disponibilité générique.
+            if (defaultTargetPlatform == TargetPlatform.android &&
+                !(error is PostgrestException && error.code == 'P0001')) {
               return <String, dynamic>{
                 'is_live': false,
                 'reason': 'unavailable',
@@ -357,18 +356,42 @@ class ProHome extends StatelessWidget {
       return response;
     });
 
+    if (result?['is_live'] == true && context.mounted) {
+      await _ensureOfferAlerts(context);
+      if (context.mounted) await showBackgroundGuideOnce(context);
+      return;
+    }
     if (result != null && result['is_live'] != true && context.mounted) {
       if (result['reason'] == 'insufficient_balance') {
-        if (_hideProWalletForPlay ||
-            defaultTargetPlatform == TargetPlatform.android) {
-          _showAvailabilityMessage(context);
-        } else {
-          await _openWalletPortal(context);
-        }
+        showProBillingRequired(context);
         return;
       }
       _showAvailabilityMessage(context);
     }
+  }
+
+  /// En ligne sans autorisation des notifications, le pro ne serait ni
+  /// alerté ni sonné quand une demande arrive app fermée : on la redemande.
+  Future<void> _ensureOfferAlerts(BuildContext context) async {
+    if (!EreaPushNotifications.isInitialized ||
+        await EreaPushNotifications.hasPermission()) {
+      return;
+    }
+    if (!context.mounted) return;
+    final enabled = await app(context)
+        .enablePushNotifications()
+        .catchError((Object _) => false);
+    if (enabled || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(
+          tr(
+            'Autorisez les notifications d’eREA Pro dans les réglages du téléphone pour être alerté des nouvelles demandes.',
+          ),
+        ),
+      ),
+    );
   }
 
   void _showAvailabilityMessage(BuildContext context) {
@@ -381,48 +404,6 @@ class ProHome extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _receiveOrders(
-    BuildContext context,
-    bool walletEligible,
-    bool androidStoreBuild,
-  ) async {
-    if (walletEligible) {
-      await _toggleLive(context, true);
-      return;
-    }
-    if (_hideProWalletForPlay || androidStoreBuild) {
-      await _toggleLive(context, true);
-      return;
-    }
-    await _openWalletPortal(context);
-  }
-
-  Future<void> _openWalletPortal(BuildContext context) async {
-    try {
-      final response = await app(context).repository.db.functions
-          .invoke('create-pro-portal-handoff')
-          .timeout(const Duration(seconds: 15));
-      final data = response.data;
-      final url = data is Map ? Uri.tryParse('${data['url'] ?? ''}') : null;
-      if (url == null ||
-          url.scheme != 'https' ||
-          url.host != 'erea-app.com' ||
-          url.path != '/espace-pro' ||
-          !await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw StateError('Le portail wallet ne peut pas être ouvert.');
-      }
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Impossible d’ouvrir la recharge sécurisée. Vérifiez votre connexion puis réessayez.',
-          ),
-        ),
-      );
-    }
   }
 }
 
@@ -645,13 +626,12 @@ class _LiveCard extends StatelessWidget {
   final bool isInService;
   final bool approved;
   final bool walletEligible;
-  final bool hideFinancialDetails;
   final bool busy;
   final bool canToggle;
   final bool isDark;
   final String verificationReason;
   final ValueChanged<bool> onToggle;
-  final VoidCallback onReceiveOrders;
+  final VoidCallback onManageBilling;
   final VoidCallback onKyc;
 
   const _LiveCard({
@@ -659,13 +639,12 @@ class _LiveCard extends StatelessWidget {
     required this.isInService,
     required this.approved,
     required this.walletEligible,
-    required this.hideFinancialDetails,
     required this.busy,
     required this.canToggle,
     required this.isDark,
     required this.verificationReason,
     required this.onToggle,
-    required this.onReceiveOrders,
+    required this.onManageBilling,
     required this.onKyc,
   });
 
@@ -698,9 +677,7 @@ class _LiveCard extends StatelessWidget {
         : live
         ? 'Les demandes proches de vous peuvent vous être envoyées.'
         : blockedByWallet
-        ? hideFinancialDetails
-              ? 'La réception des demandes n’est pas disponible pour le moment.'
-              : 'Un solde d’au moins 5 000 CDF est nécessaire. Rechargez votre wallet pour reprendre la réception des demandes.'
+        ? proBillingRequiredMessage
         : 'Activez votre disponibilité pour recevoir des demandes à Kinshasa.';
     final enabled = canToggle && !busy;
     final statusColor = blockedByKyc
@@ -821,16 +798,10 @@ class _LiveCard extends StatelessWidget {
                 if (!blockedByKyc && blockedByWallet && !isInService) ...[
                   const SizedBox(height: 16),
                   ReaButton(
-                    label: tr(
-                      hideFinancialDetails
-                          ? 'Recevoir des commandes'
-                          : 'Recharger mon wallet',
-                    ),
-                    icon: hideFinancialDetails
-                        ? Icons.notifications_active_outlined
-                        : Icons.account_balance_wallet_outlined,
+                    label: tr('Gérer ma facturation'),
+                    icon: Icons.open_in_new_rounded,
                     height: 50,
-                    onPressed: busy ? null : onReceiveOrders,
+                    onPressed: busy ? null : onManageBilling,
                   ),
                 ],
               ],
@@ -942,33 +913,41 @@ class _LivePowerButton extends StatelessWidget {
                   color: live ? ReaColors.black : ReaColors.yellow,
                 ),
               )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.power_settings_new_rounded,
-                    size: 30,
-                    color: live
-                        ? ReaColors.black
-                        : enabled
-                        ? ReaColors.yellow
-                        : const Color(0xFF6B6B73),
+            // L'icône et « LIVE / OFF » restent dans le cercle, même en
+            // très grand texte.
+            : Padding(
+                padding: const EdgeInsets.all(8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.power_settings_new_rounded,
+                        size: 30,
+                        color: live
+                            ? ReaColors.black
+                            : enabled
+                            ? ReaColors.yellow
+                            : const Color(0xFF6B6B73),
+                      ),
+                      Text(
+                        live ? 'LIVE' : 'OFF',
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                          color: live
+                              ? ReaColors.black
+                              : enabled
+                              ? ReaColors.yellow
+                              : const Color(0xFF6B6B73),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    live ? 'LIVE' : 'OFF',
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                      color: live
-                          ? ReaColors.black
-                          : enabled
-                          ? ReaColors.yellow
-                          : const Color(0xFF6B6B73),
-                    ),
-                  ),
-                ],
+                ),
               ),
       ),
     );

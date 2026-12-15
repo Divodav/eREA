@@ -57,14 +57,21 @@ Le système eREA s'appuie sur la nomenclature administrative officielle de Kinsh
 
 Le montant total estimé de la course $P_{total}$ est calculé selon la formule contractuelle définie au CDC :
 
-$$P_{total} = P_{base} + (D \times T_{km}) \times M_{nuit}$$
+$$P_{total} = P_{base} + F_{km} + F_{km} \times (M_{nuit} - 1)$$
+
+où $F_{km} = \lceil D \times T_{km} / 500 \rceil \times 500$ ; la majoration de nuit est elle aussi arrondie aux 500 CDF supérieurs. Calcul effectué uniquement côté serveur (`store_quote`).
 
 | Paramètre | Description | Règle Métier |
 | :--- | :--- | :--- |
-| $P_{base}$ | Prix de base de la prestation | Fixé par le professionnel pour le service choisi (ex. Coupe homme) |
+| $P_{base}$ | Prix de la prestation | **Tarif unique fixé par l'admin** (`service_tariffs.price_cdf`), jamais par le pro ni par le client |
 | $D$ | Distance en kilomètres | Calculée via Google Distance Matrix API (ou formule de Haversine en repli) |
-| $T_{km}$ | Tarif au kilomètre | Configuré dans le module Admin (`pricing_configuration.travel_fee_per_km`) |
-| $M_{nuit}$ | Multiplicateur de nuit | **$1.25$ (+25 %)** si la commande est passée entre **22h00 et 06h00** (heure de Kinshasa / UTC+1) |
+| $T_{km}$ | Tarif au kilomètre | Configuré dans l'admin (`app_settings.km_cdf`) |
+| $M_{nuit}$ | Multiplicateur de nuit | `app_settings.night_multiplier` (1,25 par défaut) entre `night_start` et `night_end` (22 h – 6 h, heure de Kinshasa), appliqué aux frais de déplacement |
+
+### Dispatch
+- `store_quote` invite jusqu'à **5 pros** dont la distance routière dépasse au plus de **2 km** celle du plus proche ; le prix est calculé sur le plus proche.
+- `advance_dispatch` propose la demande à un pro à la fois (`offer_seconds`), dans l'ordre de distance, jusqu'à `search_seconds`.
+- Si le pro se désiste après acceptation, `cancel_order` remet la commande en recherche parmi les pros jamais sollicités.
 
 ### Modalités de Déplacement
 1. **Le Pro se déplace (À domicile)** :

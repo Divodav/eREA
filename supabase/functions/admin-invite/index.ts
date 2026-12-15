@@ -2,7 +2,7 @@ import {admin,HttpError,json,serve,user} from '../_shared/server.ts';
 serve(async req=>{
  const {id,scoped}=await user(req);const input=await json(req);const {data:role}=await scoped.rpc('admin_access');
  if(role!=='super_admin')throw new HttpError(403,'Accès super administrateur requis.');
- if(!['super_admin','support','finance','read_only'].includes(input.admin_role)||typeof input.email!=='string'||!input.email.includes('@')||String(input.reason??'').trim().length<3)throw new HttpError(400,'Vérifiez l’email, le rôle et la justification.');
+ if(!['super_admin','support','finance','read_only'].includes(input.admin_role)||typeof input.email!=='string'||input.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.email)||String(input.reason??'').trim().length<3)throw new HttpError(400,'Vérifiez l’email, le rôle et la justification.');
  const origin=Deno.env.get('ADMIN_URL');if(!origin)throw new HttpError(503,'Les invitations sont disponibles après configuration de l’adresse de la console.');
  const {data,error}=await admin.auth.admin.inviteUserByEmail(input.email,{redirectTo:origin});
  if(error)throw new HttpError(400,'L’invitation n’a pas pu être envoyée. Vérifiez le compte existant.');

@@ -37,7 +37,7 @@ apps/erea_admin/
   │     │     ├── finance/   # Mouvements de wallet, réconciliation Flexpaie
   │     │     └── settings/  # Configuration des commissions et barèmes kilométriques
   │     ├── services/        # Couche d'accès Supabase (kycService, bookingService, financeService)
-  │     └── utils/           # Formatters (devises USD/CDF, téléphone RDC, date, taille fichier)
+  │     └── utils/           # Formatters (montants CDF, téléphone RDC, date, taille fichier)
   └── test/                  # Tests unitaires automatisés (node:test)
 ```
 

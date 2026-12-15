@@ -1,6 +1,6 @@
 ---
 name: skill-erea-flexpaie-fintech
-description: Expert en intégration FinTech RDC, passerelle Flexpaie (Mobile Money M-Pesa, Orange Money, Airtel Money, Afrimoney) et gestion comptable du portefeuille eREA (Wallet Pro, séquestre, commissions 20%, double monnaie USD/CDF). Utilise cette compétence pour implémenter des flux de paiement, sécuriser les webhooks, réconcilier les transactions et gérer les soldes.
+description: Expert en intégration FinTech RDC, passerelle Flexpaie (Mobile Money M-Pesa, Orange Money, Airtel Money, Afrimoney) et gestion comptable du portefeuille eREA (Wallet Pro, séquestre, commission 20 % réglable par l'admin, CDF uniquement). Utilise cette compétence pour implémenter des flux de paiement, sécuriser les webhooks, réconcilier les transactions et gérer les soldes.
 ---
 
 # Compétence FinTech RDC & Passerelle Flexpaie eREA
@@ -17,7 +17,7 @@ Cette compétence est le guide de référence pour tout ce qui concerne les flux
 - Implémentation du système de recharge de portefeuille pour les professionnels (`wallet_transactions`).
 - Application de la règle de commissionnement marketplace (20% par défaut) et prélèvement sur solde.
 - Gestion de la règle du solde minimum de garantie (`Solde_Wallet ≥ S_min`) conditionnant le passage en statut **Live**.
-- Gestion bi-devise **USD** (Dollar américain) et **CDF** (Franc congolais) avec conversion et formatage précis.
+- Montants en **CDF uniquement** (francs congolais entiers) ; les anciennes lignes USD sont archivées pour rapprochement manuel.
 - Résolution des litiges de paiement, réconciliation comptable et gestion des remboursements.
 
 ---
@@ -38,8 +38,8 @@ L'envoi se fait au format JSON avec le header `Authorization: Bearer <FLEXPAY_TO
   "type": "1",
   "reference": "EREA_TX_xxxxxxxxxxxx",
   "phone": "243891234567",
-  "amount": 25.00,
-  "currency": "USD",
+  "amount": "25000",
+  "currency": "CDF",
   "callbackUrl": "https://<PROJECT_REF>.supabase.co/functions/v1/flexpaie-webhook"
 }
 ```
@@ -76,20 +76,20 @@ L'envoi se fait au format JSON avec le header `Authorization: Bearer <FLEXPAY_TO
 - Pour qu'un artisan puisse activer son bouton **Live** dans `apps/erea_pro`, son portefeuille doit satisfaire :
   $$\text{Solde\_Wallet} \ge S_{min}$$
 - Si son solde passe sous ce seuil (par exemple après plusieurs commissions prélevées), l'accès au statut Live est bloqué avec incitation immédiate à recharger via Flexpaie.
+- $S_{min}$ est fixé à **5 000 CDF** (trigger `enforce_pro_wallet_threshold_policy`).
+- Pendant la promotion de lancement (`app_settings.promo_live_enabled`), le plancher devient $-\text{promo\_debt\_limit\_cdf}$ (dette maximale, 50 000 CDF par défaut). Toute règle d'éligibilité passe par `app_private.wallet_floor(app_settings)` : ne jamais recoder la condition.
 
 ### 2. Prélèvement Automatique de la Commission (20%)
 - Pour les courses en espèces (cash payé directement au prestataire) :
-  $$\text{Commission} = \text{Montant\_Course} \times 0.20$$
+  $$\text{Commission} = \text{Total\_Devis} \times \text{commission\_rate}$$
+- Le taux est figé dans le devis (`order_quotes.commission_rate`) ; l'assiette est le total (tarif + déplacement + majoration de nuit).
 - Dès que le pro clique sur **Terminer**, la commission est automatiquement débitée de son portefeuille électronique.
 - Si le solde devient négatif, le compte est restreint jusqu'à régularisation.
 
-### 3. Traitement Bi-Devise (USD & CDF)
-- À Kinshasa, les deux monnaies coexistent quotidiennement.
-- Les montants doivent être stockés avec leur devise d'origine (`currency`).
-- Tout calcul de conversion doit s'appuyer sur le taux de change officiel renseigné dans la configuration de la plateforme (`pricing_configuration`).
-- Format d'affichage :
-  - USD : `25.00 USD` (ou `$25.00`)
-  - CDF : `70 000 CDF` (les Francs Congolais ne comportent pas de centimes en pratique courante).
+### 3. CDF uniquement
+- Toute nouvelle opération est en **CDF** : les triggers `enforce_cdf_money` refusent les autres devises.
+- Les montants payés en espèces sont arrondis au multiple de **500 CDF** supérieur.
+- Format d'affichage : `70 000 CDF`, sans décimales (`app_private.cdf()` côté SQL).
 
 ---
 

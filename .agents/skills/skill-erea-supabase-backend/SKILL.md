@@ -87,7 +87,7 @@ supabase/
 
 - ❌ **Récursion RLS** : Ne jamais écrire de sous-requête dans une politique RLS qui interroge la même table sans passer par une fonction helper indexée ou `SECURITY DEFINER`, sous peine de provoquer une boucle infinie PostgreSQL.
 - ❌ **Suppression de données financières** : Ne JAMAIS exécuter de `DELETE` sur `wallet_transactions` ou `admin_audit_log`. Le grand livre comptable doit être strictly append-only.
-- ❌ **Calculs financiers en virgule flottante (`FLOAT`)** : Utiliser impérativement `NUMERIC(10,2)` ou des entiers en centimes pour éviter les erreurs d'arrondi sur les montants USD et CDF.
+- ❌ **Calculs financiers en virgule flottante (`FLOAT`)** : Utiliser impérativement `NUMERIC(10,2)` ou des entiers en centimes pour éviter les erreurs d'arrondi sur les montants CDF.
 
 ---
 

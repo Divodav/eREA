@@ -9,7 +9,11 @@ import 'domain.dart';
 
 class EreaRepository {
   final SupabaseClient db;
-  EreaRepository(this.db);
+
+  /// Application qui utilise ce dépôt. Un même compte peut être client et pro :
+  /// chaque app ne lit que son côté des commandes et ses propres alertes.
+  final Product? product;
+  EreaRepository(this.db, {this.product});
   String get uid => db.auth.currentUser!.id;
 
   static const _columnsByTable = <String, String>{
@@ -18,6 +22,7 @@ class EreaRepository {
     'app_settings': 'id,commission_rate,minimum_cdf,km_cdf,penalty_cdf,night_multiplier,night_start,night_end,radius_km,offer_seconds,search_seconds,grace_seconds,presence_seconds,support_phone,maintenance_message,promo_live_enabled,updated_at',
     'wallet_accounts': 'pro_id,currency,balance,updated_at',
     'pro_services': 'id,pro_id,service_type,currency,base_price,is_active',
+    'service_tariffs': 'service_type,price_cdf,is_active,updated_at',
     'salons':
         'id,pro_id,name,address,lat,lng,photos,hours,share_opening,is_active',
     'pro_documents': 'id,pro_id,kind,object_path,created_at',
@@ -78,10 +83,12 @@ class EreaRepository {
     int size = 25,
     String? status,
   }) async {
-    dynamic query = db
-        .from('orders')
-        .select(_columnsByTable['orders']!)
-        .or('client_id.eq.$uid,pro_id.eq.$uid');
+    dynamic query = db.from('orders').select(_columnsByTable['orders']!);
+    query = switch (product) {
+      Product.client => query.eq('client_id', uid),
+      Product.pro => query.eq('pro_id', uid),
+      null => query.or('client_id.eq.$uid,pro_id.eq.$uid'),
+    };
     if (status != null) query = query.eq('status', status);
     final result = await query
         .order('created_at', ascending: false)
@@ -120,6 +127,9 @@ class EreaRepository {
     if (bytes.length > 10 * 1024 * 1024)
       throw StateError('Choisissez une image de moins de 10 Mo.');
     final path = '$uid/${const Uuid().v4()}.jpg';
+    // Pièces KYC jusqu'à 10 Mo sur réseau mobile : délai proportionné à la
+    // taille (20 s minimum, environ 50 Ko/s garantis).
+    final seconds = (bytes.length / 50000).ceil().clamp(20, 240).toInt();
     await db.storage
         .from(bucket)
         .uploadBinary(
@@ -127,7 +137,7 @@ class EreaRepository {
           bytes,
           fileOptions: const FileOptions(contentType: 'image/jpeg'),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(Duration(seconds: seconds));
     return path;
   }
 

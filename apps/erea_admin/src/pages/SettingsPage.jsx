@@ -29,6 +29,7 @@ import {
   useToast,
 } from '../components/ui.jsx';
 import { action } from '../components/ActionDialog.jsx';
+import { ServiceTariffsCard } from '../components/ServiceTariffsCard.jsx';
 
 const GROUPS = [
   {
@@ -41,7 +42,17 @@ const GROUPS = [
         key: 'promo_live_enabled',
         label: 'Autoriser le mode Live sans solde minimum',
         type: 'boolean',
-        hint: 'Activée, cette promotion permet aux professionnels validés de recevoir des commandes sous le seuil de 5 000 CDF. Désactivée, le seuil s’applique.',
+        hint: 'Activée, cette promotion permet aux professionnels validés de recevoir des commandes sous le seuil de 5 000 CDF, dans la limite de la dette maximale ci-dessous. Désactivée, le seuil s’applique.',
+      },
+      {
+        key: 'promo_debt_limit_cdf',
+        label: 'Dette maximale pendant la promotion',
+        unit: 'CDF',
+        type: 'number',
+        step: 500,
+        min: 0,
+        max: 10000000,
+        hint: 'Au-delà de cette dette de commissions, le professionnel ne reçoit plus de demandes, même pendant la promotion. 0 = aucun solde négatif accepté.',
       },
     ],
   },
@@ -288,6 +299,7 @@ export function Settings() {
       ) : (
         <div className="grid grid-side">
           <div className="stack">
+            <ServiceTariffsCard editable={editable} />
             {GROUPS.map((group) => {
               const Icon = group.icon;
               return (

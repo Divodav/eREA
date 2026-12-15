@@ -6,6 +6,7 @@ import { masksPii } from '../capabilities.js';
 import { useAuth } from '../auth.jsx';
 import { date, maskCoord, maskName, relativeTime } from '../format.js';
 import { useRemote } from '../components/useRemote.js';
+import { DEFAULT_PRESENCE_MS, isStale } from '../presence.js';
 import { profileTableFor } from '../profile-source.js';
 import {
   Badge,
@@ -31,7 +32,7 @@ function positionOf(row) {
   };
 }
 
-function CoverageMap({ pros, onOpen, masked }) {
+function CoverageMap({ pros, onOpen, masked, presenceMs }) {
   return (
     <div className="map-frame">
       <svg viewBox="0 0 100 68" role="img" aria-label="Positions approximatives des professionnels à Kinshasa">
@@ -55,8 +56,7 @@ function CoverageMap({ pros, onOpen, masked }) {
           if (!position) return null;
           const live = pro.is_live;
           const serving = pro.is_in_service;
-          const stale =
-            !pro.heartbeat_at || Date.now() - new Date(pro.heartbeat_at).getTime() > 120000;
+          const stale = isStale(pro.heartbeat_at, presenceMs);
           const color = stale ? '#737a87' : serving ? '#fbbf24' : live ? '#34d399' : '#4d5461';
           return (
             <g key={pro.id} className="map-pin" onClick={() => onOpen(pro.id)} role="button" tabIndex={0} style={{ cursor: 'pointer' }}>
@@ -114,6 +114,11 @@ export function Live() {
         .order('heartbeat_at', { ascending: false, nullsFirst: false })
         .limit(400);
       if (error) throw error;
+      const { data: settings } = await db.from('app_settings').select('presence_seconds').limit(1).maybeSingle();
+      const presenceSeconds = Number(settings?.presence_seconds);
+      const presenceMs = Number.isFinite(presenceSeconds) && presenceSeconds > 0
+        ? presenceSeconds * 1000
+        : DEFAULT_PRESENCE_MS;
       const ids = (data ?? []).map((row) => row.id);
       let names = new Map();
       if (ids.length) {
@@ -124,17 +129,19 @@ export function Live() {
         if (profileError) throw profileError;
         names = new Map((profiles ?? []).map((row) => [row.id, row]));
       }
-      return (data ?? []).map((row) => ({
+      const rows = (data ?? []).map((row) => ({
         ...row,
         full_name: names.get(row.id)?.full_name ?? 'Professionnel',
         phone_number: names.get(row.id)?.phone_number ?? null,
       }));
+      return { rows, presenceMs };
     },
     [role],
     { pollMs: 30000, realtime: ['pro_profiles'] }
   );
 
-  const rows = remote.data ?? [];
+  const rows = remote.data?.rows ?? [];
+  const presenceMs = remote.data?.presenceMs ?? DEFAULT_PRESENCE_MS;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -142,20 +149,20 @@ export function Live() {
       if (status === 'live' && !row.is_live) return false;
       if (status === 'serving' && !row.is_in_service) return false;
       if (status === 'offline' && (row.is_live || row.is_in_service)) return false;
-      const age = row.heartbeat_at ? Date.now() - new Date(row.heartbeat_at).getTime() : null;
-      if (freshness === 'fresh' && !(age !== null && age < 120000)) return false;
-      if (freshness === 'stale' && !(age === null || age >= 120000)) return false;
+      const stale = isStale(row.heartbeat_at, presenceMs);
+      if (freshness === 'fresh' && stale) return false;
+      if (freshness === 'stale' && !stale) return false;
       if (term) {
         const name = masked ? row.id : row.full_name;
         if (!String(name).toLowerCase().includes(term) && !String(row.id).includes(term)) return false;
       }
       return true;
     });
-  }, [rows, status, freshness, search, masked]);
+  }, [rows, status, freshness, search, masked, presenceMs]);
 
   const positioned = filtered.filter((row) => positionOf(row));
   const staleCount = rows.filter(
-    (row) => row.is_live && (!row.heartbeat_at || Date.now() - new Date(row.heartbeat_at).getTime() > 120000)
+    (row) => row.is_live && isStale(row.heartbeat_at, presenceMs)
   ).length;
 
   return (
@@ -192,7 +199,7 @@ export function Live() {
         <StatCard
           label="Positions anciennes"
           value={staleCount}
-          meta="+ de 2 minutes sans signal"
+          meta={`+ de ${Math.round(presenceMs / 1000)} s sans signal`}
           icon={ShieldAlert}
         />
       </div>
@@ -203,6 +210,7 @@ export function Live() {
             <CoverageMap
               pros={positioned}
               masked={masked}
+              presenceMs={presenceMs}
               onOpen={(id) => navigate(`/pros/${id}`)}
             />
           ) : (
@@ -275,8 +283,7 @@ export function Live() {
                 </thead>
                 <tbody>
                   {filtered.slice(0, 100).map((row) => {
-                    const age = row.heartbeat_at ? Date.now() - new Date(row.heartbeat_at).getTime() : null;
-                    const stale = age === null || age > 120000;
+                    const stale = isStale(row.heartbeat_at, presenceMs);
                     return (
                       <tr key={row.id}>
                         <td>
