@@ -10,7 +10,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain.dart';
 import '../repository.dart';
@@ -370,32 +369,18 @@ class EreaPushNotifications {
     }
   }
 
-  static const _permissionAskedKey = 'erea_push_permission_asked';
-  static Future<void>? _automaticPrompt;
-
   /// Rattache le téléphone au compte connecté.
   ///
   /// Sans autorisation des notifications (Android 13+ et iOS), aucun jeton
   /// n'est enregistré : le serveur n'a alors aucun téléphone à prévenir et
-  /// aucune alerte ni aucun son n'arrive app fermée. L'autorisation est donc
-  /// demandée automatiquement une fois, dès la connexion ; ensuite, seul le
-  /// bouton des Paramètres (ou le passage en ligne d'un pro) la redemande.
+  /// aucune alerte ni aucun son n'arrive app fermée. La demande système est
+  /// posée par l'écran d'autorisations affiché après la connexion
+  /// (`PermissionsGate`), puis par le bouton des Paramètres ou le passage en
+  /// ligne d'un pro. Ici, on enregistre seulement le jeton si c'est déjà permis.
   static Future<void> bind(EreaRepository repository) async {
     _repository = repository;
     if (!_initialized) return;
-    if (await registerIfAllowed(repository)) return;
-    await (_automaticPrompt ??= _askOnce(repository));
-  }
-
-  static Future<void> _askOnce(EreaRepository repository) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(_permissionAskedKey) == true) return;
-      await prefs.setBool(_permissionAskedKey, true);
-      await requestPermissionAndRegister(repository);
-    } catch (_) {
-      // Refus ou service indisponible : l'app reste utilisable.
-    }
+    await registerIfAllowed(repository);
   }
 
   /// Vrai si le téléphone peut afficher les alertes eREA.

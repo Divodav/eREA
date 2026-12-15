@@ -276,7 +276,8 @@ class AppGate extends StatelessWidget {
             }
           });
         },
-        child: const AppShell(),
+        // Une fois par téléphone : écran d'autorisations avant l'accueil.
+        child: const PermissionsGate(child: AppShell()),
       );
     },
   );
