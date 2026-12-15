@@ -9,11 +9,11 @@ def erea_app_path
 end
 
 def erea_build_number
-  run_number = Integer(ENV.fetch("GITHUB_RUN_NUMBER", "1"))
-  run_attempt = Integer(ENV.fetch("GITHUB_RUN_ATTEMPT", "1"))
-  # A fixed offset keeps this greater than the current store version codes.
-  # The attempt suffix prevents a rerun from reusing an already uploaded code.
-  100_000 + (run_number * 100) + run_attempt
+  # Minutes écoulées depuis le 1er janvier 2026 (UTC) : un numéro qui ne fait
+  # que croître, commun à tous les workflows (build, beta, release) et à
+  # chaque relance. Il dépasse les anciens codes (100000 + run × 100).
+  epoch_2026 = 1_767_225_600
+  [(Time.now.utc.to_i - epoch_2026) / 60, 110_000].max
 end
 
 def erea_build_name
