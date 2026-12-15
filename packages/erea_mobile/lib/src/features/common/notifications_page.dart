@@ -62,43 +62,74 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
           child: !data.loaded
               ? const ReaSkeletonList()
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                      child: Row(
+              // En-tête et filtres défilent avec la liste : en grand texte
+              // sur petit écran, la liste garde toujours de la place.
+              : NestedScrollView(
+                  headerSliverBuilder: (context, _) => [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                            child: Row(
                               children: [
-                                Text(
-                                  tr(
-                                    unread == 0
-                                        ? 'Tout est à jour'
-                                        : '$unread ${unread > 1 ? "notifications non lues" : "notification non lue"}',
-                                  ),
-                                  style: TextStyle(
-                                    fontFamily: 'Montserrat',
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
-                                    color: isDark
-                                        ? ReaColors.white
-                                        : ReaColors.black,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr(
+                                          unread == 0
+                                              ? 'Tout est à jour'
+                                              : '$unread ${unread > 1 ? "notifications non lues" : "notification non lue"}',
+                                        ),
+                                        style: TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.3,
+                                          color: isDark
+                                              ? ReaColors.white
+                                              : ReaColors.black,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        tr('Vos commandes et alertes eREA.'),
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? ReaColors.darkTextMuted
+                                              : ReaColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  tr('Vos commandes et alertes eREA.'),
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? ReaColors.darkTextMuted
-                                        : ReaColors.textMuted,
-                                  ),
+                              ],
+                            ),
+                          ),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                            child: Row(
+                              children: [
+                                _filter(
+                                  'Toutes',
+                                  !unreadOnly,
+                                  isDark,
+                                  () => setState(() => unreadOnly = false),
+                                ),
+                                const SizedBox(width: 8),
+                                _filter(
+                                  'Non lues',
+                                  unreadOnly,
+                                  isDark,
+                                  () => setState(() => unreadOnly = true),
+                                  badge: unread == 0 ? null : '$unread',
                                 ),
                               ],
                             ),
@@ -106,49 +137,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         ],
                       ),
                     ),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                      child: Row(
-                        children: [
-                          _filter(
-                            'Toutes',
-                            !unreadOnly,
-                            isDark,
-                            () => setState(() => unreadOnly = false),
-                          ),
-                          const SizedBox(width: 8),
-                          _filter(
-                            'Non lues',
-                            unreadOnly,
-                            isDark,
-                            () => setState(() => unreadOnly = true),
-                            badge: unread == 0 ? null : '$unread',
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: visible.isEmpty
-                          ? _EmptyNotifications(
-                              isDark: isDark,
-                              unreadOnly: unreadOnly,
-                              onShowAll: () =>
-                                  setState(() => unreadOnly = false),
-                              onRefresh: () =>
-                                  app(context).refresh(forceWait: true),
-                            )
-                          : RefreshIndicator(
-                              onRefresh: () =>
-                                  app(context).refresh(forceWait: true),
-                              child: _notificationList(
-                                context,
-                                visible,
-                                isDark,
-                              ),
-                            ),
-                    ),
                   ],
+                  body: visible.isEmpty
+                      ? _EmptyNotifications(
+                          isDark: isDark,
+                          unreadOnly: unreadOnly,
+                          onShowAll: () => setState(() => unreadOnly = false),
+                          onRefresh: () =>
+                              app(context).refresh(forceWait: true),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () =>
+                              app(context).refresh(forceWait: true),
+                          child: _notificationList(context, visible, isDark),
+                        ),
                 ),
         );
       },

@@ -429,25 +429,34 @@ class _ContactCard extends StatelessWidget {
         : name;
     final initial = displayName.characters.first.toUpperCase();
 
-    final callButton = _ContactAction(
-      label: tr('Appeler'),
-      icon: Icons.call_rounded,
-      background: tone.raised,
-      foreground: tone.text,
-      onPressed: () {
-        HapticFeedback.selectionClick();
-        launchUrl(Uri(scheme: 'tel', path: phone));
-      },
-    );
+    // Bouton principal : ouvre WhatsApp sur la conversation avec l'autre
+    // partie ; l'appel se lance d'un appui sur l'icône d'appel de WhatsApp.
     final whatsappButton = _ContactAction(
-      label: tr('WhatsApp'),
-      icon: Icons.chat_bubble_outline_rounded,
+      label: tr('Appeler sur WhatsApp'),
+      icon: Icons.call_rounded,
       background: ReaColors.whatsapp,
       foreground: Colors.white,
       onPressed: () {
         HapticFeedback.selectionClick();
         contact(context, phone);
       },
+    );
+    // Secours sans internet : appel téléphonique classique.
+    final callButton = TextButton.icon(
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        launchUrl(Uri(scheme: 'tel', path: phone));
+      },
+      icon: Icon(Icons.phone_outlined, size: 16, color: tone.muted),
+      label: Text(
+        tr('Appel normal'),
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: tone.muted,
+        ),
+      ),
     );
 
     return Container(
@@ -514,16 +523,16 @@ class _ContactCard extends StatelessWidget {
               if (compact && phone.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 _RoundAction(
-                  tooltip: tr('Appeler'),
-                  icon: Icons.call_rounded,
+                  tooltip: tr('Appel normal'),
+                  icon: Icons.phone_outlined,
                   background: tone.raised,
                   foreground: tone.text,
                   onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
                 ),
                 const SizedBox(width: 8),
                 _RoundAction(
-                  tooltip: tr('WhatsApp'),
-                  icon: Icons.chat_bubble_outline_rounded,
+                  tooltip: tr('Appeler sur WhatsApp'),
+                  icon: Icons.call_rounded,
                   background: ReaColors.whatsapp,
                   foreground: Colors.white,
                   onPressed: () => contact(context, phone),
@@ -533,23 +542,14 @@ class _ContactCard extends StatelessWidget {
           ),
           if (!compact && phone.isNotEmpty) ...[
             const SizedBox(height: 12),
-            if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  whatsappButton,
-                  const SizedBox(height: 8),
-                  callButton,
-                ],
-              )
-            else
-              Row(
-                children: [
-                  Expanded(child: callButton),
-                  const SizedBox(width: 10),
-                  Expanded(child: whatsappButton),
-                ],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                whatsappButton,
+                const SizedBox(height: 2),
+                Center(child: callButton),
+              ],
+            ),
           ],
         ],
       ),

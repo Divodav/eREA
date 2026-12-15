@@ -5,3 +5,5 @@ export 'pro_setup_page.dart';
 export 'reviews_page.dart';
 export 'salon_page.dart';
 export 'services_page.dart';
+export 'billing_portal.dart';
+export 'background_guide.dart';

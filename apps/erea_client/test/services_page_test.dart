@@ -12,10 +12,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _FakeSupabase extends Fake implements SupabaseClient {}
 
+const _tariffs = <Json>[
+  {'service_type': 'coiffure_homme', 'price_cdf': 10000, 'is_active': true},
+  {'service_type': 'nails', 'price_cdf': 15000, 'is_active': true},
+  {'service_type': 'makeup', 'price_cdf': 30000, 'is_active': true},
+];
+
 class _ServicesRepository extends EreaRepository {
-  _ServicesRepository(this.entries) : super(_FakeSupabase());
+  _ServicesRepository(this.entries, {this.tariffs = _tariffs})
+    : super(_FakeSupabase());
 
   final List<Json> entries;
+  final List<Json> tariffs;
+  final calls = <(String, Json)>[];
+
+  @override
+  Future<dynamic> rpc(String name, [Json parameters = const {}]) async {
+    calls.add((name, parameters));
+    return null;
+  }
 
   @override
   String get uid => 'pro-1';
@@ -26,7 +41,7 @@ class _ServicesRepository extends EreaRepository {
     String? field,
     dynamic value,
     int limit = 100,
-  }) async => entries;
+  }) async => table == 'service_tariffs' ? tariffs : entries;
 }
 
 Widget _page({
@@ -68,62 +83,89 @@ Future<void> _pump(WidgetTester tester, Widget widget) async {
 }
 
 void main() {
-  testWidgets('affiche les tarifs de la devise active', (tester) async {
+  testWidgets('affiche les tarifs eREA en lecture seule', (tester) async {
     final repo = _ServicesRepository([
       {
         'service_type': 'coiffure_homme',
         'currency': 'CDF',
-        'base_price': 15000,
+        'base_price': 12000,
         'is_active': true,
       },
       {
         'service_type': 'nails',
         'currency': 'CDF',
-        'base_price': 8000,
-        'is_active': true,
-      },
-      {
-        'service_type': 'makeup',
-        'currency': 'XXX',
-        'base_price': 15,
+        'base_price': 5000,
         'is_active': true,
       },
     ]);
     await _pump(tester, _page(repo: repo));
 
-    expect(find.text('Services & tarifs'), findsOneWidget);
+    expect(find.text('Mes services'), findsOneWidget);
     expect(find.text('Coiffure homme'), findsOneWidget);
     expect(find.text('Manucure'), findsOneWidget);
     expect(find.text('Maquillage'), findsOneWidget);
-    expect(find.text('2 services actifs · CDF'), findsOneWidget);
-    expect(find.text('15000'), findsOneWidget);
-    expect(find.text('8000'), findsOneWidget);
-    expect(find.text('Enregistrer les tarifs'), findsOneWidget);
+    // Le tarif affiché est celui de l'admin, jamais l'ancien prix du pro.
+    expect(find.text('Tarif eREA · 10 000 CDF'), findsOneWidget);
+    expect(find.text('Tarif eREA · 15 000 CDF'), findsOneWidget);
+    expect(find.text('Tarif eREA · 30 000 CDF'), findsOneWidget);
+    expect(find.textContaining('12 000'), findsNothing);
+    expect(find.text('Tarif eREA · 5 000 CDF'), findsNothing);
+    // Aucun champ de prix.
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Enregistrer mes services'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('ignore un ancien tarif dans une autre devise', (tester) async {
+  testWidgets('n’envoie que le choix des prestations, sans prix', (
+    tester,
+  ) async {
     final repo = _ServicesRepository([
       {
         'service_type': 'coiffure_homme',
         'currency': 'CDF',
-        'base_price': 15000,
-        'is_active': true,
-      },
-      {
-        'service_type': 'makeup',
-        'currency': 'XXX',
-        'base_price': 15,
+        'base_price': 10000,
         'is_active': true,
       },
     ]);
     await _pump(tester, _page(repo: repo));
 
-    expect(find.text('1 service actif · CDF'), findsOneWidget);
-    expect(find.text('15'), findsNothing);
-    expect(find.text('15000'), findsOneWidget);
-    expect(find.text('XXX'), findsNothing);
+    await tester.tap(find.byType(Switch).at(2));
+    await tester.pump();
+    await tester.tap(find.text('Enregistrer mes services'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(repo.calls, hasLength(1));
+    final (name, params) = repo.calls.single;
+    expect(name, 'save_services');
+    final rows = (params['p_services'] as List).cast<Json>();
+    expect(rows.map((r) => r['service_type']), ['coiffure_homme', 'makeup']);
+    expect(rows.every((r) => !r.containsKey('base_price')), isTrue);
+    expect(rows.every((r) => r['currency'] == 'CDF'), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('une prestation sans tarif actif ne peut pas être activée', (
+    tester,
+  ) async {
+    final repo = _ServicesRepository(
+      const [],
+      tariffs: [
+        {
+          'service_type': 'coiffure_homme',
+          'price_cdf': 10000,
+          'is_active': true,
+        },
+        {'service_type': 'makeup', 'price_cdf': 30000, 'is_active': false},
+      ],
+    );
+    await _pump(tester, _page(repo: repo));
+
+    expect(find.text('Indisponible pour le moment'), findsNWidgets(2));
+    final makeup = tester.widget<Switch>(find.byType(Switch).at(2));
+    expect(makeup.onChanged, isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -133,7 +175,7 @@ void main() {
       {
         'service_type': 'coiffure_homme',
         'currency': 'CDF',
-        'base_price': 15000,
+        'base_price': 10000,
         'is_active': true,
       },
     ]);
@@ -150,37 +192,14 @@ void main() {
     );
 
     expect(
-      find.text('Les tarifs ne peuvent pas être modifiés pendant une mission.'),
+      find.text(
+        'Vos services ne peuvent pas être modifiés pendant une mission.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Mission en cours'), findsOneWidget);
     final button = tester.widget<ReaButton>(find.byType(ReaButton).last);
     expect(button.onPressed, isNull);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('demande un prix valide avant enregistrement', (tester) async {
-    final repo = _ServicesRepository([
-      {
-        'service_type': 'coiffure_homme',
-        'currency': 'CDF',
-        'base_price': 15000,
-        'is_active': true,
-      },
-    ]);
-    await _pump(tester, _page(repo: repo));
-
-    await tester.tap(find.byType(Switch).at(2));
-    await tester.pump();
-
-    final fields = find.byType(TextFormField);
-    expect(fields, findsNWidgets(2));
-    await tester.enterText(fields.last, '');
-    await tester.tap(find.text('Enregistrer les tarifs'));
-    await tester.pump();
-
-    expect(find.text('Indiquez un prix valide.'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -195,19 +214,7 @@ void main() {
       {
         'service_type': 'coiffure_homme',
         'currency': 'CDF',
-        'base_price': 15000,
-        'is_active': true,
-      },
-      {
-        'service_type': 'nails',
-        'currency': 'CDF',
-        'base_price': 8000,
-        'is_active': true,
-      },
-      {
-        'service_type': 'makeup',
-        'currency': 'CDF',
-        'base_price': 12000,
+        'base_price': 10000,
         'is_active': true,
       },
     ]);

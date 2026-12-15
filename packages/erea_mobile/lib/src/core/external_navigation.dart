@@ -1,19 +1,22 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain.dart';
 import '../repository.dart';
 import 'audio_service.dart';
 
 typedef EreaExternalTarget = ({String type, String id});
-
-const _hideProWalletForPlay = bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET');
 
 /// Captures verified HTTPS links before the app's authenticated navigator exists.
 class EreaDeepLinks {
@@ -33,9 +36,7 @@ class EreaDeepLinks {
   static Uri? takePending() => _pending.isEmpty ? null : _pending.removeFirst();
 
   static void _capture(Uri uri) {
-    if (!_hideProWalletForPlay &&
-        uri.scheme == 'erea-pro' &&
-        uri.host == 'wallet-return') {
+    if (uri.scheme == 'erea-pro' && uri.host == 'wallet-return') {
       if (_events.hasListener) {
         _events.add(uri);
       } else {
@@ -56,8 +57,7 @@ class EreaDeepLinks {
   }
 
   static EreaExternalTarget? targetFromUri(Uri uri) {
-    if (!_hideProWalletForPlay &&
-        uri.scheme == 'erea-pro' &&
+    if (uri.scheme == 'erea-pro' &&
         uri.host == 'wallet-return' &&
         uri.pathSegments.isEmpty &&
         uri.queryParameters.isEmpty) {
@@ -151,12 +151,27 @@ class EreaNotificationChannel {
   static const account = EreaNotificationChannel(
     'erea_account',
     'Compte et paiements',
-    'Avis, recharges et mises à jour de votre compte',
+    'Avis et mises à jour de votre compte',
     'erea_notification',
     importance: Importance.defaultImportance,
   );
 
+  /// Pro, app fermée : sonnerie longue d'environ 9 s (« appel entrant »).
+  /// Le son brut n'existe que dans eREA Pro.
+  static const incomingRequests = EreaNotificationChannel(
+    'erea_incoming_requests',
+    'Sonnerie des nouvelles demandes',
+    'Sonne quand une demande proche de vous attend votre réponse',
+    'erea_new_request_ring',
+    importance: Importance.max,
+  );
+
   static const all = [requests, arrivals, orderUpdates, account];
+
+  static List<EreaNotificationChannel> forProduct(Product? product) => [
+    ...all,
+    if (product == Product.pro) incomingRequests,
+  ];
 
   /// Canal d'un son eREA (même règle que `send-push`).
   static EreaNotificationChannel forSound(EreaSound sound) => switch (sound) {
@@ -177,6 +192,10 @@ class EreaNotificationChannel {
     playSound: true,
     sound: RawResourceAndroidNotificationSound(rawSound),
     enableVibration: true,
+    // Visible et sonore aussi écran verrouillé.
+    audioAttributesUsage: importance == Importance.max
+        ? AudioAttributesUsage.notificationRingtone
+        : AudioAttributesUsage.notification,
   );
 }
 
@@ -202,12 +221,14 @@ class EreaPushNotifications {
   static Stream<RemoteMessage> get foreground => _foreground.stream;
   static bool get isInitialized => _initialized;
 
-  static Future<bool> initialize() async {
+  static Future<bool> initialize({Product? product}) async {
     if (Firebase.apps.isEmpty) return false;
     try {
       final messaging = FirebaseMessaging.instance;
       if (defaultTargetPlatform == TargetPlatform.android) {
-        await _initializeAndroidNotifications();
+        await _initializeAndroidNotifications(product);
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        unawaited(EreaIosNotificationSounds.install());
       }
       // App ouverte : la bannière s'affiche sans le son système, l'app joue
       // elle-même le son de l'événement (pas de double son).
@@ -221,9 +242,7 @@ class EreaPushNotifications {
       );
       _foregroundSubscription ??= FirebaseMessaging.onMessage.listen((message) {
         _foreground.add(message);
-        if (!(_hideProWalletForPlay && message.data['target'] == 'recharge')) {
-          unawaited(EreaAudioService.play(soundForMessage(message)));
-        }
+        unawaited(EreaAudioService.play(soundForMessage(message)));
         if (defaultTargetPlatform == TargetPlatform.android) {
           unawaited(_showAndroidNotification(message));
         }
@@ -275,7 +294,7 @@ class EreaPushNotifications {
     }
   }
 
-  static Future<void> _initializeAndroidNotifications() async {
+  static Future<void> _initializeAndroidNotifications(Product? product) async {
     if (_localNotificationsInitialized) return;
     await _localNotifications.initialize(
       settings: const InitializationSettings(
@@ -290,7 +309,7 @@ class EreaPushNotifications {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    for (final channel in EreaNotificationChannel.all) {
+    for (final channel in EreaNotificationChannel.forProduct(product)) {
       try {
         await android?.createNotificationChannel(channel.android);
       } catch (_) {
@@ -351,10 +370,44 @@ class EreaPushNotifications {
     }
   }
 
+  static const _permissionAskedKey = 'erea_push_permission_asked';
+  static Future<void>? _automaticPrompt;
+
+  /// Rattache le téléphone au compte connecté.
+  ///
+  /// Sans autorisation des notifications (Android 13+ et iOS), aucun jeton
+  /// n'est enregistré : le serveur n'a alors aucun téléphone à prévenir et
+  /// aucune alerte ni aucun son n'arrive app fermée. L'autorisation est donc
+  /// demandée automatiquement une fois, dès la connexion ; ensuite, seul le
+  /// bouton des Paramètres (ou le passage en ligne d'un pro) la redemande.
   static Future<void> bind(EreaRepository repository) async {
     _repository = repository;
     if (!_initialized) return;
-    await registerIfAllowed(repository);
+    if (await registerIfAllowed(repository)) return;
+    await (_automaticPrompt ??= _askOnce(repository));
+  }
+
+  static Future<void> _askOnce(EreaRepository repository) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_permissionAskedKey) == true) return;
+      await prefs.setBool(_permissionAskedKey, true);
+      await requestPermissionAndRegister(repository);
+    } catch (_) {
+      // Refus ou service indisponible : l'app reste utilisable.
+    }
+  }
+
+  /// Vrai si le téléphone peut afficher les alertes eREA.
+  static Future<bool> hasPermission() async {
+    if (!_initialized) return false;
+    try {
+      final settings = await FirebaseMessaging.instance
+          .getNotificationSettings();
+      return _isAuthorized(settings.authorizationStatus);
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> requestPermissionAndRegister(
@@ -457,10 +510,60 @@ class EreaPushNotifications {
           'eREA notifications require iOS or Android.',
         ),
       },
+      // Un même compte peut avoir les deux apps : le serveur n'envoie à ce
+      // téléphone que les alertes de cette application.
+      if (repository.product != null) 'p_app': repository.product!.name,
     });
   }
 
   static bool _isAuthorized(AuthorizationStatus status) =>
       status == AuthorizationStatus.authorized ||
       status == AuthorizationStatus.provisional;
+}
+
+/// Sons eREA des push iPhone (app fermée).
+///
+/// iOS ne joue un son de notification personnalisé que s'il se trouve dans le
+/// bundle de l'app ou dans `Library/Sounds`. Les sons eREA étant des assets
+/// Flutter, l'app les copie au démarrage dans `Library/Sounds` sous le nom
+/// `erea_<son>.wav` attendu par `send-push` (`aps.sound`).
+class EreaIosNotificationSounds {
+  EreaIosNotificationSounds._();
+
+  static const files = [
+    'new_request_ring',
+    'new_request',
+    'accepted',
+    'pro_arrived',
+    'completed',
+    'cancelled',
+    'expired',
+    'payment',
+    'review',
+    'notification',
+  ];
+
+  static Future<void> install() async {
+    try {
+      final library = await getLibraryDirectory();
+      final folder = Directory('${library.path}/Sounds');
+      await folder.create(recursive: true);
+      for (final name in files) {
+        final target = File('${folder.path}/erea_$name.wav');
+        final data = await rootBundle.load(
+          'packages/erea_mobile/assets/sounds/$name.wav',
+        );
+        if (await target.exists() &&
+            await target.length() == data.lengthInBytes) {
+          continue;
+        }
+        await target.writeAsBytes(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          flush: true,
+        );
+      }
+    } catch (_) {
+      // Sans copie, iOS joue le son par défaut : la notification arrive quand même.
+    }
+  }
 }

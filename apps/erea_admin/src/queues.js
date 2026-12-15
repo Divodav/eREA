@@ -196,7 +196,9 @@ const LOADERS = {
       .from(profileTableFor(role))
       .select('id,created_at,full_name,suspension_reason', { count: 'exact' })
       .eq('is_suspended', true)
-      .eq('role', 'client')
+      // Compte unique : un compte pro est aussi client. Seuls les
+      // administrateurs sont exclus de cette file.
+      .in('role', ['client', 'pro'])
       .order('created_at', { ascending: false })
       .limit(limit);
     if (error) throw error;
@@ -204,7 +206,7 @@ const LOADERS = {
       count: count ?? 0,
       items: (data ?? []).map((row) => ({
         id: row.id,
-        title: row.full_name || 'Compte client',
+        title: row.full_name || 'Compte eREA',
         subtitle: row.suspension_reason || 'Motif non renseigné',
         createdAt: row.created_at,
         badge: 'suspended',

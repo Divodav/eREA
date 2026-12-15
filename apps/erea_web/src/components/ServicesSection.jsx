@@ -31,14 +31,9 @@ export default function ServicesSection() {
                 />
               </div>
 
-              <div className="mt-5 flex items-baseline justify-between gap-4">
-                <h3 className="font-display text-xl font-bold text-erea-ink">
-                  {service.title}
-                </h3>
-                <span className="shrink-0 text-xs font-semibold text-erea-muted">
-                  {service.price}
-                </span>
-              </div>
+              <h3 className="mt-5 font-display text-xl font-bold text-erea-ink">
+                {service.title}
+              </h3>
               <p className="mt-2 max-w-sm text-sm leading-relaxed text-erea-muted">
                 {service.description}
               </p>

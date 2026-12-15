@@ -176,6 +176,24 @@ def new_request() -> np.ndarray:
     return finish(reverb(track, 0.16), peak_db=-0.5)
 
 
+def new_request_ring() -> np.ndarray:
+    """Pro, app fermée : sonnerie « appel entrant » d'environ 9 s.
+
+    Le motif de la nouvelle demande, répété cinq fois avec une respiration,
+    pour être entendu téléphone dans la poche pendant le temps de réponse.
+    """
+    track = silence(0.1)
+    motif = [("G5", 0.0), ("B5", 0.11), ("D6", 0.22), ("G6", 0.33)]
+    for ring in range(5):
+        start = ring * 1.8
+        for bar in (start, start + 0.62):
+            for name, at in motif:
+                track = place(track, marimba(note(name)), bar + at, 0.9)
+                track = place(track, marimba(note(name) / 2), bar + at, 0.35)
+            track = place(track, bell(note("D7"), 0.9, 0.6), bar + 0.33, 0.18)
+    return finish(reverb(track, 0.14), peak_db=-0.5)
+
+
 def order_confirmed() -> np.ndarray:
     """Client : demande envoyée — souffle montant puis « ping »."""
     dur = 0.32
@@ -284,6 +302,7 @@ def notification() -> np.ndarray:
 
 SOUNDS = {
     "new_request": new_request,
+    "new_request_ring": new_request_ring,
     "confirm": order_confirmed,
     "accepted": offer_accepted,
     "order_update": order_update,
@@ -300,10 +319,13 @@ SOUNDS = {
 # Sons des canaux Android (app fermée). Noms de ressource : [a-z0-9_].
 RAW = {
     "erea_new_request": "new_request",
+    "erea_new_request_ring": "new_request_ring",
     "erea_order_update": "order_update",
     "erea_pro_arrived": "pro_arrived",
     "erea_notification": "notification",
 }
+
+PRO_ONLY_RAW = {"erea_new_request_ring"}
 
 
 def write_wav(path: Path, sig: np.ndarray) -> None:
@@ -326,6 +348,9 @@ def main() -> None:
         print(f"{name}.wav  {len(sig) / SR:.2f} s")
     for raw_name, source in RAW.items():
         for folder in RAW_DIRS:
+            # La sonnerie de nouvelle demande ne sert qu'à eREA Pro.
+            if raw_name in PRO_ONLY_RAW and "erea_pro" not in str(folder):
+                continue
             write_wav(folder / f"{raw_name}.wav", rendered[source])
     print(f"Canaux Android : {', '.join(RAW)}")
 

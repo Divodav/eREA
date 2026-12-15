@@ -17,7 +17,7 @@ export const FAQS = [
   {
     category: 'Professionnels',
     question: 'Comment devenir prestataire eREA Pro ?',
-    answer: 'Téléchargez l’application eREA Pro, créez votre compte professionnel, chargez vos 3 justificatifs KYC (Recto, Verso, Selfie), définissez vos tarifs (Coiffure homme, Nails, Make-up) et rechargez votre wallet prépayé via Mobile Money pour activer le mode Live.'
+    answer: 'Téléchargez l’application eREA Pro, créez votre compte professionnel, chargez vos 3 justificatifs KYC (Recto, Verso, Selfie), choisissez les prestations que vous proposez (Coiffure homme, Manucure, Maquillage) au tarif fixé par eREA et rechargez votre wallet prépayé via Mobile Money pour activer le mode Live.'
   },
   {
     category: 'Professionnels',

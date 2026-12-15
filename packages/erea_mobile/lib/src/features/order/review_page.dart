@@ -87,29 +87,32 @@ class _ReviewPageState extends State<ReviewPage> {
                 ),
                 const SizedBox(height: 18),
 
-                // Étoiles de notation
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (i) {
-                    final isFilled = i < rating;
-                    return GestureDetector(
-                      onTap: () => setState(() => rating = i + 1),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 150),
-                          scale: isFilled ? 1.08 : 0.95,
-                          child: Icon(
-                            isFilled
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                            color: ReaColors.yellow,
-                            size: 42,
+                // Étoiles de notation : rétrécissent sur très petit écran.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(5, (i) {
+                      final isFilled = i < rating;
+                      return GestureDetector(
+                        onTap: () => setState(() => rating = i + 1),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: AnimatedScale(
+                            duration: const Duration(milliseconds: 150),
+                            scale: isFilled ? 1.08 : 0.95,
+                            child: Icon(
+                              isFilled
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              color: ReaColors.yellow,
+                              size: 42,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
                 const SizedBox(height: 10),
 

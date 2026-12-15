@@ -31,6 +31,10 @@ class EreaAudioService {
   @visibleForTesting
   static final List<EreaSound> played = [];
 
+  /// Dernière erreur de lecture (diagnostic et tests sur appareil).
+  @visibleForTesting
+  static Object? lastError;
+
   static AudioContext get _context => AudioContext(
     android: const AudioContextAndroid(
       contentType: AndroidContentType.sonification,
@@ -39,13 +43,11 @@ class EreaAudioService {
     ),
     iOS: AudioContextIOS(
       category: AVAudioSessionCategory.ambient,
-      options: const {AVAudioSessionOptions.mixWithOthers},
     ),
   );
 
-  static Future<AudioPlayer> _player({required bool tick}) => tick
-      ? (_tick ??= _createPlayer())
-      : (_main ??= _createPlayer());
+  static Future<AudioPlayer> _player({required bool tick}) =>
+      tick ? (_tick ??= _createPlayer()) : (_main ??= _createPlayer());
 
   static Future<AudioPlayer> _createPlayer() async {
     final player = AudioPlayer()..audioCache = _cache;
@@ -81,6 +83,7 @@ class EreaAudioService {
       await player.stop();
       await player.play(AssetSource(sound.filename));
     } catch (e) {
+      lastError = e;
       // Silencieux : mode avion, fichier absent, plugin indisponible.
       debugPrint(
         '[EreaAudio] Impossible de jouer ${sound.filename}: ${e.runtimeType}',
@@ -111,6 +114,8 @@ class EreaAudioService {
         return EreaSound.review;
       case 'Recharge réussie':
         return EreaSound.payment;
+      case 'Vous êtes hors ligne':
+        return EreaSound.expired;
     }
     switch (target) {
       case 'offer':
@@ -119,6 +124,8 @@ class EreaAudioService {
         return EreaSound.review;
       case 'recharge':
         return EreaSound.payment;
+      case 'presence':
+        return EreaSound.expired;
     }
     return EreaSound.notification;
   }
@@ -127,6 +134,7 @@ class EreaAudioService {
   static void resetForTest() {
     _lastPlayed.clear();
     played.clear();
+    lastError = null;
   }
 
   /// Libère les ressources audio.
@@ -186,6 +194,8 @@ enum EreaSound {
 
   static EreaSound? fromKey(String? key) {
     if (key == null || key.isEmpty) return null;
+    // Mise hors ligne automatique : même son qu'une recherche expirée.
+    if (key == 'offline') return expired;
     for (final sound in values) {
       if (sound.key == key) return sound;
     }

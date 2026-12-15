@@ -53,18 +53,16 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 
 	<key>CFBundleURLTypes</key>
@@ -82,9 +80,18 @@
 	<key>GIDServerClientID</key><string>502233065175-vbhknk7lrih4t5dpe3ef750gog7nv898.apps.googleusercontent.com</string>
 	<key>GoogleMapsApiKey</key><string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>eREA utilise votre position pour afficher les demandes proches et calculer les itinéraires.</string>
+	<string>eREA utilise votre position pour afficher les demandes proches et calculer les itinéraires. Quand vous êtes en ligne, elle reste active hors de l’application pour que vous continuiez à recevoir des demandes.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Votre position sert à vous proposer des commandes proches quand vous êtes en ligne et à actualiser votre emplacement pendant une prestation. eREA l’utilise uniquement lorsque ces fonctions sont actives.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+		<string>tel</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>eREA utilise l'appareil photo pour votre photo de profil et les photos de prestation.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

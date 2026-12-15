@@ -54,8 +54,9 @@ class _AuthPageState extends State<AuthPage> {
     setState(() => isRegister = registerMode);
   }
 
-  /// Le numéro WhatsApp est obligatoire pour eREA Pro, facultatif pour le client.
-  bool get _phoneRequired => app(context).product == Product.pro;
+  /// Numéro WhatsApp obligatoire pour tous : après l'acceptation d'une
+  /// commande, client et pro s'appellent sur WhatsApp.
+  bool get _phoneRequired => true;
 
   Future<void> submit() async {
     if (_authBusy) return;
@@ -73,7 +74,6 @@ class _AuthPageState extends State<AuthPage> {
             'Veuillez accepter les conditions générales et la politique de confidentialité pour créer votre compte.',
           );
         }
-        // Numéro facultatif côté client : vide => aucun numéro enregistré.
         final String? normalizedPhone =
             !_phoneRequired && telephone.text.trim().isEmpty
             ? null

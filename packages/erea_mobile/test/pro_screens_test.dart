@@ -26,7 +26,11 @@ class _MockDb extends Fake implements SupabaseClient {
   GoTrueClient get auth => _FakeGoTrue();
 }
 
-AppController _controller({required bool live, bool approved = true}) {
+AppController _controller({
+  required bool live,
+  bool approved = true,
+  Map<String, dynamic> billing = const {'wallet_eligible': true},
+}) {
   final controller = AppController(Product.pro, EreaRepository(_MockDb()));
   final now = DateTime.now().toUtc().toIso8601String();
   controller.emit(
@@ -41,7 +45,7 @@ AppController _controller({required bool live, bool approved = true}) {
       professional: {
         'verification_status': approved ? 'approved' : 'draft',
         'is_live': live,
-        'wallet_eligible': true,
+        ...billing,
       },
       settings: const {'commission_rate': 0.1},
       orders: [
@@ -93,7 +97,10 @@ void main() {
   setUp(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
   });
 
   testWidgets('Accueil Pro hors ligne : bouton LIVE et gains du jour', (
@@ -109,7 +116,9 @@ void main() {
     await tester.runAsync(controller.close);
   });
 
-  testWidgets('Accueil Pro dossier non validé : action dossier', (tester) async {
+  testWidgets('Accueil Pro dossier non validé : action dossier', (
+    tester,
+  ) async {
     final controller = _controller(live: false, approved: false);
     await _pump(tester, controller, const ProHome());
 
@@ -149,6 +158,61 @@ void main() {
     expect((accept.dy - refuse.dy).abs(), lessThan(2));
     // Les boutons sont dans le bas de l'écran, à portée du pouce.
     expect(accept.dy, greaterThan(740 * 0.6));
+    await tester.runAsync(controller.close);
+  });
+
+  // Comptes développeur individuels : aucun vocabulaire de portefeuille ou de
+  // paiement ne doit apparaître dans l'app Pro, seulement un lien vers le web.
+  final financialWords = RegExp(
+    r'wallet|recharg|solde|mobile money|portefeuille',
+    caseSensitive: false,
+  );
+
+  testWidgets(
+    'Facturation pas à jour : message neutre et lien vers l’espace web',
+    (tester) async {
+      final controller = _controller(
+        live: false,
+        billing: const {
+          'wallet_eligible': false,
+          'wallet_eligibility_known': true,
+        },
+      );
+      await _pump(tester, controller, const ProHome());
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(
+          'Votre compte de facturation doit être à jour pour recevoir des demandes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Gérer ma facturation'), findsOneWidget);
+      final texts = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '');
+      for (final text in texts) {
+        expect(financialWords.hasMatch(text), isFalse, reason: text);
+      }
+      await tester.runAsync(controller.close);
+    },
+  );
+
+  testWidgets('Éligibilité inconnue : le serveur reste seul juge', (
+    tester,
+  ) async {
+    final controller = _controller(
+      live: false,
+      billing: const {
+        'wallet_eligible': false,
+        'wallet_eligibility_known': false,
+      },
+    );
+    await _pump(tester, controller, const ProHome());
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Gérer ma facturation'), findsNothing);
+    expect(find.text('Passez en ligne'), findsOneWidget);
     await tester.runAsync(controller.close);
   });
 }

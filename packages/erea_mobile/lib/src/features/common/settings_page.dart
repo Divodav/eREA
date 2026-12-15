@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/external_navigation.dart';
 import '../../domain.dart';
 import '../../ui.dart';
+import '../pro/pages/background_guide.dart';
 import 'delete_account_page.dart';
 import 'legal_page.dart';
 import 'password_page.dart';
@@ -44,6 +46,15 @@ class SettingsPage extends StatelessWidget {
                 icon: Icons.notifications_active_outlined,
                 onTap: () => _enablePushNotifications(context),
               ),
+              if (app(context).product == Product.pro &&
+                  defaultTargetPlatform == TargetPlatform.android)
+                _row(
+                  context,
+                  title: 'Rester en ligne hors de l’app',
+                  subtitle: 'Batterie et démarrage automatique',
+                  icon: Icons.battery_charging_full_rounded,
+                  onTap: () => showBackgroundGuide(context),
+                ),
               _row(
                 context,
                 title: 'Autorisations du téléphone',

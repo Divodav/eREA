@@ -10,3 +10,4 @@ export 'pro_avatar_marker.dart';
 export 'remote_list.dart';
 export 'screen.dart';
 export 'status_badge.dart';
+export 'adaptive_frame.dart';

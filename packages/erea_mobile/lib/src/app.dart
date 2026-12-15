@@ -42,7 +42,7 @@ Future<void> startErea(
   await EreaDeepLinks.initialize();
   try {
     await Firebase.initializeApp(options: firebaseOptions);
-    await EreaPushNotifications.initialize();
+    await EreaPushNotifications.initialize(product: product);
   } catch (_) {
     // Push is optional; a Firebase outage must not block account access.
   }
@@ -77,9 +77,10 @@ class EreaApp extends StatelessWidget {
   const EreaApp({super.key, required this.product});
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (_) =>
-        AppController(product, EreaRepository(Supabase.instance.client))
-          ..initialize(),
+    create: (_) => AppController(
+      product,
+      EreaRepository(Supabase.instance.client, product: product),
+    )..initialize(),
     child: BlocListener<AppController, AppState>(
       listenWhen: (previous, current) =>
           previous.profile?['is_suspended'] !=
@@ -99,6 +100,9 @@ class EreaApp extends StatelessWidget {
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: product == Product.pro ? ReaTheme.dark : ReaTheme.light,
+        // Tablettes, pliables, iPad : colonne centrée au lieu d'écrans étirés.
+        builder: (context, child) =>
+            ReaAdaptiveFrame(child: child ?? const SizedBox.shrink()),
         home: const AppGate(),
       ),
     ),
@@ -221,15 +225,11 @@ class AppGate extends StatelessWidget {
         );
       }
       final expected = app(context).product.name;
-      if (role != expected &&
-          !(expected == 'pro' &&
-              role == 'client' &&
-              state.professional == null)) {
-        final roleLabel = role == 'pro'
-            ? 'Prestataire eREA Pro'
-            : role == 'admin'
-            ? 'Administrateur eREA'
-            : 'Client eREA';
+      // Compte unique : un compte client ou pro ouvre les deux apps. Dans
+      // eREA Pro, un compte encore client est conduit vers l'inscription pro
+      // ci-dessous. Seuls les comptes administrateurs restent exclus.
+      if (role != 'client' && role != 'pro') {
+        const roleLabel = 'Administrateur eREA';
         final targetApp = expected == 'pro' ? 'eREA Pro' : 'eREA Client';
         return Screen(
           'Compte différent',
@@ -243,9 +243,8 @@ class AppGate extends StatelessWidget {
           ),
         );
       }
-      // Le numéro WhatsApp n'est exigé que pour les professionnels ;
-      // côté client il reste facultatif.
-      if ((expected == 'pro' && state.profile!['phone_number'] == null) ||
+      // Numéro WhatsApp obligatoire pour tous (appel après acceptation).
+      if ('${state.profile!['phone_number'] ?? ''}'.trim().isEmpty ||
           (state.profile!['full_name'] ?? '').toString().length < 2 ||
           (expected == 'pro' && state.professional == null))
         return const EditProfilePage(requiredProfile: true);
@@ -387,7 +386,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _openExternalTarget(EreaExternalTarget? target) async {
     if (target == null || !mounted) return;
     if (target.type == 'wallet-return') {
-      if (const bool.fromEnvironment('EREA_PRO_PLAY_NO_WALLET')) return;
       if (app(context).product != Product.pro) return;
       await app(context).refresh(forceWait: true);
       if (!mounted) return;
@@ -397,8 +395,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         SnackBar(
           content: Text(
             eligible
-                ? 'Votre solde permet à nouveau de recevoir des commandes. Activez votre disponibilité.'
-                : 'La recharge est encore en cours de confirmation. Le statut sera actualisé automatiquement.',
+                ? 'Votre compte de facturation est à jour. Activez votre disponibilité pour recevoir des demandes.'
+                : 'La mise à jour de votre compte de facturation est en cours de confirmation. Le statut sera actualisé automatiquement.',
           ),
         ),
       );

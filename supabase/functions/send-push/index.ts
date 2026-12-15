@@ -15,6 +15,8 @@ type NotificationRecord = {
   body: string;
   target?: string | null;
   target_id?: string | null;
+  /** Application destinataire : un même compte peut utiliser les deux. */
+  audience?: "client" | "pro" | null;
 };
 
 const MAX_WEBHOOK_BYTES = 12 * 1024;
@@ -83,7 +85,12 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    const tokens = await readDeviceTokens(supabaseUrl, serviceRoleKey, notification.user_id);
+    const tokens = await readDeviceTokens(
+      supabaseUrl,
+      serviceRoleKey,
+      notification.user_id,
+      notification.audience,
+    );
     if (tokens.length === 0) return jsonResponse({ sent: 0, failed: 0 }, 200);
 
     const accessToken = await getAccessToken(serviceAccount);
@@ -115,10 +122,17 @@ Deno.serve(async (request: Request) => {
   }
 });
 
-async function readDeviceTokens(url: string, key: string, userId: string): Promise<string[]> {
+async function readDeviceTokens(
+  url: string,
+  key: string,
+  userId: string,
+  audience?: string | null,
+): Promise<string[]> {
   const endpoint = new URL(`${url}/rest/v1/device_tokens`);
   endpoint.searchParams.set("select", "token");
   endpoint.searchParams.set("user_id", `eq.${userId}`);
+  const app = audienceFilter(audience);
+  if (app) endpoint.searchParams.set("or", app);
   endpoint.searchParams.set("limit", String(MAX_TOKENS_PER_USER + 1));
   const response = await fetch(endpoint, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -128,6 +142,17 @@ async function readDeviceTokens(url: string, key: string, userId: string): Promi
   return [...new Set(rows.map((row) => row.token).filter(
     (token): token is string => typeof token === "string" && token.length >= 20 && token.length <= 4096,
   ))];
+}
+
+/**
+ * Filtre PostgREST des jetons selon l'application visée. Une notification pro
+ * ne doit pas sonner dans eREA Client (et inversement) ; les jetons sans
+ * application connue (anciennes versions) restent servis.
+ */
+export function audienceFilter(audience?: string | null): string | null {
+  return audience === "client" || audience === "pro"
+    ? `(app.is.null,app.eq.${audience})`
+    : null;
 }
 
 async function sendNotification(
@@ -146,7 +171,7 @@ async function sendNotification(
     // Keep private reasons and order details out of lock-screen previews.
     notification: {
       title: safeTitle(record.target),
-      body: "Ouvrez eREA pour consulter la mise à jour.",
+      body: safeBody(record.target),
     },
     data: {
       notification_id: record.id,
@@ -159,9 +184,22 @@ async function sendNotification(
     android: {
       priority: "HIGH",
       // Le canal porte le son de l'événement (app fermée).
-      notification: { channel_id: androidChannel(sound) },
+      notification: {
+        channel_id: androidChannel(sound),
+        notification_priority: "PRIORITY_MAX",
+        visibility: "PUBLIC",
+      },
     },
-    apns: { payload: { aps: { sound: "default" } } },
+    apns: {
+      headers: { "apns-priority": "10", "apns-push-type": "alert" },
+      payload: {
+        aps: {
+          // Sons copiés par l'app dans Library/Sounds au démarrage.
+          sound: iosSound(sound),
+          "interruption-level": urgent(sound) ? "time-sensitive" : "active",
+        },
+      },
+    },
   };
   const requestBody = JSON.stringify({ message });
   if (encoder.encode(requestBody).byteLength > MAX_FCM_BYTES) return false;
@@ -203,11 +241,13 @@ export function soundKey(record: Pick<NotificationRecord, "title" | "target">): 
     case "Commande annulée": return "cancelled";
     case "Nouvel avis": return "review";
     case "Recharge réussie": return "payment";
+    case "Vous êtes hors ligne": return "offline";
   }
   switch (record.target) {
     case "offer": return "new_request";
     case "reviews": return "review";
     case "recharge": return "payment";
+    case "presence": return "offline";
     default: return "notification";
   }
 }
@@ -215,7 +255,8 @@ export function soundKey(record: Pick<NotificationRecord, "title" | "target">): 
 /** Canaux créés par les apps (`EreaNotificationChannel`), un son chacun. */
 export function androidChannel(sound: string): string {
   switch (sound) {
-    case "new_request": return "erea_requests";
+    // Sonnerie longue « appel entrant », canal créé par eREA Pro seulement.
+    case "new_request": return "erea_incoming_requests";
     case "pro_arrived": return "erea_arrivals";
     case "accepted":
     case "completed":
@@ -225,8 +266,30 @@ export function androidChannel(sound: string): string {
   }
 }
 
+/** Fichier de son iPhone (Library/Sounds), copié par l'app au démarrage. */
+export function iosSound(sound: string): string {
+  if (sound === "new_request") return "erea_new_request_ring.wav";
+  if (sound === "offline") return "erea_expired.wav";
+  return `erea_${sound}.wav`;
+}
+
+/** Alertes qui doivent passer le mode concentration de l'iPhone. */
+export function urgent(sound: string): boolean {
+  return sound === "new_request" || sound === "pro_arrived" || sound === "offline";
+}
+
+function safeBody(target: string | null | undefined): string {
+  switch (target) {
+    case "offer": return "Une demande proche de vous attend votre réponse.";
+    case "presence": return "Ouvrez eREA Pro pour repasser en ligne.";
+    default: return "Ouvrez eREA pour consulter la mise à jour.";
+  }
+}
+
 function safeTitle(target: string | null | undefined): string {
   switch (target) {
+    case "offer": return "Nouvelle demande de prestation";
+    case "presence": return "Vous êtes hors ligne";
     case "order": return "Mise à jour de votre commande";
     case "kyc": return "Mise à jour de votre dossier";
     case "dispute": return "Mise à jour de votre dossier d’assistance";

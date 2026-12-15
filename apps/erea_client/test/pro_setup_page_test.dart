@@ -105,7 +105,7 @@ void main() {
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('Informations et photo'), findsOneWidget);
     expect(find.text('Pièce d’identité et selfie'), findsOneWidget);
-    expect(find.text('Services et tarifs'), findsOneWidget);
+    expect(find.text('Mes services'), findsOneWidget);
     expect(find.text('Salon'), findsOneWidget);
     expect(find.text('Continuer ma vérification'), findsOneWidget);
 

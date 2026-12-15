@@ -102,8 +102,25 @@ void main() {
 
     expect(find.text('Créer votre compte'), findsOneWidget);
     expect(find.text('Nom complet'), findsOneWidget);
-    expect(find.text('Téléphone WhatsApp (+243) – facultatif'), findsOneWidget);
+    // Numéro WhatsApp obligatoire aussi pour le client.
+    expect(find.text('Téléphone WhatsApp (+243)'), findsOneWidget);
     expect(find.text('Créer mon compte'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('inscription client refusée sans numéro WhatsApp', (
+    tester,
+  ) async {
+    await _pump(tester, _app(const AuthPage()));
+    await tester.tap(find.text('Inscription'));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    await tester.ensureVisible(find.text('Créer mon compte'));
+    await tester.tap(find.text('Créer mon compte'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.textContaining('Numéro invalide'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

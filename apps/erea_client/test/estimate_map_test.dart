@@ -130,7 +130,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('3 professionnels disponibles'), findsOneWidget);
-    expect(find.text('Entre 8 000 CDF et 15 000 CDF'), findsOneWidget);
+    // Prix exact de la commande (tarif eREA + déplacement), jamais de fourchette.
+    expect(find.text('13 200 CDF'), findsOneWidget);
+    expect(find.textContaining('Entre'), findsNothing);
     expect(find.text('Confirmer la commande'), findsOneWidget);
     // Avant la commande, le client peut ajuster le lieu en déplaçant la carte.
     expect(

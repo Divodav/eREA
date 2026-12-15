@@ -169,38 +169,41 @@ class _KycPageState extends State<KycPage> {
     final isSelfie = kind == 'selfie';
     return showModalBottomSheet<ImageSource>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                tr(isSelfie ? 'Prendre un selfie' : 'Ajouter le document'),
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+      builder: (sheet) => SingleChildScrollView(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr(isSelfie ? 'Prendre un selfie' : 'Ajouter le document'),
+                  style: const TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              if (!isSelfie)
+                const SizedBox(height: 10),
+                if (!isSelfie)
+                  ListTile(
+                    leading: const Icon(Icons.photo_library_outlined),
+                    title: Text(tr('Choisir dans la galerie')),
+                    onTap: () => Navigator.of(sheet).pop(ImageSource.gallery),
+                  ),
                 ListTile(
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: Text(tr('Choisir dans la galerie')),
-                  onTap: () => Navigator.of(sheet).pop(ImageSource.gallery),
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: Text(tr('Prendre une photo')),
+                  onTap: () => Navigator.of(sheet).pop(ImageSource.camera),
                 ),
-              ListTile(
-                leading: const Icon(Icons.camera_alt_outlined),
-                title: Text(tr('Prendre une photo')),
-                onTap: () => Navigator.of(sheet).pop(ImageSource.camera),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(sheet).pop(),
-                child: Text(tr('Annuler')),
-              ),
-            ],
+                TextButton(
+                  onPressed: () => Navigator.of(sheet).pop(),
+                  child: Text(tr('Annuler')),
+                ),
+              ],
+            ),
           ),
         ),
       ),

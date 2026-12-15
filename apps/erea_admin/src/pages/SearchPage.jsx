@@ -284,7 +284,7 @@ function SearchRow({ group, item, masked, role }) {
           <span className="queue-title">{masked ? maskName(item.full_name) : item.full_name}</span>
           <span className="queue-sub">
             {masked ? maskPhone(item.phone_number) : formatPhone(item.phone_number)} ·{' '}
-            {item.role === 'pro' ? 'Professionnel' : item.role === 'admin' ? 'Administrateur' : 'Client'} ·{' '}
+            {item.role === 'pro' ? 'Client et professionnel' : item.role === 'admin' ? 'Administrateur' : 'Client'} ·{' '}
             {relativeTime(item.created_at)}
           </span>
         </div>

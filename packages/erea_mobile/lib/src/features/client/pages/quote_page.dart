@@ -226,43 +226,27 @@ class _QuotePageState extends State<QuotePage> {
                     ),
                   ],
                   const Divider(height: 24, color: _hairline),
-                  if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'TOTAL À RÉGLER',
-                          style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: ReaColors.textMuted,
-                          ),
+                  // Libellé et montant côte à côte ; sur un écran étroit ou
+                  // en grand texte, le montant passe sous le libellé.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      const Text(
+                        'TOTAL À RÉGLER',
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: ReaColors.textMuted,
                         ),
-                        const SizedBox(height: 8),
-                        _TotalBadge(quote: quote),
-                      ],
-                    )
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'TOTAL À RÉGLER',
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: ReaColors.textMuted,
-                            ),
-                          ),
-                        ),
-                        _TotalBadge(quote: quote),
-                      ],
-                    ),
+                      ),
+                      _TotalBadge(quote: quote),
+                    ],
+                  ),
                   if (roundedCdf != null && roundedCdf != totalNum.toInt()) ...[
                     const SizedBox(height: 8),
                     Align(

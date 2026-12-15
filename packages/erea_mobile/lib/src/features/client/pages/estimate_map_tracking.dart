@@ -158,8 +158,7 @@ class _TrackingView extends StatelessWidget {
       color = ReaColors.black;
     } else if (order?['travel_option'] == 'client_moves') {
       title = 'Rendez-vous au salon';
-      subtitle =
-          'Votre position est partagée avec le professionnel pendant le trajet.';
+      subtitle = 'Votre position est partagée avec le professionnel pendant le trajet.';
       icon = Icons.storefront_rounded;
       color = ReaColors.info;
     } else {
@@ -288,8 +287,9 @@ class _TrackingView extends StatelessWidget {
               if (phone.isNotEmpty)
                 Expanded(
                   child: ReaButton(
-                    label: tr('WhatsApp'),
-                    icon: Icons.chat_bubble_outline_rounded,
+                    // Ouvre WhatsApp sur le pro : l'appel se lance d'un appui.
+                    label: tr('Appel WhatsApp'),
+                    icon: Icons.call_rounded,
                     height: 44,
                     customBackground: ReaColors.whatsapp,
                     customForeground: Colors.white,
@@ -429,10 +429,12 @@ class _CountdownRingState extends State<_CountdownRing>
                   strokeCap: StrokeCap.round,
                 ),
               ),
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
+              // Le décompte reste dans le cercle, même en très grand texte.
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                     '${_remaining ~/ 60}:${(_remaining % 60).toString().padLeft(2, '0')}',
                     style: TextStyle(
                       fontFamily: 'Montserrat',
@@ -441,7 +443,7 @@ class _CountdownRingState extends State<_CountdownRing>
                       color: isUrgent ? ReaColors.error : ReaColors.black,
                     ),
                   ),
-                ],
+                ),
               ),
             ],
           ),

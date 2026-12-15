@@ -216,8 +216,8 @@ void main() {
 
     expect(find.text('Votre professionnel est en route'), findsOneWidget);
     expect(find.text('Aïcha Mbala'), findsOneWidget);
-    expect(find.text('WhatsApp'), findsOneWidget);
-    expect(find.text('Appeler'), findsOneWidget);
+    expect(find.text('Appeler sur WhatsApp'), findsOneWidget);
+    expect(find.text('Appel normal'), findsOneWidget);
     // La carte occupe le haut de l'écran, avec l'accès à l'itinéraire.
     expect(find.text('Itinéraire'), findsOneWidget);
     expect(find.text('★ 4.8'), findsNothing);
@@ -342,7 +342,7 @@ void main() {
     // être de la couleur de la carte ou du fond (défaut des captures).
     expect(colorOf('Aïcha Mbala'), ReaColors.white);
     expect(colorOf('Sur place'), ReaColors.white);
-    expect(find.text('Appeler'), findsOneWidget);
+    expect(find.text('Appeler sur WhatsApp'), findsOneWidget);
     expect(find.text('Démarrer la prestation'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

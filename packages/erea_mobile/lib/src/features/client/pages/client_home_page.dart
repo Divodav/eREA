@@ -471,21 +471,18 @@ class _ServiceListState extends State<_ServiceList>
       id: 'coiffure_homme',
       title: 'Coiffure homme',
       description: 'Coupe, dégradé et finitions nettes.',
-      price: 'Dès 10 000 FC',
       image: 'assets/images/coiffure-homme.jpg',
     ),
     _ServiceItem(
       id: 'nails',
       title: 'Manucure',
       description: 'Manucure, pose et finition soignée.',
-      price: 'Dès 15 000 FC',
       image: 'assets/images/manucure.jpg',
     ),
     _ServiceItem(
       id: 'makeup',
       title: 'Maquillage',
       description: 'Maquillage professionnel pour vos occasions.',
-      price: 'Dès 30 000 FC',
       image: 'assets/images/maquillage.jpg',
     ),
   ];
@@ -585,14 +582,12 @@ class _ServiceItem {
   final String id;
   final String title;
   final String description;
-  final String price;
   final String image;
 
   const _ServiceItem({
     required this.id,
     required this.title,
     required this.description,
-    required this.price,
     required this.image,
   });
 }
@@ -616,7 +611,7 @@ class _ServiceCard extends StatelessWidget {
     return Semantics(
       button: enabled,
       enabled: enabled,
-      label: '${item.title}, ${item.price}. ${item.description}',
+      label: '${item.title}. ${item.description}',
       child: ExcludeSemantics(
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
@@ -663,29 +658,6 @@ class _ServiceCard extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         stops: [0.35, 1],
                         colors: [Color(0x00000000), Color(0xD9000000)],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ReaColors.yellow,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        item.price,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: ReaColors.black,
-                        ),
                       ),
                     ),
                   ),

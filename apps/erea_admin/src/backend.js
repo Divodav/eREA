@@ -140,6 +140,7 @@ export const actionLabels = {
   resolve_dispute: 'Clôture de litige',
   moderate_review: 'Modération d’avis',
   settings: 'Modification des paramètres',
+  service_tariff: 'Tarif d’une prestation',
   membership: 'Modification des droits',
   invite_admin: 'Invitation administrateur',
   admin_invite: 'Invitation administrateur',

@@ -185,7 +185,7 @@ class _ProfileBody extends StatelessWidget {
                     palette: palette,
                     items: [
                       _MenuEntry(
-                        title: 'Mes services et tarifs',
+                        title: 'Mes services',
                         subtitle: 'Prestations proposées',
                         icon: Icons.content_cut_rounded,
                         onTap: () => open(context, const ServicesPage()),
@@ -208,6 +208,13 @@ class _ProfileBody extends StatelessWidget {
                         subtitle: 'Retours sur vos prestations',
                         icon: Icons.star_outline_rounded,
                         onTap: () => open(context, const ReviewsPage()),
+                      ),
+                      _MenuEntry(
+                        title: proBillingTitle,
+                        subtitle: proBillingSubtitle,
+                        icon: Icons.receipt_long_outlined,
+                        external: true,
+                        onTap: () => openProBillingPortal(context),
                       ),
                     ],
                   ),
@@ -684,13 +691,16 @@ class _Chip extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 4),
           ],
-          Text(
-            tr(label),
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: fg,
+          // Grand texte : le libellé passe à la ligne au lieu de déborder.
+          Flexible(
+            child: Text(
+              tr(label),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
             ),
           ),
         ],
@@ -853,6 +863,9 @@ class _MenuEntry {
   final String? badge;
   final String? trailingStatus;
 
+  /// Ouvre une page web dans le navigateur : flèche sortante au lieu du chevron.
+  final bool external;
+
   const _MenuEntry({
     required this.title,
     required this.icon,
@@ -862,6 +875,7 @@ class _MenuEntry {
     this.showChevron = true,
     this.badge,
     this.trailingStatus,
+    this.external = false,
   });
 }
 
@@ -1033,8 +1047,10 @@ class _MenuRow extends StatelessWidget {
               if (item.showChevron) ...[
                 const SizedBox(width: 4),
                 Icon(
-                  Icons.chevron_right_rounded,
-                  size: 22,
+                  item.external
+                      ? Icons.open_in_new_rounded
+                      : Icons.chevron_right_rounded,
+                  size: item.external ? 18 : 22,
                   color: palette.subtle,
                 ),
               ],

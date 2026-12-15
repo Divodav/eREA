@@ -42,23 +42,26 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (_avatarSaving) return;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(tr('Prendre une photo')),
-              onTap: () => Navigator.of(context).pop(ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(tr('Choisir dans la galerie')),
-              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
-            ),
-            const SizedBox(height: 8),
-          ],
+      builder: (context) => SingleChildScrollView(
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(tr('Prendre une photo')),
+                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(tr('Choisir dans la galerie')),
+                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -112,9 +115,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  /// Le numéro WhatsApp reste obligatoire pour les professionnels (vérification
-  /// d'identité), mais il est facultatif pour les clients.
-  bool get _phoneRequired => app(context).product == Product.pro;
+  /// Numéro WhatsApp obligatoire pour tous : client et pro s'appellent sur
+  /// WhatsApp dès que la commande est acceptée.
+  bool get _phoneRequired => true;
 
   @override
   Widget build(BuildContext context) {
@@ -157,9 +160,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   Expanded(
                     child: Text(
                       tr(
-                        app(context).product == Product.pro
+                        app(context).product == Product.pro &&
+                                app(context).state.profile?['role'] == 'client'
+                            ? 'Votre compte eREA Client reste actif : vos commandes et votre historique ne changent pas. Confirmez votre nom et votre numéro WhatsApp (+243) pour créer votre espace professionnel.'
+                            : app(context).product == Product.pro
                             ? 'Bienvenue sur eREA Pro ! Confirmez votre nom et votre numéro WhatsApp (+243) pour accéder à votre espace professionnel.'
-                            : 'Bienvenue sur eREA ! Vérifiez votre nom pour finaliser votre compte. Le numéro WhatsApp est facultatif.',
+                            : 'Bienvenue sur eREA ! Indiquez votre nom et votre numéro WhatsApp (+243) : votre professionnel vous appellera dessus dès qu’il aura accepté votre commande.',
                       ),
                       style: const TextStyle(fontSize: 12.5, height: 1.4),
                     ),

@@ -10,12 +10,12 @@ import 'package:erea_mobile/src/repository.dart';
 class _FakeGoTrue extends Fake implements GoTrueClient {
   @override
   User? get currentUser => const User(
-        id: 'test-user-id',
-        appMetadata: {},
-        userMetadata: {},
-        aud: 'authenticated',
-        createdAt: '2026-01-01',
-      );
+    id: 'test-user-id',
+    appMetadata: {},
+    userMetadata: {},
+    aud: 'authenticated',
+    createdAt: '2026-01-01',
+  );
 }
 
 class _MockDb extends Fake implements SupabaseClient {
@@ -90,10 +90,34 @@ void main() {
     await tester.runAsync(controller.close);
   });
 
-  testWidgets('ProfilePage dans l’onglet affiche son titre sans AppBar propre', (
+  testWidgets(
+    'ProfilePage dans l’onglet affiche son titre sans AppBar propre',
+    (tester) async {
+      final controller = _controller(Product.client);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: controller,
+          child: const MaterialApp(home: Scaffold(body: ProfilePage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Profil'), findsOneWidget);
+      expect(find.text('Client eREA'), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+
+      await tester.runAsync(controller.close);
+    },
+  );
+
+  testWidgets('Profil Pro : ligne « Facturation et règlement » vers le web', (
     tester,
   ) async {
-    final controller = _controller(Product.client);
+    tester.view.physicalSize = const Size(420, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = _controller(Product.pro);
     await tester.pumpWidget(
       BlocProvider.value(
         value: controller,
@@ -103,9 +127,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Profil'), findsOneWidget);
-    expect(find.text('Client eREA'), findsOneWidget);
-    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Facturation et règlement'), findsOneWidget);
+    expect(find.text('Gérer sur erea-app.com'), findsOneWidget);
+    expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+
+    await tester.runAsync(controller.close);
+  });
+
+  testWidgets('Profil Client : pas de ligne de facturation', (tester) async {
+    tester.view.physicalSize = const Size(420, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = _controller(Product.client);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: controller,
+        child: const MaterialApp(home: Scaffold(body: ProfilePage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Facturation et règlement'), findsNothing);
 
     await tester.runAsync(controller.close);
   });

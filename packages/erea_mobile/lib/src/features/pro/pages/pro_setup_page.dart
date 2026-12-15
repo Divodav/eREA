@@ -213,7 +213,7 @@ class _ProSetupPageState extends State<ProSetupPage> {
                 ),
                 _SetupStep(
                   number: 3,
-                  title: 'Services et tarifs',
+                  title: 'Mes services',
                   subtitle: _servicesComplete
                       ? '$activeServices service${activeServices > 1 ? 's' : ''} actif${activeServices > 1 ? 's' : ''}'
                       : 'Au moins un service requis',

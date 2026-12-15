@@ -290,7 +290,7 @@ void main() {
     // Les actions essentielles sont dans le panneau.
     expect(find.text('Glofils Davin'), findsOneWidget);
     expect(find.text('+243681123522'), findsOneWidget);
-    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Appel WhatsApp'), findsOneWidget);
     expect(find.text('Itinéraire'), findsOneWidget);
 
     await _unmount(tester);

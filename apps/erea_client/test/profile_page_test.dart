@@ -100,7 +100,7 @@ void main() {
 
     expect(find.text('Validé'), findsWidgets);
     expect(find.text('Espace prestataire'), findsOneWidget);
-    expect(find.text('Mes services et tarifs'), findsOneWidget);
+    expect(find.text('Mes services'), findsOneWidget);
     expect(find.text('Client eREA'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());

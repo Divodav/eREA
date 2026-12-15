@@ -7,6 +7,12 @@ import '../../../core/form_draft.dart';
 import '../../../domain.dart';
 import '../../../ui.dart';
 
+/// « Mes services » : le pro choisit les prestations qu'il propose.
+///
+/// Le tarif de chaque prestation est unique, fixé par eREA dans la console
+/// d'administration (table `service_tariffs`). Le pro le voit ici en lecture
+/// seule ; le serveur l'applique à chaque devis, quel que soit ce que l'app
+/// envoie.
 class ServicesPage extends StatefulWidget {
   const ServicesPage({super.key});
 
@@ -22,47 +28,32 @@ class _ServicesPageState extends State<ServicesPage> {
     ('makeup', Icons.brush_outlined),
   ];
 
-  final _formKey = GlobalKey<FormState>();
-  final _values = {
-    for (final service in _services) service.$1: TextEditingController(),
-  };
   final _selected = <String>{};
-  final _saved = <String, Map<String, double>>{};
+  final _saved = <String>{};
+  final _tariffs = <String, num>{};
 
-  late String currency;
   bool _loading = true;
   bool _hasLoaded = false;
   bool _saving = false;
-  bool _dirty = false;
   bool _allowPop = false;
-  bool _applying = false;
   String? _loadError;
   late final FormDraft _draft;
   bool _draftChecked = false;
+
+  bool get _dirty =>
+      _selected.length != _saved.length || !_selected.containsAll(_saved);
 
   @override
   void initState() {
     super.initState();
     _draft = FormDraft('services', app(context).repository.uid);
-    currency = 'CDF';
-    for (final entry in _values.entries) {
-      entry.value.addListener(_onPriceChanged);
-    }
     _load();
   }
 
   @override
   void dispose() {
     _draft.dispose();
-    for (final controller in _values.values) {
-      controller.dispose();
-    }
     super.dispose();
-  }
-
-  void _onPriceChanged() {
-    if (_applying || !mounted) return;
-    if (!_dirty) setState(() => _dirty = true);
   }
 
   Future<void> _load() async {
@@ -71,42 +62,34 @@ class _ServicesPageState extends State<ServicesPage> {
       _loadError = null;
     });
     try {
-      final rows = await app(context).repository.rows(
-        'pro_services',
-        field: 'pro_id',
-        value: app(context).repository.uid,
-      );
+      final repository = app(context).repository;
+      final results = await Future.wait([
+        repository.rows('pro_services', field: 'pro_id', value: repository.uid),
+        repository.rows('service_tariffs'),
+      ]);
       if (!mounted) return;
 
       _saved.clear();
-      for (final row in rows) {
-        if (row['is_active'] != true) continue;
+      for (final row in results[0]) {
+        if (row['is_active'] != true || row['currency'] != 'CDF') continue;
         final service = '${row['service_type']}';
-        final code = '${row['currency']}';
-        if (!_values.containsKey(service)) continue;
-        _saved.putIfAbsent(code, () => {})[service] = _number(
-          row['base_price'],
-        );
+        if (_services.any((s) => s.$1 == service)) _saved.add(service);
       }
-
-      _applying = true;
-      _selected.clear();
-      final prices = _saved[currency] ?? {};
-      for (final service in _services) {
-        final value = prices[service.$1];
-        if (value == null) {
-          _values[service.$1]!.clear();
-        } else {
-          _selected.add(service.$1);
-          _values[service.$1]!.text = _priceText(value);
+      _tariffs.clear();
+      for (final row in results[1]) {
+        final price = row['price_cdf'];
+        final amount = price is num ? price : num.tryParse('$price');
+        if (row['is_active'] == true && amount != null) {
+          _tariffs['${row['service_type']}'] = amount;
         }
       }
-      _applying = false;
+      _selected
+        ..clear()
+        ..addAll(_saved.where(_tariffs.containsKey));
 
       setState(() {
         _loading = false;
         _hasLoaded = true;
-        _dirty = false;
       });
       if (!_draftChecked) {
         _draftChecked = true;
@@ -121,29 +104,20 @@ class _ServicesPageState extends State<ServicesPage> {
     }
   }
 
-  Map<String, dynamic> _snapshot() => {
-    'selected': _selected.toList(),
-    'prices': {
-      for (final entry in _values.entries) entry.key: entry.value.text,
-    },
-  };
+  Map<String, dynamic> _snapshot() => {'selected': _selected.toList()};
 
   Future<void> _restoreDraft() async {
     final draft = await _draft.read();
     if (draft == null || !mounted) return;
     final selected = draft['selected'];
-    final prices = draft['prices'];
-    if (selected is! List || prices is! Map) return;
-    _applying = true;
-    _selected
-      ..clear()
-      ..addAll(selected.whereType<String>().where(_values.containsKey));
-    for (final entry in _values.entries) {
-      final text = prices[entry.key];
-      if (text is String) entry.value.text = text;
-    }
-    _applying = false;
-    setState(() => _dirty = true);
+    if (selected is! List) return;
+    final restored = selected.whereType<String>().where(_tariffs.containsKey);
+    setState(
+      () => _selected
+        ..clear()
+        ..addAll(restored),
+    );
+    if (!_dirty) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -162,47 +136,27 @@ class _ServicesPageState extends State<ServicesPage> {
   }
 
   void _toggleService(String service, bool active) {
-    if (_saving) return;
+    if (_saving || !_tariffs.containsKey(service)) return;
     setState(() {
       if (active) {
         _selected.add(service);
       } else {
         _selected.remove(service);
       }
-      _dirty = true;
     });
-  }
-
-  String? _validatePrice(String? value, String service) {
-    if (!_selected.contains(service)) return null;
-    final parsed = num.tryParse((value ?? '').trim().replaceAll(',', '.'));
-    if (parsed == null || parsed <= 0) {
-      return tr('Indiquez un prix valide.');
-    }
-    if (parsed > 10000000) {
-      return tr('Le prix ne peut pas dépasser 10 000 000.');
-    }
-    return null;
   }
 
   Future<void> _save() async {
     if (_saving || _selected.isEmpty) return;
     if (app(context).state.currentOrder != null) return;
-    if (!_formKey.currentState!.validate()) return;
 
-    final rows = <Json>[];
-    for (final service in _services) {
-      if (!_selected.contains(service.$1)) continue;
-      final price = num.tryParse(
-        _values[service.$1]!.text.trim().replaceAll(',', '.'),
-      );
-      if (price == null) return;
-      rows.add({
-        'service_type': service.$1,
-        'currency': 'CDF',
-        'base_price': price,
-      });
-    }
+    // Seul le choix des prestations part au serveur : le tarif est celui
+    // fixé par eREA.
+    final rows = <Json>[
+      for (final service in _services)
+        if (_selected.contains(service.$1))
+          {'service_type': service.$1, 'currency': 'CDF'},
+    ];
 
     setState(() => _saving = true);
     final ok = await app(context).perform(() async {
@@ -212,11 +166,9 @@ class _ServicesPageState extends State<ServicesPage> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok == true) {
-      _saved[currency] = {
-        for (final service in _selected)
-          service: _number(_values[service]!.text),
-      };
-      _dirty = false;
+      _saved
+        ..clear()
+        ..addAll(_selected);
       _allowPop = true;
       unawaited(_draft.clear());
       setState(() {});
@@ -231,13 +183,12 @@ class _ServicesPageState extends State<ServicesPage> {
     final leave = await confirm(
       context,
       'Quitter sans enregistrer ?',
-      'Vos modifications de tarifs seront perdues.',
+      'Vos changements de prestations seront perdus.',
       action: 'Quitter',
     );
     if (!leave || !mounted) return;
     unawaited(_draft.clear());
     _allowPop = true;
-    _dirty = false;
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Navigator.of(context).pop();
@@ -246,22 +197,24 @@ class _ServicesPageState extends State<ServicesPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_dirty && !_saving && !_allowPop) _draft.schedule(_snapshot);
+    if (_dirty && !_saving && !_allowPop && _hasLoaded) {
+      _draft.schedule(_snapshot);
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasMission = app(context).state.currentOrder != null;
     final canSave =
         !_loading && !_saving && !hasMission && _selected.isNotEmpty;
 
     return PopScope(
-      canPop: !_dirty || _allowPop,
+      canPop: !_dirty || _allowPop || !_hasLoaded,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmLeave();
       },
       child: Screen(
-        'Services & tarifs',
+        'Mes services',
         child: _loading
             ? _hasLoaded
-                  ? _servicesForm(isDark: isDark, hasMission: hasMission)
+                  ? _servicesList(isDark: isDark, hasMission: hasMission)
                   : const ReaSkeletonForm(fieldCount: 3)
             : _loadError != null && !_hasLoaded
             ? ListView(
@@ -274,13 +227,13 @@ class _ServicesPageState extends State<ServicesPage> {
                   ),
                 ],
               )
-            : _servicesForm(isDark: isDark, hasMission: hasMission),
+            : _servicesList(isDark: isDark, hasMission: hasMission),
         bottom: !_hasLoaded && (_loading || _loadError != null)
             ? null
             : ReaButton(
                 label: hasMission
                     ? tr('Mission en cours')
-                    : tr('Enregistrer les tarifs'),
+                    : tr('Enregistrer mes services'),
                 icon: Icons.check_rounded,
                 isLoading: _saving,
                 onPressed: canSave ? _save : null,
@@ -289,16 +242,11 @@ class _ServicesPageState extends State<ServicesPage> {
     );
   }
 
-  Widget _servicesForm({
-    required bool isDark,
-    required bool hasMission,
-  }) => Form(
-    key: _formKey,
-    child: RefreshIndicator(
+  Widget _servicesList({required bool isDark, required bool hasMission}) {
+    final muted = isDark ? ReaColors.darkTextMuted : ReaColors.textMuted;
+    return RefreshIndicator(
       color: ReaColors.black,
       backgroundColor: ReaColors.yellow,
-      // Pas d'actualisation pendant une saisie : elle écraserait les
-      // modifications non enregistrées.
       notificationPredicate: (n) => n.depth == 0 && !_dirty && !_saving,
       onRefresh: _load,
       child: ListView(
@@ -318,18 +266,15 @@ class _ServicesPageState extends State<ServicesPage> {
             const SizedBox(height: 12),
           ],
           Text(
-            tr('Vos prix, sans conversion automatique.'),
+            tr(
+              'Choisissez les prestations que vous proposez. Le tarif de chaque prestation est fixé par eREA, identique pour tous les professionnels.',
+            ),
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12,
-              color: isDark ? ReaColors.darkTextMuted : ReaColors.textMuted,
+              fontSize: 12.5,
+              height: 1.4,
+              color: muted,
             ),
-          ),
-          const SizedBox(height: 14),
-          _CurrencyCard(
-            currency: currency,
-            activeCount: _selected.length,
-            isDark: isDark,
           ),
           if (hasMission) ...[
             const SizedBox(height: 12),
@@ -351,88 +296,25 @@ class _ServicesPageState extends State<ServicesPage> {
             _ServiceCard(
               service: service.$1,
               icon: service.$2,
-              currency: currency,
+              tariff: _tariffs[service.$1],
               active: _selected.contains(service.$1),
-              controller: _values[service.$1]!,
               isDark: isDark,
-              validator: (value) => _validatePrice(value, service.$1),
-              onToggle: (active) => _toggleService(service.$1, active),
+              onToggle: hasMission
+                  ? null
+                  : (active) => _toggleService(service.$1, active),
             ),
             const SizedBox(height: 9),
           ],
           const SizedBox(height: 8),
           Text(
-            tr('Ces tarifs s’appliquent aux demandes à domicile et en salon.'),
+            tr(
+              'Le client paie ce tarif, plus le déplacement et la majoration de nuit éventuelle.',
+            ),
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 12,
               height: 1.4,
-              color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  static double _number(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse('$value') ?? 0;
-  }
-
-  static String _priceText(double value) => value == value.roundToDouble()
-      ? value.toInt().toString()
-      : value.toString();
-}
-
-class _CurrencyCard extends StatelessWidget {
-  final String currency;
-  final int activeCount;
-  final bool isDark;
-  const _CurrencyCard({
-    required this.currency,
-    required this.activeCount,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: isDark ? ReaColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? ReaColors.darkBorder : _ServicesPageState._hairline,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.payments_outlined, size: 16),
-              const SizedBox(width: 8),
-              Text(
-                'CDF',
-                style: TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? ReaColors.white : ReaColors.black,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Text(
-            activeCount == 1
-                ? '1 ${tr('service actif')} · $currency'
-                : '$activeCount ${tr('services actifs')} · $currency',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
+              color: ReaColors.textSubtle,
             ),
           ),
         ],
@@ -466,7 +348,7 @@ class _MissionWarning extends StatelessWidget {
           Expanded(
             child: Text(
               tr(
-                'Les tarifs ne peuvent pas être modifiés pendant une mission.',
+                'Vos services ne peuvent pas être modifiés pendant une mission.',
               ),
               style: TextStyle(
                 fontFamily: 'Inter',
@@ -487,28 +369,25 @@ class _MissionWarning extends StatelessWidget {
 class _ServiceCard extends StatelessWidget {
   final String service;
   final IconData icon;
-  final String currency;
+  final num? tariff;
   final bool active;
-  final TextEditingController controller;
   final bool isDark;
-  final String? Function(String?) validator;
-  final ValueChanged<bool> onToggle;
+  final ValueChanged<bool>? onToggle;
 
   const _ServiceCard({
     required this.service,
     required this.icon,
-    required this.currency,
+    required this.tariff,
     required this.active,
-    required this.controller,
     required this.isDark,
-    required this.validator,
     required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
+    final available = tariff != null;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
         color: isDark ? ReaColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -518,27 +397,27 @@ class _ServiceCard extends StatelessWidget {
               : (isDark ? ReaColors.darkBorder : _ServicesPageState._hairline),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: ReaColors.yellow.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(
-                  icon,
-                  size: 17,
-                  color: isDark ? ReaColors.yellow : ReaColors.accentInk,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: ReaColors.yellow.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              icon,
+              size: 17,
+              color: isDark ? ReaColors.yellow : ReaColors.accentInk,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   tr(serviceName(service)),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -549,38 +428,27 @@ class _ServiceCard extends StatelessWidget {
                     color: isDark ? ReaColors.white : ReaColors.black,
                   ),
                 ),
-              ),
-              Switch(
-                value: active,
-                onChanged: onToggle,
-                activeThumbColor: ReaColors.yellow,
-                activeTrackColor: ReaColors.yellow.withValues(alpha: 0.35),
-              ),
-            ],
-          ),
-          if (active)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, right: 4),
-              child: Field(
-                'Prix de base · $currency',
-                controller,
-                keyboard: const TextInputType.numberWithOptions(decimal: true),
-                icon: Icons.payments_outlined,
-                validator: validator,
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(left: 41, bottom: 11),
-              child: Text(
-                tr('Service désactivé'),
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: isDark ? ReaColors.textSubtle : ReaColors.textSubtle,
+                const SizedBox(height: 3),
+                Text(
+                  available
+                      ? '${tr('Tarif eREA')} · ${money(tariff)}'
+                      : tr('Indisponible pour le moment'),
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? ReaColors.textSubtle : ReaColors.textMuted,
+                  ),
                 ),
-              ),
+              ],
             ),
+          ),
+          Switch(
+            value: active,
+            onChanged: available ? onToggle : null,
+            activeThumbColor: ReaColors.yellow,
+            activeTrackColor: ReaColors.yellow.withValues(alpha: 0.35),
+          ),
         ],
       ),
     );

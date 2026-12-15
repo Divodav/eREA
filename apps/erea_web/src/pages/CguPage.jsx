@@ -76,8 +76,10 @@ const SECTIONS = [
     content: (
       <>
         <p>
-          Les prix des prestations sont fixés de manière claire avant la confirmation de la
-          commande. Tous les prix, frais, pénalités et commissions eREA sont établis et
+          Le tarif de chaque prestation est fixé par eREA et identique quel que soit le
+          professionnel. Le client paie ce tarif, plus les frais de déplacement et
+          l’éventuelle majoration de nuit, selon un montant affiché avant la confirmation
+          de la commande. Tous les prix, frais, pénalités et commissions eREA sont établis et
           affichés exclusivement en <strong>Francs Congolais (CDF)</strong>.
         </p>
         <p>

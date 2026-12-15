@@ -76,8 +76,12 @@ class _BottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Plafond : le panneau ne doit jamais couvrir plus de 62 % de l'écran.
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.62;
+    // Plafond : le panneau ne couvre pas plus de 62 % de l'écran. En grand
+    // texte, il peut monter jusqu'à 80 % pour garder « Confirmer » visible
+    // sans défilement ; la carte reste visible au-dessus.
+    final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.1;
+    final maxHeight =
+        MediaQuery.sizeOf(context).height * (bigText ? 0.8 : 0.62);
 
     return Container(
       width: double.infinity,
@@ -463,13 +467,9 @@ class _PriceRangeSection extends StatelessWidget {
     }
     if (quote == null) return const SizedBox.shrink();
 
-    // Fourchette : si minPrice == maxPrice, montrer prix fixe ; sinon fourchette
-    final showRange = maxPrice > 0 && maxPrice != minPrice;
-    final rangeText = showRange
-        ? 'Entre ${money(minPrice, currency)} et ${money(maxPrice, currency)}'
-        : quote != null
-        ? money(quote!['total'], currency)
-        : '—';
+    // Prix exact de cette commande : tarif eREA de la prestation, plus le
+    // déplacement et la majoration de nuit, calculé par le serveur.
+    final rangeText = money(quote!['total'], currency);
 
     final isConfirming = phase == _Phase.confirming;
 
@@ -496,26 +496,6 @@ class _PriceRangeSection extends StatelessWidget {
                   ),
                 ),
               ),
-              if (showRange)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: ReaColors.yellow.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${(quote!['distance_km'] as num?)?.toStringAsFixed(1) ?? '0'} km',
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: ReaColors.accentInk,
-                    ),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 3),
@@ -523,16 +503,14 @@ class _PriceRangeSection extends StatelessWidget {
             rangeText,
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: showRange ? 17.0 : 24.0,
+              fontSize: 24.0,
               fontWeight: FontWeight.w800,
               color: ReaColors.black,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            showRange
-                ? 'Prix selon le professionnel sélectionné + déplacement'
-                : 'Déplacement inclus · prestataire le plus proche',
+            'Déplacement inclus · prestataire le plus proche',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 12,

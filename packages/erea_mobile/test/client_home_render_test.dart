@@ -155,7 +155,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Recommander'), findsOneWidget);
     expect(find.text('Coiffure homme'), findsOneWidget);
-    expect(find.text('Dès 30 000 FC'), findsOneWidget);
+    // Aucun prix « Dès … » sur l'accueil : le tarif est fixé dans l'admin.
+    expect(find.textContaining('Dès'), findsNothing);
+    expect(find.textContaining('FC'), findsNothing);
 
     await tester.runAsync(() async {
       await controller.close();

@@ -144,4 +144,86 @@ void main() {
     await controller.close();
     await auth.events.close();
   });
+
+  group('compte unique Client et Pro', () {
+    Future<void> pumpGate(
+      WidgetTester tester,
+      Product product,
+      Map<String, dynamic> profile,
+    ) async {
+      final controller = AppController(
+        product,
+        _Repository(_FakeAuth(_FakeUser())),
+      )..emit(AppState(ready: true, profile: profile));
+      addTearDown(controller.close);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: controller,
+          child: MaterialApp(home: const AppGate(), theme: ThemeData.light()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('un compte pro ouvre eREA Client', (tester) async {
+      // Nom trop court : la garde laisse passer jusqu'à la finalisation.
+      await pumpGate(tester, Product.client, {
+        'id': 'user-1',
+        'role': 'pro',
+        'full_name': 'A',
+      });
+      expect(find.textContaining('Compte enregistré comme'), findsNothing);
+      expect(find.text('Finaliser mon inscription'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('un compte client devient pro dans eREA Pro', (tester) async {
+      await pumpGate(tester, Product.pro, {
+        'id': 'user-1',
+        'role': 'client',
+        'full_name': 'Awa Mbuyi',
+        'phone_number': '+243810000000',
+      });
+      expect(find.textContaining('Compte enregistré comme'), findsNothing);
+      expect(
+        find.textContaining('Votre compte eREA Client reste actif'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('un compte administrateur reste exclu des apps', (
+      tester,
+    ) async {
+      for (final product in Product.values) {
+        await pumpGate(tester, product, {
+          'id': 'user-1',
+          'role': 'admin',
+          'full_name': 'Admin eREA',
+        });
+        expect(
+          find.text('Compte enregistré comme Administrateur eREA'),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    test('chaque app ne garde que ses notifications', () async {
+      for (final product in Product.values) {
+        final controller = AppController(
+          product,
+          _Repository(_FakeAuth(_FakeUser())),
+        );
+        final other = product == Product.client ? 'pro' : 'client';
+        expect(
+          controller.notificationForThisApp({'audience': product.name}),
+          isTrue,
+        );
+        expect(controller.notificationForThisApp({'audience': other}), isFalse);
+        expect(controller.notificationForThisApp({'audience': null}), isTrue);
+        await controller.close();
+      }
+    });
+  });
 }
