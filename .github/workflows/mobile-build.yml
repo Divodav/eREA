@@ -21,6 +21,11 @@ on:
           - both
           - client
           - pro
+      client_apk_only:
+        description: Compiler uniquement l’APK Client sur Android
+        required: true
+        default: false
+        type: boolean
       ios_distribution:
         description: Distribution iOS
         required: true
@@ -40,7 +45,7 @@ concurrency:
 jobs:
   android:
     if: ${{ inputs.platform == 'android' || inputs.platform == 'both' }}
-    name: Android ${{ matrix.app }} AAB
+    name: Android ${{ matrix.app }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -85,12 +90,28 @@ jobs:
       - name: Prepare Android signing
         run: bash scripts/ci/prepare_android_signing.sh ${{ matrix.app }}
       - name: Build signed AAB without store upload
+        if: ${{ !inputs.client_apk_only }}
         run: bundle exec fastlane android build_only
       - name: Keep signed AAB as a workflow artifact
+        if: ${{ !inputs.client_apk_only }}
         uses: actions/upload-artifact@v4
         with:
           name: erea-${{ matrix.app }}-android-aab
           path: apps/erea_${{ matrix.app }}/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build signed Client APK
+        if: ${{ inputs.client_apk_only && matrix.app == 'client' }}
+        working-directory: apps/erea_client
+        run: |
+          build_number=$((100000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          flutter build apk --release --build-number="$build_number" --dart-define-from-file=../../.local/prod-public.json
+      - name: Keep signed Client APK as a workflow artifact
+        if: ${{ inputs.client_apk_only && matrix.app == 'client' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: erea-client-android-apk
+          path: apps/erea_client/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
