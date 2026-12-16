@@ -256,13 +256,13 @@ export function soundKey(record: Pick<NotificationRecord, "title" | "target">): 
 export function androidChannel(sound: string): string {
   switch (sound) {
     // Sonnerie longue « appel entrant », canal créé par eREA Pro seulement.
-    case "new_request": return "erea_incoming_requests";
-    case "pro_arrived": return "erea_arrivals";
+    case "new_request": return "erea_incoming_requests_v2";
+    case "pro_arrived": return "erea_arrivals_v2";
     case "accepted":
     case "completed":
     case "cancelled":
-    case "expired": return "erea_order_updates";
-    default: return "erea_account";
+    case "expired": return "erea_order_updates_v2";
+    default: return "erea_account_v2";
   }
 }
 

@@ -128,27 +128,27 @@ class EreaNotificationChannel {
   });
 
   static const requests = EreaNotificationChannel(
-    'erea_requests',
+    'erea_requests_v2',
     'Nouvelles demandes',
     'Demandes de prestation à accepter rapidement',
     'erea_new_request',
     importance: Importance.max,
   );
   static const arrivals = EreaNotificationChannel(
-    'erea_arrivals',
+    'erea_arrivals_v2',
     'Arrivée du professionnel',
     'Votre professionnel est arrivé',
     'erea_pro_arrived',
     importance: Importance.max,
   );
   static const orderUpdates = EreaNotificationChannel(
-    'erea_order_updates',
+    'erea_order_updates_v2',
     'Suivi de commande',
     'Acceptation, fin ou annulation de vos commandes',
     'erea_order_update',
   );
   static const account = EreaNotificationChannel(
-    'erea_account',
+    'erea_account_v2',
     'Compte et paiements',
     'Avis et mises à jour de votre compte',
     'erea_notification',
@@ -158,7 +158,7 @@ class EreaNotificationChannel {
   /// Pro, app fermée : sonnerie longue d'environ 9 s (« appel entrant »).
   /// Le son brut n'existe que dans eREA Pro.
   static const incomingRequests = EreaNotificationChannel(
-    'erea_incoming_requests',
+    'erea_incoming_requests_v2',
     'Sonnerie des nouvelles demandes',
     'Sonne quand une demande proche de vous attend votre réponse',
     'erea_new_request_ring',
@@ -166,6 +166,15 @@ class EreaNotificationChannel {
   );
 
   static const all = [requests, arrivals, orderUpdates, account];
+
+  /// Canaux des premières versions, aux anciens sons, supprimés au démarrage.
+  static const legacyIds = [
+    'erea_requests',
+    'erea_arrivals',
+    'erea_order_updates',
+    'erea_account',
+    'erea_incoming_requests',
+  ];
 
   static List<EreaNotificationChannel> forProduct(Product? product) => [
     ...all,
@@ -308,6 +317,14 @@ class EreaPushNotifications {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
+    // Android fige le son d'un canal à sa création : les sons ayant changé,
+    // les canaux sont recréés sous un nouvel identifiant (`_v2`) et les
+    // anciens supprimés, sinon les téléphones garderaient les anciens sons.
+    for (final legacy in EreaNotificationChannel.legacyIds) {
+      try {
+        await android?.deleteNotificationChannel(channelId: legacy);
+      } catch (_) {}
+    }
     for (final channel in EreaNotificationChannel.forProduct(product)) {
       try {
         await android?.createNotificationChannel(channel.android);

@@ -22,7 +22,7 @@ void main() {
       // Même identifiant que celui choisi par send-push.
       expect(
         EreaNotificationChannel.incomingRequests.id,
-        'erea_incoming_requests',
+        'erea_incoming_requests_v2',
       );
       expect(
         EreaNotificationChannel.incomingRequests.rawSound,

@@ -59,19 +59,19 @@ void main() {
   test('chaque événement important a son canal Android', () {
     expect(
       EreaNotificationChannel.forSound(EreaSound.newOffer).id,
-      'erea_requests',
+      'erea_requests_v2',
     );
     expect(
       EreaNotificationChannel.forSound(EreaSound.proArrived).id,
-      'erea_arrivals',
+      'erea_arrivals_v2',
     );
     expect(
       EreaNotificationChannel.forSound(EreaSound.offerAccepted).id,
-      'erea_order_updates',
+      'erea_order_updates_v2',
     );
     expect(
       EreaNotificationChannel.forSound(EreaSound.review).id,
-      'erea_account',
+      'erea_account_v2',
     );
   });
 
