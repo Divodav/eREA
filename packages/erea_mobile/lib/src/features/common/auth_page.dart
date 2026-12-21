@@ -8,6 +8,7 @@ import '../../ui.dart';
 import 'legal_page.dart';
 import 'password_page.dart';
 import 'social_auth.dart';
+import 'whatsapp_auth_page.dart';
 
 class AuthPage extends StatefulWidget {
   final bool register;
@@ -194,6 +195,29 @@ class _AuthPageState extends State<AuthPage> {
     if (done == true &&
         controller.state.profile != null &&
         Navigator.of(context).canPop()) {
+      back(context);
+    }
+  }
+
+  /// Connexion ou inscription par code WhatsApp (Supabase Auth + Kapso).
+  Future<void> _whatsapp() async {
+    if (_authBusy) return;
+    final controller = app(context);
+    controller.dismissError();
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: controller,
+          child: WhatsappAuthPage(register: isRegister),
+        ),
+      ),
+    );
+    if (done != true || !mounted) return;
+    setState(() => _authAction = 'whatsapp');
+    await _awaitAccount(controller);
+    if (!mounted) return;
+    setState(() => _authAction = null);
+    if (controller.state.profile != null && Navigator.of(context).canPop()) {
       back(context);
     }
   }
@@ -520,6 +544,23 @@ class _AuthPageState extends State<AuthPage> {
                               'google',
                             ),
                     ),
+                  const SizedBox(height: 10),
+                  ReaButton(
+                    key: const Key('auth-whatsapp'),
+                    label: tr(
+                      isRegister
+                          ? 'S’inscrire avec WhatsApp'
+                          : 'Continuer avec WhatsApp',
+                    ),
+                    isSecondary: true,
+                    leading: const FaIcon(
+                      FontAwesomeIcons.whatsapp,
+                      size: 19,
+                      color: Color(0xFF25D366),
+                    ),
+                    isLoading: _authAction == 'whatsapp',
+                    onPressed: _authBusy ? null : _whatsapp,
+                  ),
                   const SizedBox(height: 18),
                   Center(
                     child: TextButton(

@@ -17,7 +17,7 @@ class EreaRepository {
   String get uid => db.auth.currentUser!.id;
 
   static const _columnsByTable = <String, String>{
-    'profiles': 'id,role,full_name,phone_number,avatar_path,is_suspended,suspension_reason,deleted_at,created_at',
+    'profiles': 'id,role,full_name,phone_number,phone_verified_at,avatar_path,is_suspended,suspension_reason,deleted_at,created_at',
     'pro_profiles': 'id,verification_status,verification_reason,document_type,is_live,is_in_service,active_currency,heartbeat_at,system_score,updated_at',
     'app_settings': 'id,commission_rate,minimum_cdf,km_cdf,penalty_cdf,night_multiplier,night_start,night_end,radius_km,offer_seconds,search_seconds,grace_seconds,presence_seconds,support_phone,maintenance_message,promo_live_enabled,updated_at',
     'wallet_accounts': 'pro_id,currency,balance,updated_at',

@@ -7,6 +7,7 @@ import '../../controller.dart';
 import '../../domain.dart';
 import '../../ui.dart';
 import 'avatar_crop_page.dart';
+import 'whatsapp_auth_page.dart';
 
 class EditProfilePage extends StatefulWidget {
   final bool requiredProfile;
@@ -118,6 +119,97 @@ class _EditProfilePageState extends State<EditProfilePage> {
   /// Numéro WhatsApp obligatoire pour tous : client et pro s'appellent sur
   /// WhatsApp dès que la commande est acceptée.
   bool get _phoneRequired => true;
+
+  bool _verifyingPhone = false;
+
+  /// État de vérification du numéro enregistré (code reçu sur WhatsApp).
+  Widget _phoneVerification(bool isDark) {
+    final profile = app(context).state.profile;
+    final saved = '${profile?['phone_number'] ?? ''}';
+    if (saved.isEmpty) return const SizedBox.shrink();
+    final verified = profile?['phone_verified_at'] != null;
+    if (verified) {
+      return Padding(
+        key: const Key('phone-verified'),
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.verified_rounded,
+              size: 18,
+              color: Color(0xFF15803D),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tr('Numéro WhatsApp vérifié'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: ReaColors.yellow.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: ReaColors.yellow.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(
+                'Votre numéro WhatsApp n’est pas encore vérifié. Recevez un code sur WhatsApp pour le confirmer et pouvoir vous connecter avec.',
+              ),
+              style: const TextStyle(fontSize: 12, height: 1.4),
+            ),
+            const SizedBox(height: 8),
+            ReaButton(
+              key: const Key('verify-phone'),
+              label: tr('Vérifier mon numéro sur WhatsApp'),
+              isSecondary: true,
+              height: 44,
+              isLoading: _verifyingPhone,
+              onPressed: _verifyingPhone ? null : () => _verifyPhone(saved),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _verifyPhone(String saved) async {
+    String typed;
+    try {
+      typed = phone(telephone.text);
+    } catch (e) {
+      _showMessage(friendlyError(e));
+      return;
+    }
+    if (typed != saved) {
+      _showMessage(
+        'Enregistrez d’abord votre nouveau numéro, puis vérifiez-le.',
+      );
+      return;
+    }
+    setState(() => _verifyingPhone = true);
+    try {
+      final done = await verifyProfileNumber(context, saved);
+      if (done && mounted) _showMessage('Numéro WhatsApp vérifié.');
+    } catch (e) {
+      if (mounted) _showMessage(whatsappOtpError(e));
+    } finally {
+      if (mounted) setState(() => _verifyingPhone = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -331,10 +423,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     }
                   },
                 ),
-                Detail(
-                  'Email',
-                  app(context).repository.db.auth.currentUser?.email ?? '',
-                ),
+                if (!widget.requiredProfile) _phoneVerification(isDark),
+                if ((app(context).repository.db.auth.currentUser?.email ?? '')
+                    .isNotEmpty)
+                  Detail(
+                    'Email',
+                    app(context).repository.db.auth.currentUser?.email ?? '',
+                  ),
               ],
             ),
           ),

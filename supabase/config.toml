@@ -256,13 +256,15 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+# eREA : inscription et connexion par code WhatsApp (hook send_sms -> Kapso).
+enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+# Obligatoire : un numéro ajouté ou changé n'est enregistré qu'après le code.
+enable_confirmations = true
 # Template for sending OTP to users
 template = "Your code is {{ `{{ .Code }}` }}"
 # Controls the minimum amount of time that must pass before sending another sms otp.
-max_frequency = "5s"
+max_frequency = "60s"
 
 # Use pre-defined map of phone number to OTP for testing.
 # [auth.sms.test_otp]
@@ -274,6 +276,13 @@ max_frequency = "5s"
 # timebox = "24h"
 # Force log out if the user has been inactive longer than the specified duration.
 # inactivity_timeout = "8h"
+
+# Codes de connexion envoyés par WhatsApp (Kapso) au lieu d'un SMS.
+# Supabase Auth génère et valide le code ; la fonction ne fait que l'envoyer.
+[auth.hook.send_sms]
+enabled = true
+uri = "http://host.docker.internal:54321/functions/v1/send-whatsapp-otp"
+secrets = "env(SEND_SMS_HOOK_SECRET)"
 
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
 # [auth.hook.before_user_created]
@@ -420,6 +429,11 @@ verify_jwt = false
 # This endpoint is called only by the notification trigger in Postgres and
 # checks the private x-erea-push-secret header before using Firebase Admin.
 [functions.send-push]
+verify_jwt = false
+
+# Appelée uniquement par Supabase Auth (Send SMS Hook) : la signature
+# standard-webhooks est vérifiée avec SEND_SMS_HOOK_SECRET.
+[functions.send-whatsapp-otp]
 verify_jwt = false
 
 [functions.reconcile-pending-recharges]

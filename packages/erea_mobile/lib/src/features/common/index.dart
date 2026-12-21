@@ -11,3 +11,4 @@ export 'password_page.dart';
 export 'permissions_page.dart';
 export 'profile_page.dart';
 export 'settings_page.dart';
+export 'whatsapp_auth_page.dart';
