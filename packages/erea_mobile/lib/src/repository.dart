@@ -78,6 +78,25 @@ class EreaRepository {
     return result.firstOrNull;
   }
 
+  Future<List<Json>> publishedReviewsPage({
+    required int offset,
+    int size = 100,
+  }) async {
+    if (offset < 0 || size < 1 || size > 100) {
+      throw ArgumentError('Pagination des avis invalide.');
+    }
+    final result = await db
+        .from('reviews')
+        .select(_columnsByTable['reviews']!)
+        .eq('pro_id', uid)
+        .eq('status', 'published')
+        .order('created_at', ascending: false)
+        .order('id', ascending: false)
+        .range(offset, offset + size - 1)
+        .timeout(const Duration(seconds: 15));
+    return (result as List).map((row) => Json.from(row as Map)).toList();
+  }
+
   Future<List<Json>> history({
     int offset = 0,
     int size = 25,

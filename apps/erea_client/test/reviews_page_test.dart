@@ -16,17 +16,21 @@ class _ReviewsRepository extends EreaRepository {
   _ReviewsRepository(this.entries) : super(_FakeSupabase());
 
   final List<Json> entries;
+  final List<int> requestedOffsets = [];
 
   @override
   String get uid => 'pro-1';
 
   @override
-  Future<List<Json>> rows(
-    String table, {
-    String? field,
-    dynamic value,
-    int limit = 100,
-  }) async => entries;
+  Future<List<Json>> publishedReviewsPage({
+    required int offset,
+    int size = 100,
+  }) async {
+    requestedOffsets.add(offset);
+    if (offset >= entries.length) return [];
+    final end = offset + size < entries.length ? offset + size : entries.length;
+    return entries.sublist(offset, end);
+  }
 }
 
 Widget _page(_ReviewsRepository repo, {TextScaler? textScaler}) {
@@ -60,6 +64,27 @@ Future<void> _pump(WidgetTester tester, Widget widget) async {
 }
 
 void main() {
+  testWidgets('calcule la synthèse au-delà de 100 avis', (tester) async {
+    final repo = _ReviewsRepository([
+      for (var i = 0; i < 205; i++)
+        {
+          'id': 'review-$i',
+          'rating': i < 100 ? 5 : 3,
+          'comment': '',
+          'tags': const [],
+          'status': 'published',
+          'created_at': '2026-11-15T10:00:00Z',
+        },
+    ]);
+    await _pump(tester, _page(repo));
+
+    expect(repo.requestedOffsets, [0, 100, 200]);
+    expect(find.text('205 avis'), findsOneWidget);
+    expect(find.text('4,0'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('affiche uniquement les avis publiés et leurs tags', (
     tester,
   ) async {
@@ -92,13 +117,21 @@ void main() {
     await _pump(tester, _page(repo));
 
     expect(find.text('Avis clients'), findsOneWidget);
-    expect(find.text('Les retours de vos clients.'), findsOneWidget);
-    expect(find.text('Travail très soigné, je recommande.'), findsOneWidget);
+    // Synthèse : moyenne des seuls avis publiés (5 + 3) / 2.
+    expect(find.text('4,0'), findsOneWidget);
+    expect(find.text('2 avis'), findsOneWidget);
+    expect(find.text('Ce que vos clients apprécient'), findsOneWidget);
+    expect(find.text('Travail soigné · 1'), findsOneWidget);
+    // Cartes : commentaire cité, tags, sans texte de remplissage.
+    expect(
+      find.text('« Travail très soigné, je recommande. »'),
+      findsOneWidget,
+    );
     expect(find.text('Travail soigné'), findsOneWidget);
     expect(find.text('Je recommande'), findsOneWidget);
-    expect(find.text('Aucun commentaire'), findsOneWidget);
-    expect(find.text('Client eREA · Prestation terminée'), findsNWidgets(2));
-    expect(find.text('Avis masqué'), findsNothing);
+    expect(find.text('Aucun commentaire'), findsNothing);
+    expect(find.text('Prestation vérifiée'), findsNWidgets(2));
+    expect(find.textContaining('Avis masqué'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -128,15 +161,52 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Cinq étoiles'), findsOneWidget);
-    expect(find.text('Trois étoiles'), findsNothing);
+    expect(find.textContaining('Cinq étoiles'), findsOneWidget);
+    expect(find.textContaining('Trois étoiles'), findsNothing);
 
     await tester.tap(find.text('3 ★ et moins'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Trois étoiles'), findsOneWidget);
-    expect(find.text('Cinq étoiles'), findsNothing);
+    expect(find.textContaining('Trois étoiles'), findsOneWidget);
+    expect(find.textContaining('Cinq étoiles'), findsNothing);
+
+    await tester.tap(find.text('Avec commentaire'));
+    await tester.pump();
+    expect(find.textContaining('Cinq étoiles'), findsOneWidget);
+    expect(find.textContaining('Trois étoiles'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('filtre précisément la note choisie dans la répartition', (
+    tester,
+  ) async {
+    final repo = _ReviewsRepository([
+      for (final rating in [2, 3])
+        {
+          'id': 'review-$rating',
+          'rating': rating,
+          'comment': 'Avis $rating étoiles',
+          'tags': const [],
+          'status': 'published',
+          'created_at': '2026-11-15T10:00:00Z',
+        },
+    ]);
+    await _pump(tester, _page(repo));
+
+    final row = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.label == '2 étoiles : 1 avis',
+    );
+    await tester.tap(row);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('2 ★'), findsOneWidget);
+    expect(find.textContaining('« Avis 2 étoiles »'), findsOneWidget);
+    expect(find.textContaining('« Avis 3 étoiles »'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -145,6 +215,7 @@ void main() {
     await _pump(tester, _page(_ReviewsRepository([])));
 
     expect(find.text('Aucun avis pour le moment'), findsOneWidget);
+    expect(find.text('Tous'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
