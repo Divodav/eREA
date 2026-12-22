@@ -74,7 +74,11 @@ void main() {
           ),
         );
 
-        expect(find.text('Préparation de votre compte'), findsOneWidget);
+        expect(find.text('Préparation de votre espace…'), findsOneWidget);
+        expect(
+          find.text('Connexion réussie. Chargement de votre profil…'),
+          findsNothing,
+        );
         expect(find.text('Bon retour'), findsNothing);
 
         controller.emit(

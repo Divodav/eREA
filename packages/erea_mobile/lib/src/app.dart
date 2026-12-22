@@ -128,55 +128,35 @@ class AppGate extends StatelessWidget {
       error: state.error,
     ),
     builder: (context, state) {
-      if (!state.ready) {
-        return ReaAnimatedSplash(
-          title: app(context).product == Product.pro
-              ? 'eREA Pro'
-              : 'eREA Client',
-        );
-      }
+      final title = app(context).product == Product.pro
+          ? 'eREA Pro'
+          : 'eREA Client';
+      if (!state.ready) return ReaAnimatedSplash(title: title);
       final hasSession = app(context).repository.db.auth.currentUser != null;
       if (hasSession && state.profile == null) {
         final offline = state.offline;
         final failed = state.error != null && state.error!.trim().isNotEmpty;
+        // Chargement du profil après la connexion : même écran de marque que
+        // le démarrage (logo, lueur, barre jaune), sans cadre gris ni texte
+        // technique. Le lien « Se déconnecter » n'apparaît que si l'attente
+        // s'éternise.
+        if (!failed) {
+          return ReaAnimatedSplash(
+            title: title,
+            message: tr('Préparation de votre espace…'),
+            onSignOut: () => app(context).signOut(),
+            signOutLabel: tr('Se déconnecter'),
+          );
+        }
         return Screen(
-          failed
-              ? offline
-                    ? 'Pas de connexion'
-                    : 'Connexion indisponible'
-              : 'Préparation de votre compte',
+          offline ? 'Pas de connexion' : 'Connexion indisponible',
           child: Info(
-            failed
-                ? offline
-                      ? 'Pas de connexion'
-                      : 'Impossible de charger votre compte'
-                : 'Connexion réussie. Chargement de votre profil…',
-            failed
-                ? state.error!
-                : 'Votre session est active. Nous préparons votre espace eREA.',
-            icon: failed
-                ? offline
-                      ? Icons.cloud_off_rounded
-                      : Icons.info_outline
-                : Icons.hourglass_top_rounded,
+            offline ? 'Pas de connexion' : 'Impossible de charger votre compte',
+            state.error!,
+            icon: offline ? Icons.cloud_off_rounded : Icons.info_outline,
             action: Column(
               children: [
-                if (failed)
-                  ActionButton('Réessayer', onPressed: app(context).refresh)
-                else
-                  const ReaSkeletonPanel(
-                    height: 64,
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ReaSkeletonLine(width: 148, height: 10),
-                        SizedBox(height: 8),
-                        ReaSkeletonLine(width: 202, height: 8),
-                      ],
-                    ),
-                  ),
+                ActionButton('Réessayer', onPressed: app(context).refresh),
                 TextButton(
                   onPressed: () => app(context).signOut(),
                   child: Text(tr('Se déconnecter')),
