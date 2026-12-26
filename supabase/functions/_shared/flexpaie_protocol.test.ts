@@ -1,8 +1,10 @@
 import {
+  cleanToken,
   mobileMoneyBody,
   PAYMENT_URL,
   providerMessage,
   readPaymentResponse,
+  tokenShape,
   transactionMismatch,
   transactionStatus,
 } from "./flexpaie_protocol.ts";
@@ -111,4 +113,19 @@ Deno.test("référence remplacée par le numéro FlexPaie : acceptée seulement 
     "reference",
   );
   equal(transactionMismatch({ ...observed, reference: "" }, recharge), "reference");
+});
+
+Deno.test("jeton copié d'un mail : préfixe, guillemets et espaces retirés", () => {
+  for (const value of ["aa.bb.cc", " Bearer aa.bb.cc\n", '"Bearer aa.\nbb.cc"', "aa.bb .cc\u200b"]) {
+    equal(cleanToken(value), "aa.bb.cc");
+  }
+  equal(cleanToken(undefined), "");
+});
+
+Deno.test("la forme du jeton n'en révèle pas la valeur", () => {
+  const token = `aaaa.${btoa(JSON.stringify({ exp: 1893456000, sub: "secret" })).replace(/=+$/, "")}.cccc`;
+  const shape = tokenShape(token);
+  equal([shape.parts.length, shape.readable, shape.expires], [3, true, "2030-01-01"]);
+  if (JSON.stringify(shape).includes("secret")) throw new Error("valeur divulguée");
+  equal(tokenShape("aaaa").readable, false);
 });

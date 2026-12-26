@@ -1,5 +1,5 @@
-import { admin, HttpError, serve } from "../_shared/server.ts";
-import { CheckError, reconcile } from "../_shared/flexpaie.ts";
+import { admin, HttpError, json, serve } from "../_shared/server.ts";
+import { CheckError, probeCredentials, reconcile } from "../_shared/flexpaie.ts";
 
 const ROLLOUT_START = "2026-11-23T00:00:00.000Z";
 const MAX_BATCH_SIZE = 25;
@@ -23,6 +23,9 @@ serve(async (req) => {
   ) {
     throw new HttpError(401, "Accès refusé.");
   }
+
+  // Contrôle à la demande du jeton FlexPaie, sans paiement.
+  if ((await json(req)).probe === true) return probeCredentials();
 
   const cutoff = new Date(Date.now() - 60_000).toISOString();
   const { data, error } = await admin

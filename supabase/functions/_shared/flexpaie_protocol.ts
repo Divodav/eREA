@@ -131,3 +131,31 @@ export function transactionMismatch(
   if (tx.currency !== expected.currency) return "currency";
   return null;
 }
+
+/**
+ * Jeton copié depuis un mail : préfixe « Bearer », guillemets et retours à la
+ * ligne en trop. Un jeton JWT ne contient jamais d'espace.
+ */
+export function cleanToken(value: string | undefined): string {
+  return (value ?? "").replace(/[\s\u200b-\u200d\ufeff"'«»]/g, "")
+    .replace(/^Bearer:?/i, "");
+}
+
+/** Forme du jeton, sans sa valeur : de quoi repérer une copie incomplète. */
+export function tokenShape(token: string) {
+  const parts = token.split(".");
+  let claims: Json | null = null;
+  try {
+    const body = (parts[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const parsed = JSON.parse(atob(body));
+    if (isObject(parsed)) claims = parsed;
+  } catch { /* jeton illisible */ }
+  return {
+    length: token.length,
+    parts: parts.map((part) => part.length),
+    readable: claims !== null,
+    expires: typeof claims?.exp === "number"
+      ? new Date(claims.exp * 1000).toISOString().slice(0, 10)
+      : null,
+  };
+}

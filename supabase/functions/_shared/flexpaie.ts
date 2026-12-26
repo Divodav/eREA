@@ -1,7 +1,10 @@
 import { admin, HttpError, rpc, send } from "./server.ts";
 import {
   CHECK_URL,
+  cleanToken,
+  PAYMENT_URL,
   providerMessage,
+  tokenShape,
   transactionMismatch,
   transactionStatus,
 } from "./flexpaie_protocol.ts";
@@ -33,14 +36,45 @@ async function check(orderNumber: string, token: string) {
   return body;
 }
 export function credentials() {
-  // Le jeton peut avoir été copié avec son préfixe « Bearer ».
-  const token = Deno.env.get("FLEXPAIE_BEARER_TOKEN")?.trim()
-    .replace(/^Bearer\s+/i, "");
+  const token = cleanToken(Deno.env.get("FLEXPAIE_BEARER_TOKEN"));
   const merchant = Deno.env.get("FLEXPAIE_MERCHANT_CODE")?.trim();
   if (!token || !merchant) {
     throw new HttpError(503, "Les recharges sont momentanément indisponibles.");
   }
   return { token, merchant };
+}
+/**
+ * FlexPaie accepte-t-il notre jeton ? La demande est vide (ni marchand, ni
+ * numéro, ni montant) : elle ne peut lancer aucun paiement. La valeur du jeton
+ * n'est jamais rendue.
+ */
+export async function probeCredentials() {
+  const { token } = credentials();
+  const ask = async (headers: Record<string, string>) => {
+    try {
+      const response = await send(PAYMENT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: "{}",
+      });
+      const text = await response.text();
+      return {
+        http: response.status,
+        type: response.headers.get("content-type"),
+        text: providerMessage(
+          text.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]*>/g, " ")
+            .replaceAll(token, "•••"),
+        ),
+      };
+    } catch (e) {
+      return { http: 0, type: null, text: (e as Error).name };
+    }
+  };
+  return {
+    token: tokenShape(token),
+    withToken: await ask({ Authorization: `Bearer ${token}` }),
+    withoutToken: await ask({}),
+  };
 }
 export async function reconcile(
   recharge: Record<string, any>,
