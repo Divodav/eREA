@@ -41,7 +41,7 @@ flowchart TB
         GoogleMaps["Google Maps SDK<br/>(Cartographie mobile & web)"]
         GoogleRoutes["Google Routes API v2<br/>(Distance Matrix & trafic)"]
         FCM["Firebase Cloud Messaging (FCM)<br/>(Push prioritaire 30s)"]
-        FlexpaieGateway["Flexpaie API (SCOPA SARL)<br/>(M-Pesa, Orange, Airtel, Afrimoney)"]
+        FlexpaieGateway["Flexpaie API v2.0<br/>(M-Pesa, Orange, Airtel, Afrimoney)"]
         SMTPService["SMTP Transactionnel<br/>(no-reply@erea-app.com)"]
     end
 
@@ -104,7 +104,7 @@ Les 8 fonctions serverless s'exécutent dans un runtime Deno sécurisé au plus 
 | **`quote-order`** | `supabase/functions/quote-order/index.ts` | Appel RPC Client (POST) | Contacte **Google Routes API v2** (`computeRouteMatrix`), valide que la position se trouve à Kinshasa, verrouille le devis ferme dans `order_quotes`. |
 | **`dispatch-worker`** | `supabase/functions/dispatch-worker/index.ts` | Événement BDD ou Cron | Pilote la cascade des offres de 30s. Si un pro refuse ou expire, bascule immédiatement au candidat suivant. |
 | **`process-recharge`** | `supabase/functions/process-recharge/index.ts` | Appel RPC Pro (POST) | Appelle l'API Flexpaie (`/paymentService`) avec le token secret pour envoyer le push USSD Mobile Money. |
-| **`flexpaie-webhook`** | `supabase/functions/flexpaie-webhook/index.ts` | Callback HTTP Flexpaie (POST) | Endpoint public sans JWT (`verify_jwt=false`). Vérifie la signature et l'idempotence, puis crédite le Wallet Pro. |
+| **`flexpaie-webhook`** | `supabase/functions/flexpaie-webhook/index.ts` | Callback HTTP Flexpaie (POST) | Endpoint public sans JWT (`verify_jwt=false`). Le callback n'est pas signé : il déclenche une vérification auprès de Flexpaie, puis crédite le Wallet Pro une seule fois. |
 | **`reconcile-recharge`**| `supabase/functions/reconcile-recharge/index.ts` | Cron périodique | Interroge `apicheck.flexpaie.com` pour résoudre les transactions en attente ou inconnues. |
 | **`admin-invite`** | `supabase/functions/admin-invite/index.ts` | Action Super Admin (POST) | Génère le jeton d'invitation et transmet l'email avec le lien `https://admin.erea-app.com`. |
 | **`admin-document-url`**| `supabase/functions/admin-document-url/index.ts`| Action Admin AAL2 (POST) | Génère une URL signée temporaire de **120 secondes** pour afficher les pièces d'identité KYC et pièces de litige. |
@@ -120,8 +120,8 @@ Les clés d'accès sensibles sont cloisonnées hors du code source et déclarée
 # Secrets déclarés sur le projet Supabase Cloud
 npx supabase secrets set GOOGLE_ROUTES_API_KEY="AIzaSy..."
 npx supabase secrets set FIREBASE_SERVICE_ACCOUNT='{"type":"service_account",...}'
-npx supabase secrets set FLEXPAIE_TOKEN="flx_live_sec_..."
-npx supabase secrets set FLEXPAIE_MERCHANT="SCOPA"
+npx supabase secrets set FLEXPAIE_BEARER_TOKEN="..."
+npx supabase secrets set FLEXPAIE_MERCHANT_CODE="..."
 npx supabase secrets set ADMIN_URL="https://admin.erea-app.com"
 npx supabase secrets set ALLOWED_ORIGINS="https://admin.erea-app.com,https://erea-app.com"
 ```

@@ -130,7 +130,7 @@ flowchart LR
 **But** : Raccorder tous les services tiers externes réels à la plateforme stabilisée.
 
 - [ ] **Passerelle FinTech Flexpaie Live** :
-  - Raccordement du token de production marchand SCOPA.
+  - Raccordement du token de production du marchand Flexpaie.
   - Test réel des push USSD Mobile Money (Vodacom M-Pesa, Orange Money, Airtel Money, Afrimoney).
   - Validation du traitement webhook asynchrone et de la réconciliation.
 - [ ] **Google Cloud Platform (Maps & Routes)** :

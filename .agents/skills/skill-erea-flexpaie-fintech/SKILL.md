@@ -22,25 +22,25 @@ Cette compétence est le guide de référence pour tout ce qui concerne les flux
 
 ---
 
-## Spécifications Techniques de l'API Flexpaie (SCOPA)
+## Spécifications Techniques de l'API Flexpaie (v2.0)
 
 ### 1. Paramètres Marchand & Endpoints Officiels
-- **Code Marchand** : `SCOPA`
-- **Paiement Mobile Money** : `https://backend.flexpay.cd/api/rest/v1/paymentService` (Méthode `POST`)
-- **Paiement Carte Bancaire** : `https://cardpayment.flexpay.cd/v1.1/pay` (Méthode `POST`)
+- **Code Marchand** : secret `FLEXPAIE_MERCHANT_CODE` (jamais dans le dépôt, qui est public)
+- **Paiement Mobile Money** : `https://corporateapi.flexpay.cd/api/rest/v1/paymentService` (Méthode `POST`)
+- **Paiement Carte Bancaire** : même adresse, `type` = `2` (non utilisé par eREA)
 - **Vérification de Statut** : `https://apicheck.flexpaie.com/api/rest/v1/check/{orderNumber}` (Méthode `GET`)
 
 ### 2. Format de la Requête de Paiement (Mobile Money)
-L'envoi se fait au format JSON avec le header `Authorization: Bearer <FLEXPAY_TOKEN>` :
+L'envoi se fait au format JSON avec le header `Authorization: Bearer <FLEXPAIE_BEARER_TOKEN>` :
 ```json
 {
-  "merchant": "SCOPA",
+  "merchant": "<FLEXPAIE_MERCHANT_CODE>",
   "type": "1",
   "reference": "EREA_TX_xxxxxxxxxxxx",
   "phone": "243891234567",
   "amount": "25000",
   "currency": "CDF",
-  "callbackUrl": "https://<PROJECT_REF>.supabase.co/functions/v1/flexpaie-webhook"
+  "callback_url": "https://<PROJECT_REF>.supabase.co/functions/v1/flexpaie-webhook"
 }
 ```
 

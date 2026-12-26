@@ -1,5 +1,5 @@
 import { admin, HttpError, serve } from "../_shared/server.ts";
-import { reconcile } from "../_shared/flexpaie.ts";
+import { CheckError, reconcile } from "../_shared/flexpaie.ts";
 
 const ROLLOUT_START = "2026-11-23T00:00:00.000Z";
 const MAX_BATCH_SIZE = 25;
@@ -33,7 +33,9 @@ serve(async (req) => {
     .not("flexpaie_reference", "is", null)
     .gte("created_at", ROLLOUT_START)
     .lte("updated_at", cutoff)
-    .order("created_at", { ascending: true })
+    // Les plus récentes d'abord : des demandes anciennes sans réponse ne doivent
+    // pas occuper tout le lot et retarder un paiement qui vient d'être validé.
+    .order("created_at", { ascending: false })
     .limit(MAX_BATCH_SIZE);
 
   if (error) {
@@ -46,16 +48,26 @@ serve(async (req) => {
   let credited = 0;
   let unresolved = 0;
   let errors = 0;
+  const reasons: Record<string, number> = {};
   for (const recharge of data ?? []) {
     try {
       const settled = await reconcile(recharge);
       if (settled.status === "success") credited += 1;
       else unresolved += 1;
-    } catch {
+    } catch (e) {
       // Continue the batch; the next scheduled run will retry this reference.
       errors += 1;
+      const reason = e instanceof CheckError ? e.reason : "internal";
+      reasons[reason] = (reasons[reason] ?? 0) + 1;
     }
   }
 
-  return { ok: true, checked: data?.length ?? 0, credited, unresolved, errors };
+  return {
+    ok: true,
+    checked: data?.length ?? 0,
+    credited,
+    unresolved,
+    errors,
+    reasons,
+  };
 });

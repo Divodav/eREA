@@ -1,5 +1,6 @@
-import { admin, HttpError, json, request, rpc, serve, url, user } from '../_shared/server.ts';
+import { admin, HttpError, json, rpc, send, serve, url, user } from '../_shared/server.ts';
 import { credentials } from '../_shared/flexpaie.ts';
+import { mobileMoneyBody, PAYMENT_URL, readPaymentResponse } from '../_shared/flexpaie_protocol.ts';
 
 serve(async req => {
   const { id } = await user(req);
@@ -28,37 +29,40 @@ serve(async req => {
   const { token, merchant } = credentials();
   if (!await rpc('claim_recharge', { p_id: intent.id })) return intent;
   try {
-    const result = await request('https://backend.flexpay.cd/api/rest/v1/paymentService', {
+    const response = await send(PAYMENT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
+      body: JSON.stringify(mobileMoneyBody({
         merchant,
-        type: '1',
         reference: intent.reference,
         phone,
-        amount: String(intent.amount),
+        amount: intent.amount,
         currency: intent.currency,
         callbackUrl: `${url}/functions/v1/flexpaie-webhook`,
-      }),
-    });
-    const accepted = String(result.code) === '0' &&
-      typeof result.orderNumber === 'string' && result.orderNumber.length > 0;
-    const explicitFailure = String(result.code) === '1';
-    const status = accepted ? 'pending' : explicitFailure ? 'failed' : 'unknown';
-    const message = accepted
-      ? 'Confirmez sur votre téléphone.'
-      : explicitFailure
-      ? String(result.message ?? 'Paiement refusé')
-      : 'Réponse FlexPay à confirmer. Vérifiez votre solde Mobile Money avant de relancer, car un deuxième débit est possible.';
+      })),
+    }, 25000);
+    const body = await response.json().catch(() => null);
+    const { status, message, orderNumber } = readPaymentResponse(response.status, body);
+    if (status !== 'pending') {
+      console.error('flexpaie_payment_not_accepted', {
+        recharge: intent.id,
+        http: response.status,
+        code: body?.code ?? null,
+        fields: body && typeof body === 'object' ? Object.keys(body).slice(0, 12) : null,
+        message: status === 'failed' ? message : null,
+      });
+    }
     const { data, error } = await admin.from('recharge_requests').update({
-      flexpaie_reference: accepted ? result.orderNumber : null,
+      // Sans numéro reçu, garder celui que le webhook a pu enregistrer entre-temps.
+      ...(orderNumber ? { flexpaie_reference: orderNumber } : {}),
       status,
       message,
       updated_at: new Date().toISOString(),
     }).eq('id', intent.id).in('status', ['pending', 'unknown']).select().maybeSingle();
     if (error) throw error;
     return data ?? (await admin.from('recharge_requests').select('*').eq('id', intent.id).single()).data;
-  } catch {
+  } catch (e) {
+    console.error('flexpaie_payment_unconfirmed', { recharge: intent.id, name: (e as Error).name });
     await admin.from('recharge_requests').update({
       status: 'unknown',
       message: 'Aucune confirmation définitive reçue. Vérifiez votre solde Mobile Money avant de relancer.',

@@ -68,21 +68,25 @@ export function serve(handler: (req: Request) => Promise<unknown>) {
       return new Response(JSON.stringify({ error: e instanceof HttpError ? error.message : 'Le service est momentanément indisponible.' }), { status: e instanceof HttpError ? e.status : 500, headers }); }
   });
 }
-export async function request(endpoint: string, options: RequestInit) {
+/** Appel sortant limité aux services connus ; la réponse HTTP est rendue telle quelle. */
+export async function send(endpoint: string, options: RequestInit, timeoutMs = 12000) {
   const target = new URL(endpoint);
   const allowedHosts = new Set([
-    'backend.flexpay.cd',
+    'corporateapi.flexpay.cd',
     'apicheck.flexpaie.com',
     'routes.googleapis.com',
   ]);
   if (target.protocol !== 'https:' || !allowedHosts.has(target.hostname) || target.username || target.password) {
     throw new HttpError(502, 'Le service de paiement est momentanément indisponible.');
   }
-  const response = await fetch(target, {
+  return await fetch(target, {
     ...options,
     redirect: 'error',
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
+}
+export async function request(endpoint: string, options: RequestInit) {
+  const response = await send(endpoint, options);
   if (!response.ok) throw new HttpError(502, 'Le service externe ne répond pas. Nous vérifions votre demande.');
   return response.json();
 }

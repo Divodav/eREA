@@ -1,7 +1,41 @@
-import { admin, HttpError, request, rpc } from "./server.ts";
+import { admin, HttpError, rpc, send } from "./server.ts";
+import {
+  CHECK_URL,
+  transactionMismatch,
+  transactionStatus,
+} from "./flexpaie_protocol.ts";
+
+/** Échec de vérification ; `reason` est un code court, sans donnée privée. */
+export class CheckError extends HttpError {
+  constructor(status: number, message: string, public reason: string) {
+    super(status, message);
+  }
+}
+async function check(orderNumber: string, token: string) {
+  const unavailable =
+    "Le service externe ne répond pas. Nous vérifions votre demande.";
+  let response: Response;
+  try {
+    response = await send(`${CHECK_URL}${encodeURIComponent(orderNumber)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new CheckError(502, unavailable, "network");
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new CheckError(502, unavailable, `http_${response.status}`);
+  }
+  if (typeof body !== "object" || body === null) {
+    throw new CheckError(502, unavailable, "invalid_response");
+  }
+  return body;
+}
 export function credentials() {
-  const token = Deno.env.get("FLEXPAIE_BEARER_TOKEN");
-  const merchant = Deno.env.get("FLEXPAIE_MERCHANT_CODE");
+  // Le jeton peut avoir été copié avec son préfixe « Bearer ».
+  const token = Deno.env.get("FLEXPAIE_BEARER_TOKEN")?.trim()
+    .replace(/^Bearer\s+/i, "");
+  const merchant = Deno.env.get("FLEXPAIE_MERCHANT_CODE")?.trim();
   if (!token || !merchant) {
     throw new HttpError(503, "Les recharges sont momentanément indisponibles.");
   }
@@ -21,35 +55,28 @@ export async function reconcile(
         "La référence FlexPay manque encore. Ne relancez pas le paiement; contactez le support pour le rapprochement.",
     };
   }
-  const check = await request(
-    `https://apicheck.flexpaie.com/api/rest/v1/check/${
-      encodeURIComponent(String(orderNumber))
-    }`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  const tx = check.transaction;
-  if (String(check.code) !== "0" || !tx) {
+  const result = await check(String(orderNumber), token);
+  const tx = result.transaction;
+  if (String(result.code) !== "0" || !tx) {
     return {
       status: recharge.status,
       message: "Nous vérifions votre paiement.",
     };
   }
-  if (
-    tx.reference !== recharge.reference ||
-    String(tx.orderNumber) !== String(orderNumber) ||
-    Number(tx.amount) !== Number(recharge.amount) ||
-    tx.currency !== recharge.currency
-  ) {
-    throw new HttpError(
+  const mismatch = transactionMismatch(tx, {
+    reference: recharge.reference,
+    amount: recharge.amount,
+    currency: recharge.currency,
+    orderNumber: String(orderNumber),
+  });
+  if (mismatch) {
+    throw new CheckError(
       409,
       "Les informations du paiement ne correspondent pas. Le support doit vérifier la transaction.",
+      `mismatch_${mismatch}`,
     );
   }
-  const status = String(tx.status) === "0"
-    ? "success"
-    : String(tx.status) === "1"
-    ? "failed"
-    : "pending";
+  const status = transactionStatus(tx.status);
   const verifiedEvent = {
     reference: tx.reference,
     orderNumber: String(orderNumber),

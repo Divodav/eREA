@@ -1,26 +1,31 @@
-Dans le cadre de l'intégration de l'environnement de production du marchand (code marchand) SCOPA à la plateforme FlexPaie, vous trouverez ci-dessous les informations techniques nécessaires ainsi que les fichiers d'API.
-Nb. Code marchand : SCOPA
+# FlexPaie : réglages utilisés par eREA
 
-🔗 Endpoints API
+Ce fichier remplace l'ancienne note d'accès. Le dépôt est public : aucun jeton, mot de passe ni code marchand réel ne doit y être écrit. `Doc2.md` et `Doc3.md` décrivent les anciennes versions de l'API et ne servent plus de référence.
 
-Ces adresses permettent de communiquer directement avec notre système de paiement :
+## Adresses
 
-Paiement Mobile Money
-https://backend.flexpay.cd/api/rest/v1/paymentService *
-→ Déclenche une transaction via les opérateurs Mobile Money connectés à FlexPaie.
+| Usage | Adresse |
+| :--- | :--- |
+| Demande de paiement (Mobile Money) | `https://corporateapi.flexpay.cd/api/rest/v1/paymentService` |
+| Vérification d'une transaction | `https://apicheck.flexpaie.com/api/rest/v1/check/{orderNumber}` |
 
-Paiement par Carte Bancaire
-https://cardpayment.flexpay.cd/v1.1/pay
-→ Utilisé pour initier les paiements effectués par carte bancaire.
+L'ancienne adresse `backend.flexpay.cd` ne répond plus depuis la mi-décembre 2026.
 
-Vérification de Transaction
-https://apicheck.flexpaie.com/api/rest/v1/check/ORDER_NUMBER_A_REMPLACER
-→ Vérifie le statut d'une transaction (réussie, échouée, en attente) selon le numéro de commande généré lors de l'appel initial.
+## Secrets Supabase (Edge Functions > Secrets)
 
-🔐 Authentification
+| Nom | Contenu |
+| :--- | :--- |
+| `FLEXPAIE_MERCHANT_CODE` | Code marchand donné par FlexPaie |
+| `FLEXPAIE_BEARER_TOKEN` | Jeton du même marchand (avec ou sans le préfixe `Bearer`) |
 
-Token d'accès (Bearer) :
+Les deux valeurs changent toujours ensemble. Avant de changer de marchand, laisser le rapprochement automatique finir les recharges en attente : le nouveau jeton peut ne pas voir les transactions de l'ancien marchand.
 
-Bearer [REDACTED — stocker uniquement dans Supabase Secrets]
+## Points à respecter
 
-→ Ce jeton est indispensable pour authentifier vos appels API et sécuriser les échanges entre votre système et FlexPaie.
+- La demande envoie `callback_url` (et non `callbackUrl`, nom de l'ancienne version).
+- Le callback n'est pas signé : il déclenche seulement une vérification. Un compte n'est crédité que si `check` confirme la référence, le montant et la devise.
+- `orderNumber` peut manquer dans la réponse de vérification ; s'il est présent, il doit correspondre.
+- Statuts : 0 réussi, 1 échoué, 2 en attente, 3 et 4 remboursement, 5 annulé par le marchand.
+- Sans réponse claire de FlexPaie, la recharge passe en « à vérifier » et n'est jamais renvoyée.
+
+Code : `supabase/functions/_shared/flexpaie_protocol.ts`. Tests : `deno test supabase/functions/_shared/`.

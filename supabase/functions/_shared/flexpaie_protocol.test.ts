@@ -1,0 +1,102 @@
+import {
+  mobileMoneyBody,
+  PAYMENT_URL,
+  providerMessage,
+  readPaymentResponse,
+  transactionMismatch,
+  transactionStatus,
+} from "./flexpaie_protocol.ts";
+
+function equal(actual: unknown, expected: unknown) {
+  const [a, b] = [JSON.stringify(actual), JSON.stringify(expected)];
+  if (a !== b) throw new Error(`obtenu ${a}, attendu ${b}`);
+}
+
+const recharge = {
+  reference: "EREA_0123456789abcdef0123456789abcdef",
+  amount: 15000,
+  currency: "CDF",
+  orderNumber: "9bsTX7qXdpQe243810000000",
+};
+const tx = {
+  reference: recharge.reference,
+  orderNumber: recharge.orderNumber,
+  amount: "15000.0",
+  amountCustomer: "15300.0",
+  currency: "CDF",
+  status: "0",
+};
+
+Deno.test("la demande suit l'API v2.0 (adresse et champ callback_url)", () => {
+  equal(
+    PAYMENT_URL,
+    "https://corporateapi.flexpay.cd/api/rest/v1/paymentService",
+  );
+  equal(
+    mobileMoneyBody({
+      merchant: "TEST",
+      reference: recharge.reference,
+      phone: "243810000000",
+      amount: 15000,
+      currency: "CDF",
+      callbackUrl: "https://exemple.test/webhook",
+    }),
+    {
+      merchant: "TEST",
+      type: "1",
+      reference: recharge.reference,
+      phone: "243810000000",
+      amount: "15000",
+      currency: "CDF",
+      callback_url: "https://exemple.test/webhook",
+    },
+  );
+});
+
+Deno.test("demande acceptée : en attente du code PIN", () => {
+  const result = readPaymentResponse(200, { code: "0", orderNumber: "abc123" });
+  equal([result.status, result.orderNumber], ["pending", "abc123"]);
+  equal(readPaymentResponse(200, { code: 0, orderNumber: "x1y" }).status, "pending");
+});
+
+Deno.test("refus explicite : échec avec le motif, sans numéro de téléphone", () => {
+  const result = readPaymentResponse(200, {
+    code: "1",
+    message: "Numéro 243810000000 invalide",
+  });
+  equal([result.status, result.message], ["failed", "Numéro ••• invalide"]);
+  equal(providerMessage(null), "");
+});
+
+Deno.test("jeton ou format refusé : échec, aucun débit lancé", () => {
+  for (const http of [400, 401, 403, 404, 422]) {
+    equal(readPaymentResponse(http, null).status, "failed");
+  }
+});
+
+Deno.test("réponse ambiguë : jamais présentée comme un échec", () => {
+  equal(readPaymentResponse(200, {}).status, "unknown");
+  equal(readPaymentResponse(200, { code: "0" }).status, "unknown");
+  equal(readPaymentResponse(200, null).status, "unknown");
+  equal(readPaymentResponse(409, null).status, "unknown");
+  equal(readPaymentResponse(500, { code: "0", orderNumber: "abc" }).status, "unknown");
+  equal(readPaymentResponse(504, "<html>").status, "unknown");
+});
+
+Deno.test("statuts de vérification v2.0", () => {
+  equal(
+    ["0", "1", "2", "3", "4", "5", 0, "9", null].map(transactionStatus),
+    ["success", "failed", "pending", "failed", "failed", "failed", "success", "pending", "pending"],
+  );
+});
+
+Deno.test("la transaction doit correspondre à la recharge", () => {
+  equal(transactionMismatch(tx, recharge), null);
+  const { orderNumber: _, ...withoutOrder } = tx;
+  equal(transactionMismatch(withoutOrder, recharge), null);
+  equal(transactionMismatch({ ...tx, orderNumber: "autre" }, recharge), "orderNumber");
+  equal(transactionMismatch({ ...tx, reference: "EREA_autre" }, recharge), "reference");
+  equal(transactionMismatch({ ...tx, amount: "150.0" }, recharge), "amount");
+  equal(transactionMismatch({ ...tx, amount: undefined }, recharge), "amount");
+  equal(transactionMismatch({ ...tx, currency: "USD" }, recharge), "currency");
+});
