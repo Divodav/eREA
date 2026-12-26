@@ -76,7 +76,9 @@ const EMPTY_DATA = {
    pour montrer le parcours. Aucun compte, aucun appel réseau, rien d'enregistré. */
 const PREVIEW_DATA = {
   ...EMPTY_DATA,
-  profile: { id: 'apercu', role: 'pro', full_name: 'Grâce Mbuyi', phone_number: null, avatar_path: null },
+  profile: { id: 'apercu', role: 'pro', full_name: 'Grâce Mbuyi', phone_number: '+243812345678', avatar_path: 'apercu' },
+  services: ['nails'],
+  documents: { front: 'apercu', back: 'apercu', selfie: 'apercu' },
   tariffs: { coiffure_homme: 10000, nails: 15000, makeup: 30000 },
   commission: 0.2,
 };
@@ -331,7 +333,7 @@ export default function ProSignupPage() {
           </p>
         ) : null}
 
-        {inForm ? <Progress current={stepIndex} done={done} onGo={goTo} /> : null}
+        {inForm ? <Progress current={stepIndex} done={done} onGo={goTo} free={preview} /> : null}
         <div ref={topRef} tabIndex={-1} className="outline-none" />
 
         {inForm && data.status === 'rejected' ? (
@@ -606,7 +608,7 @@ function ServicesStep({ data, busy, error, onSave, onBack }) {
         <p className="mt-4 text-sm leading-relaxed text-erea-muted">
           Le client vous paie en espèces.
           {data.commission !== null
-            ? ` La commission eREA, ${Math.round(data.commission * 100)} % actuellement, est débitée de votre compte de règlement dans l’application.`
+            ? ` La commission eREA, ${Math.round(data.commission * 100)}\u00a0% actuellement, est débitée de votre compte de règlement dans l’application.`
             : ''}
         </p>
         {error ? <Notice tone="error" className="mt-4">{error}</Notice> : null}
@@ -869,7 +871,7 @@ function SubmittedCard({ status, name, onRestart, preview }) {
 
 /* Éléments communs --------------------------------------------------------- */
 
-function Progress({ current, done, onGo }) {
+function Progress({ current, done, onGo, free }) {
   return (
     <nav aria-label="Étapes de l’inscription">
       <p className="text-sm font-semibold">
@@ -877,7 +879,7 @@ function Progress({ current, done, onGo }) {
       </p>
       <ol className="mt-2 grid grid-cols-5 gap-1.5">
         {STEPS.map((id, index) => {
-          const reachable = index < current || Boolean(done[id]);
+          const reachable = free || index < current || Boolean(done[id]);
           return (
             <li key={id}>
               <button
