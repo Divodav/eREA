@@ -667,7 +667,7 @@ function SalonStep({ data, busy, error, onSave, onPhoto, onBack, onError }) {
             [false, 'Je n’ai pas de salon', 'Je me déplace chez les clients.'],
             [true, 'J’ai un salon', 'Je reçois aussi les clients sur place.'],
           ].map(([value, title, text]) => (
-            <label key={title} className={`cursor-pointer rounded-2xl p-4 transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-erea-yellow/50 ${hasSalon === value ? 'bg-erea-yellowSoft ring-2 ring-erea-ink' : 'bg-white ring-1 ring-erea-line hover:ring-erea-ink/30'}`}>
+            <label key={title} className={`relative cursor-pointer rounded-2xl p-4 transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-erea-yellow/50 ${hasSalon === value ? 'bg-erea-yellowSoft ring-2 ring-erea-ink' : 'bg-white ring-1 ring-erea-line hover:ring-erea-ink/30'}`}>
               <input type="radio" name="salon" className="sr-only" checked={hasSalon === value} onChange={() => { setHasSalon(value); onError(''); }} />
               <span className="block font-display text-base font-bold">{title}</span>
               <span className="mt-0.5 block text-sm text-erea-muted">{text}</span>
@@ -771,7 +771,7 @@ function IdentityStep({ data, busy, error, onType, onDocument, onNext, onBack })
         <legend className="text-sm font-semibold">Quelle pièce avez-vous ?</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           {DOCUMENT_TYPES.map((type) => (
-            <label key={type.id} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl px-3 text-center text-sm font-semibold transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-erea-yellow/50 ${data.documentType === type.id ? 'bg-erea-yellowSoft ring-2 ring-erea-ink' : 'bg-white ring-1 ring-erea-line hover:ring-erea-ink/30'}`}>
+            <label key={type.id} className={`relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl px-3 text-center text-sm font-semibold transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-erea-yellow/50 ${data.documentType === type.id ? 'bg-erea-yellowSoft ring-2 ring-erea-ink' : 'bg-white ring-1 ring-erea-line hover:ring-erea-ink/30'}`}>
               <input type="radio" name="document" className="sr-only" checked={data.documentType === type.id} onChange={() => onType(type.id)} />
               {type.label}
             </label>
@@ -941,7 +941,7 @@ function TextField({ label, hint, onChange, type = 'text', ...props }) {
 
 function FileButton({ onFile, disabled, capture, label, className = '', Icon, children }) {
   return (
-    <label className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-erea-line bg-white px-4 text-sm font-semibold transition hover:border-erea-ink/40 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-erea-yellow/50 ${disabled ? 'pointer-events-none opacity-50' : ''} ${className}`.trim()}>
+    <label className={`relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-erea-line bg-white px-4 text-sm font-semibold transition hover:border-erea-ink/40 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-erea-yellow/50 ${disabled ? 'pointer-events-none opacity-50' : ''} ${className}`.trim()}>
       {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
       {children}
       <input
