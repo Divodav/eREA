@@ -23,6 +23,7 @@ import {
   parseAmount,
   rechargeAmountError,
 } from '../lib/recharge.js';
+import { RECHARGE_NOT_SENT, SESSION_EXPIRED, activeSession, isUnauthorized } from '../lib/session.js';
 import { supabase } from '../lib/supabase.js';
 
 const OPERATORS = [
@@ -99,6 +100,9 @@ export default function ProPortalPage() {
   const checkingRequestIds = useRef(new Set());
   const requestsRef = useRef(requests);
   requestsRef.current = requests;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const restoring = useRef(null);
 
   const refreshOwnData = useCallback(async (userId, { append = false } = {}) => {
     if (DEMO || !supabase || !userId) return;
@@ -126,6 +130,23 @@ export default function ProPortalPage() {
     const nextRequests = rechargeResult.data ?? [];
     setRequests((current) => append ? [...current, ...nextRequests] : nextRequests);
     setHasMoreRequests((rechargeResult.count ?? (start + nextRequests.length)) > start + nextRequests.length);
+  }, []);
+
+  // Un seul rétablissement à la fois, partagé par les vérifications en cours.
+  const ensureSession = useCallback(() => {
+    restoring.current ??= activeSession(supabase.auth, sessionRef.current)
+      .finally(() => { restoring.current = null; });
+    return restoring.current;
+  }, []);
+
+  const expireSession = useCallback((message) => {
+    setSheetOpen(false);
+    setTracked(null);
+    setNotice('');
+    setSession(null);
+    setProfile(null);
+    setError(message);
+    void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   }, []);
 
   const authorizeSession = useCallback(async (nextSession) => {
@@ -203,6 +224,8 @@ export default function ProPortalPage() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
+      // Session rétablie en pleine recharge : le compte est déjà chargé.
+      if (nextSession && restoring.current) return;
       if (nextSession) {
         setAuthLoading(true);
         window.setTimeout(() => {
@@ -316,19 +339,23 @@ export default function ProPortalPage() {
       setNotice('Vérification du paiement en cours…');
     }
     try {
+      const active = await ensureSession();
+      if (!active) { expireSession(SESSION_EXPIRED); return; }
       const { error: reconcileError } = await supabase.functions.invoke('reconcile-recharge', {
         body: { id: requestId },
+        headers: { Authorization: `Bearer ${active.access_token}` },
       });
       if (reconcileError) throw reconcileError;
-      if (session?.user?.id) await refreshOwnData(session.user.id);
+      if (active.user?.id) await refreshOwnData(active.user.id);
       if (!silent) setNotice('Statut actualisé.');
-    } catch {
+    } catch (failure) {
+      if (isUnauthorized(failure)) { expireSession(SESSION_EXPIRED); return; }
       if (!silent) setError('Le statut n’a pas pu être actualisé. Vous pouvez réessayer sans relancer le paiement.');
     } finally {
       checkingRequestIds.current.delete(requestId);
       setCheckingRequests(new Set(checkingRequestIds.current));
     }
-  }, [refreshOwnData, session]);
+  }, [refreshOwnData, ensureSession, expireSession]);
 
   useEffect(() => {
     if (!profile?.id) return undefined;
@@ -413,6 +440,19 @@ export default function ProPortalPage() {
     }
 
     setWorking(true);
+    let active;
+    try {
+      active = await ensureSession();
+    } catch {
+      setError('Connexion impossible. La recharge n’a pas été envoyée : vérifiez votre réseau puis réessayez.');
+      setWorking(false);
+      return;
+    }
+    if (!active) {
+      expireSession(RECHARGE_NOT_SENT);
+      setWorking(false);
+      return;
+    }
     try {
       const { data, error: rechargeError } = await supabase.functions.invoke('process-recharge', {
         body: {
@@ -422,6 +462,7 @@ export default function ProPortalPage() {
           phone: mobile,
           idempotency_key: idempotencyKey,
         },
+        headers: { Authorization: `Bearer ${active.access_token}` },
       });
       if (rechargeError) throw rechargeError;
       requestKey.current = null;
@@ -434,7 +475,8 @@ export default function ProPortalPage() {
         });
       }
       await refreshOwnData(profile.id);
-    } catch {
+    } catch (failure) {
+      if (isUnauthorized(failure)) { expireSession(RECHARGE_NOT_SENT); return; }
       requestKey.current = null;
       await refreshOwnData(profile.id).catch(() => {});
       setError('La réponse est incertaine. Chaque nouvelle demande aura une référence distincte; consultez le statut de chaque tentative et ne confirmez que le paiement voulu.');
