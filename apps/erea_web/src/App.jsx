@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
@@ -9,6 +9,9 @@ import LegalPage from './pages/LegalPage';
 import ContactPage from './pages/ContactPage';
 import DeleteAccountPage from './pages/DeleteAccountPage';
 import ProPortalPage from './pages/ProPortalPage';
+import ProSignupPage from './pages/ProSignupPage';
+import { clearSignupFlag } from './lib/inscription.js';
+import { resumesSignup, supabase } from './lib/supabase.js';
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -28,9 +31,42 @@ function ScrollManager() {
   return null;
 }
 
+/* Retour de Google vers l'inscription Pro : on attend que la session soit lue
+   dans l'adresse avant de changer de page. */
+function SignupReturn() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    const finish = (session) => {
+      if (!active) return;
+      clearSignupFlag(window.localStorage);
+      navigate('/inscription-pro', { replace: true, state: { authFailed: !session } });
+    };
+    if (!supabase) { finish(null); return undefined; }
+    supabase.auth.getSession()
+      .then(({ data }) => finish(data.session))
+      .catch(() => finish(null));
+    return () => { active = false; };
+  }, [navigate]);
+
+  return (
+    <main className="grid min-h-[100svh] place-items-center bg-[#F6F5F1]" aria-busy="true">
+      <p className="text-sm text-erea-muted">Connexion en cours…</p>
+    </main>
+  );
+}
+
 export default function App() {
   const location = useLocation();
-  const isProPortal = location.pathname.startsWith('/espace-pro');
+  const [returning, setReturning] = useState(resumesSignup);
+  const onSignup = location.pathname.startsWith('/inscription-pro');
+  const isProPortal = onSignup || location.pathname.startsWith('/espace-pro');
+
+  useEffect(() => { if (onSignup) setReturning(false); }, [onSignup]);
+
+  // Jamais l'espace Pro entre-temps : il déconnecte les comptes pas encore pros.
+  if (returning && !onSignup) return <SignupReturn />;
 
   return (
     <div className="flex min-h-screen flex-col bg-erea-paper text-erea-body">
@@ -46,6 +82,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/espace-pro" element={<ProPortalPage />} />
+          <Route path="/inscription-pro" element={<ProSignupPage />} />
           <Route path="/cgu" element={<CguPage />} />
           <Route path="/conditions" element={<CguPage />} />
           <Route path="/confidentialite" element={<PrivacyPage />} />

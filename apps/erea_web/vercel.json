@@ -40,6 +40,13 @@
       ]
     },
     {
+      "source": "/inscription-pro",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "same-origin" }
+      ]
+    },
+    {
       "source": "/espace-pro",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },

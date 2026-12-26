@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import {
   Check,
   CheckCircle2,
@@ -24,12 +23,7 @@ import {
   parseAmount,
   rechargeAmountError,
 } from '../lib/recharge.js';
-
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-const supabase = supabaseUrl && supabaseKey
-  ? createClient(supabaseUrl, supabaseKey)
-  : null;
+import { supabase } from '../lib/supabase.js';
 
 const OPERATORS = [
   { id: 'mpesa', name: 'M-Pesa', network: 'Vodacom RDC', color: '#e60000' },
@@ -1065,7 +1059,7 @@ function PaymentTracker({ request, operator, balance, eligible, shortfall, check
   );
 }
 
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
       <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7Z" />
