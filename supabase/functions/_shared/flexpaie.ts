@@ -1,6 +1,7 @@
 import { admin, HttpError, rpc, send } from "./server.ts";
 import {
   CHECK_URL,
+  providerMessage,
   transactionMismatch,
   transactionStatus,
 } from "./flexpaie_protocol.ts";
@@ -68,8 +69,18 @@ export async function reconcile(
     amount: recharge.amount,
     currency: recharge.currency,
     orderNumber: String(orderNumber),
+    orderNumberTrusted: Boolean(recharge.flexpaie_reference),
   });
   if (mismatch) {
+    // Numéros de téléphone masqués : FlexPaie en ajoute à ses identifiants.
+    console.error("flexpaie_check_mismatch", {
+      recharge: recharge.id,
+      field: mismatch,
+      expected: recharge.reference,
+      received: providerMessage(String(tx.reference ?? "")),
+      status: String(tx.status ?? ""),
+      fields: Object.keys(tx).slice(0, 15),
+    });
     throw new CheckError(
       409,
       "Les informations du paiement ne correspondent pas. Le support doit vérifier la transaction.",
@@ -102,7 +113,7 @@ export async function reconcile(
   };
   return await rpc("settle_recharge", {
     p_id: recharge.id,
-    p_reference: tx.reference,
+    p_reference: recharge.reference,
     p_amount: tx.amount,
     p_currency: tx.currency,
     p_order_number: String(orderNumber),

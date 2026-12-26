@@ -24,7 +24,7 @@ Les deux valeurs changent toujours ensemble. Avant de changer de marchand, laiss
 
 - La demande envoie `callback_url` (et non `callbackUrl`, nom de l'ancienne version).
 - Le callback n'est pas signé : il déclenche seulement une vérification. Un compte n'est crédité que si `check` confirme la référence, le montant et la devise.
-- `orderNumber` peut manquer dans la réponse de vérification ; s'il est présent, il doit correspondre.
+- Constaté le 26/12/2026 : `check` ne renvoie pas `orderNumber` et met son propre numéro dans `reference`, à la place de la référence eREA. Ce numéro n'est accepté que si FlexPaie l'a donné en réponse à notre demande.
 - Statuts : 0 réussi, 1 échoué, 2 en attente, 3 et 4 remboursement, 5 annulé par le marchand.
 - Sans réponse claire de FlexPaie, la recharge passe en « à vérifier » et n'est jamais renvoyée.
 

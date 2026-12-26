@@ -101,8 +101,10 @@ export function transactionStatus(
 
 /**
  * Premier champ qui contredit la recharge, ou null si tout concorde.
- * FlexPaie omet parfois `orderNumber` dans la vérification : la transaction a
- * déjà été demandée par ce numéro, son absence n'est donc pas un écart.
+ * Constaté en production : `check` renvoie sans `orderNumber`, et met dans
+ * `reference` son propre numéro au lieu du nôtre. Ce numéro ne suffit que si
+ * FlexPaie nous l'a donné en réponse à notre demande (`orderNumberTrusted`) ;
+ * venu d'un callback non signé, il pourrait désigner le paiement d'un autre.
  */
 export function transactionMismatch(
   tx: Json,
@@ -111,9 +113,13 @@ export function transactionMismatch(
     amount: number | string;
     currency: string;
     orderNumber: string;
+    orderNumberTrusted: boolean;
   },
 ): string | null {
-  if (tx.reference !== expected.reference) return "reference";
+  if (
+    tx.reference !== expected.reference &&
+    !(expected.orderNumberTrusted && tx.reference === expected.orderNumber)
+  ) return "reference";
   if (
     tx.orderNumber != null && tx.orderNumber !== "" &&
     String(tx.orderNumber) !== expected.orderNumber

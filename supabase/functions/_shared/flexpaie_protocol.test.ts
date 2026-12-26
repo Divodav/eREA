@@ -17,6 +17,7 @@ const recharge = {
   amount: 15000,
   currency: "CDF",
   orderNumber: "9bsTX7qXdpQe243810000000",
+  orderNumberTrusted: true,
 };
 const tx = {
   reference: recharge.reference,
@@ -99,4 +100,15 @@ Deno.test("la transaction doit correspondre à la recharge", () => {
   equal(transactionMismatch({ ...tx, amount: "150.0" }, recharge), "amount");
   equal(transactionMismatch({ ...tx, amount: undefined }, recharge), "amount");
   equal(transactionMismatch({ ...tx, currency: "USD" }, recharge), "currency");
+});
+
+Deno.test("référence remplacée par le numéro FlexPaie : acceptée seulement s'il vient de notre demande", () => {
+  const { orderNumber: _, ...rest } = tx;
+  const observed = { ...rest, reference: recharge.orderNumber };
+  equal(transactionMismatch(observed, recharge), null);
+  equal(
+    transactionMismatch(observed, { ...recharge, orderNumberTrusted: false }),
+    "reference",
+  );
+  equal(transactionMismatch({ ...observed, reference: "" }, recharge), "reference");
 });
