@@ -57,8 +57,6 @@ jobs:
       - name: Resolve dependencies
         working-directory: apps/erea_${{ matrix.app }}
         run: flutter pub get
-      - name: TEMP lock diff
-        run: git status --short && git diff
       - name: Analyze
         working-directory: apps/erea_${{ matrix.app }}
         run: flutter analyze --fatal-infos
