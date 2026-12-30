@@ -11,6 +11,8 @@ Il produit des artefacts signés prêts à être téléversés manuellement :
 
 Ce workflow ne publie rien sur les stores. Les artefacts restent disponibles 14 jours. Il ne produit pas d’APK.
 
+Un build fait avec l’option `artifact` ne reçoit pas les mises à jour OTA. Pour publier une version qui les reçoit, utiliser **Mobile Beta and Store Release** : voir [Mises à jour OTA](Mises-a-jour-OTA.md). Ce chemin demande aussi le secret `SHOREBIRD_TOKEN`.
+
 ## Secrets GitHub requis pour compiler
 
 Les secrets doivent être définis dans **Settings → Secrets and variables → Actions → Repository secrets**. Les valeurs ne doivent jamais être ajoutées au dépôt.
