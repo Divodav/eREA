@@ -89,7 +89,7 @@ jobs:
     if: ${{ inputs.platform == 'ios' || inputs.platform == 'both' }}
     name: iOS ${{ matrix.app }} IPA
     # TestFlight : même image que mobile-ota.yml, pour que l'OTA fonctionne.
-    runs-on: ${{ inputs.ios_distribution == 'testflight' && 'macos-26' || 'xcode-27' }}
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
