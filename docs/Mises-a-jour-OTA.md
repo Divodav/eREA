@@ -52,7 +52,11 @@ L'app envoie à Shorebird un identifiant d'installation anonyme et, en cas d'éc
 
 ## Forfait
 
-Le forfait gratuit (Hobby) couvre 5 000 mises à jour installées par mois et 5 apps. Une mise à jour reçue par un téléphone compte pour une. Il n'y a pas de facturation au-delà : il faut passer au forfait Pro (20 USD par mois, 25 000 installations). Tarifs lus le 30 décembre 2026 sur la [page des prix](https://shorebird.dev/pricing).
+Le forfait gratuit (Hobby) couvre 5 000 mises à jour installées par mois et 5 apps. Une mise à jour reçue par un téléphone compte pour une. Il n'y a pas de facturation au-delà : les mises à jour semblent alors cesser de s'installer jusqu'au mois suivant, sauf passage au forfait Pro (20 USD par mois, 25 000 installations). Les apps, elles, continuent de fonctionner.
+
+Le forfait gratuit garde toujours les 3 dernières versions de chaque app. Une version plus ancienne est supprimée, et ne reçoit plus d'OTA, si aucun téléphone ne l'a utilisée depuis 30 jours.
+
+Tarifs lus le 30 décembre 2026 sur la [page des prix](https://shorebird.dev/pricing).
 
 ## Réglages techniques
 
