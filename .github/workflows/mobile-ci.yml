@@ -12,6 +12,7 @@ on:
       - Gemfile
       - .github/workflows/mobile-ci.yml
       - .github/workflows/mobile-release.yml
+      - .github/workflows/mobile-ota.yml
   push:
     branches: [main, develop]
     paths:
@@ -24,13 +25,15 @@ on:
       - Gemfile
       - .github/workflows/mobile-ci.yml
       - .github/workflows/mobile-release.yml
+      - .github/workflows/mobile-ota.yml
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-ci-${{ github.ref }}-${{ github.event_name }}
+  group: mobile-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -47,13 +50,15 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.8
+          flutter-version: 3.50.4
           channel: stable
           cache: true
-          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+          cache-key: flutter-3.50.4-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
       - name: Resolve dependencies
         working-directory: apps/erea_${{ matrix.app }}
         run: flutter pub get
+      - name: TEMP lock diff
+        run: git status --short && git diff
       - name: Analyze
         working-directory: apps/erea_${{ matrix.app }}
         run: flutter analyze --fatal-infos
@@ -67,10 +72,10 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.8
+          flutter-version: 3.50.4
           channel: stable
           cache: true
-          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+          cache-key: flutter-3.50.4-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
       - name: Resolve shared package dependencies
         working-directory: packages/erea_mobile
         run: flutter pub get

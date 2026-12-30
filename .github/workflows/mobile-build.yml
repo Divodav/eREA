@@ -60,10 +60,10 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.8
+          flutter-version: 3.50.4
           channel: stable
           cache: true
-          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+          cache-key: flutter-3.50.4-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
@@ -88,7 +88,8 @@ jobs:
   ios:
     if: ${{ inputs.platform == 'ios' || inputs.platform == 'both' }}
     name: iOS ${{ matrix.app }} IPA
-    runs-on: xcode-27
+    # TestFlight : même image que mobile-ota.yml, pour que l'OTA fonctionne.
+    runs-on: ${{ inputs.ios_distribution == 'testflight' && 'macos-26' || 'xcode-27' }}
     strategy:
       fail-fast: false
       matrix:
@@ -115,10 +116,10 @@ jobs:
           xcodebuild -showsdks
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.8
+          flutter-version: 3.50.4
           channel: stable
           cache: true
-          cache-key: flutter-3.47.8-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+          cache-key: flutter-3.50.4-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
@@ -158,13 +159,28 @@ jobs:
       - name: Resolve Flutter packages
         working-directory: apps/erea_${{ matrix.app }}
         run: flutter pub get
+      - name: Install Shorebird
+        if: ${{ inputs.ios_distribution == 'testflight' }}
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          flutter-version: 3.50.4
+          cache: true
       - name: Prepare production config and Maps key
         run: node scripts/ci/prepare_release_config.mjs ios ${{ matrix.app }}
       - name: Build signed IPA without store upload
         if: ${{ inputs.ios_distribution != 'testflight' }}
         run: bundle exec fastlane ios build_only
+      - name: Show resolved native iOS versions
+        if: ${{ always() }}
+        working-directory: apps/erea_${{ matrix.app }}/ios
+        run: |
+          cat Podfile Podfile.lock || true
+          find . -name Package.resolved -not -path './Pods/*' -print -exec cat {} \;
+          cd .. && git status --short . && git diff --stat -- .
       - name: Build signed IPA and upload to TestFlight
         if: ${{ inputs.ios_distribution == 'testflight' }}
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: bundle exec fastlane ios beta
       - name: Keep signed IPA as a workflow artifact
         uses: actions/upload-artifact@v4

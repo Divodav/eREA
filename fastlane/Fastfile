@@ -9,6 +9,11 @@ def erea_app_path
 end
 
 def erea_build_number
+  # Le workflow de publication calcule un seul numéro pour Android et iOS : la
+  # même version OTA couvre ainsi les deux plateformes.
+  forced = ENV["EREA_BUILD_NUMBER"].to_s.strip
+  return Integer(forced, 10) unless forced.empty?
+
   # Minutes écoulées depuis le 1er janvier 2026 (UTC) : un numéro qui ne fait
   # que croître, commun à tous les workflows (build, beta, release) et à
   # chaque relance. Il dépasse les anciens codes (100000 + run × 100).
@@ -21,12 +26,45 @@ def erea_build_name
   ENV["GITHUB_REF_TYPE"] == "tag" && ref ? ref.delete_prefix("v") : nil
 end
 
-def build_android_bundle
-  app_path = erea_app_path
+PROD_DEFINES = "--dart-define-from-file=../../.local/prod-public.json"
+
+# Une app envoyée aux stores doit être construite par Shorebird, sinon elle ne
+# recevra jamais de mise à jour OTA (voir docs/Mises-a-jour-OTA.md).
+def check_ota_ready
+  config = File.join(erea_app_path, "shorebird.yaml")
+  UI.user_error!("#{config} est introuvable : l’OTA n’est pas configurée.") unless File.file?(config)
+  UI.user_error!("Le secret GitHub SHOREBIRD_TOKEN est absent.") if ENV["SHOREBIRD_TOKEN"].to_s.empty?
+end
+
+def build_command(platform, ota)
+  if ota
+    check_ota_ready
+    ["shorebird", "release", platform]
+  else
+    ["flutter", "build", platform == "ios" ? "ipa" : "appbundle", "--release"]
+  end
+end
+
+# Envoie le code Dart et les images actuels aux téléphones qui ont déjà la
+# version EREA_OTA_VERSION. Rien ne passe par les stores.
+def push_ota_patch(platform, *extra)
+  check_ota_ready
   arguments = [
-    "flutter", "build", "appbundle", "--release",
+    "shorebird", "patch", platform,
+    "--release-version=#{ENV.fetch('EREA_OTA_VERSION')}",
+    "--track=stable",
+    PROD_DEFINES,
+    *extra
+  ]
+  arguments << "--dry-run" if ENV["EREA_OTA_DRY_RUN"] == "true"
+  Dir.chdir(erea_app_path) { sh(*arguments) }
+end
+
+def build_android_bundle(ota: false)
+  app_path = erea_app_path
+  arguments = build_command("android", ota) + [
     "--build-number=#{erea_build_number}",
-    "--dart-define-from-file=../../.local/prod-public.json"
+    PROD_DEFINES
   ]
   arguments << "--build-name=#{erea_build_name}" if erea_build_name
   Dir.chdir(app_path) { sh(*arguments) }
@@ -35,7 +73,7 @@ end
 
 def upload_android_bundle(track)
   upload_to_play_store(
-    aab: build_android_bundle,
+    aab: build_android_bundle(ota: true),
     package_name: ENV.fetch("APP_IDENTIFIER"),
     track: track,
     release_status: "completed",
@@ -55,8 +93,7 @@ def app_store_api_key
   )
 end
 
-def build_ios_ipa(require_app_store_connect_key: true)
-  api_key = app_store_api_key if require_app_store_connect_key
+def prepare_ios_signing(api_key: nil)
   app_path = erea_app_path
   identifier = ENV.fetch("APP_IDENTIFIER")
 
@@ -82,12 +119,16 @@ def build_ios_ipa(require_app_store_connect_key: true)
     profile_name: profile_name,
     targets: ["Runner"]
   )
+end
 
-  arguments = [
-    "flutter", "build", "ipa", "--release",
+def build_ios_ipa(require_app_store_connect_key: true, ota: false)
+  app_path = erea_app_path
+  prepare_ios_signing(api_key: require_app_store_connect_key ? app_store_api_key : nil)
+
+  arguments = build_command("ios", ota) + [
     "--build-number=#{erea_build_number}",
     "--export-method=app-store",
-    "--dart-define-from-file=../../.local/prod-public.json"
+    PROD_DEFINES
   ]
   arguments << "--build-name=#{erea_build_name}" if erea_build_name
   Dir.chdir(app_path) { sh(*arguments) }
@@ -111,6 +152,11 @@ platform :android do
   desc "Publier une version taguée sur Google Play Production."
   lane :release do
     upload_android_bundle("production")
+  end
+
+  desc "Envoyer une mise à jour OTA aux téléphones Android."
+  lane :ota do
+    push_ota_patch("android")
   end
 end
 
@@ -136,7 +182,7 @@ platform :ios do
   desc "Compiler et envoyer l’app sur TestFlight."
   lane :beta do
     upload_to_testflight(
-      ipa: build_ios_ipa,
+      ipa: build_ios_ipa(ota: true),
       api_key: app_store_api_key,
       skip_waiting_for_build_processing: true
     )
@@ -145,12 +191,18 @@ platform :ios do
   desc "Envoyer l’IPA à App Store Connect pour la version taguée."
   lane :release do
     upload_to_app_store(
-      ipa: build_ios_ipa,
+      ipa: build_ios_ipa(ota: true),
       api_key: app_store_api_key,
       skip_metadata: true,
       skip_screenshots: true,
       submit_for_review: false,
       force: true
     )
+  end
+
+  desc "Envoyer une mise à jour OTA aux iPhone."
+  lane :ota do
+    prepare_ios_signing
+    push_ota_patch("ios", "--export-method=app-store")
   end
 end
