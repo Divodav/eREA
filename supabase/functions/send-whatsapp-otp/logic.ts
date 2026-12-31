@@ -54,3 +54,54 @@ export function kapsoFailure(status: number, body: KapsoError): { status: number
   // 401 (clé), 402 (facturation Meta), 423 (compte en revue) : problème côté eREA.
   return { status: 503, code, message: 'L’envoi du code WhatsApp est momentanément indisponible. Connectez-vous par email ou réessayez plus tard.' };
 }
+
+// ---------------------------------------------------------------------------
+// WaChap (https://dev.wachap.com) : envoi d'un message texte depuis un numéro
+// WhatsApp relié à WaChap. Pas de modèle Meta : le texte est composé ici.
+
+export type OtpProvider = 'kapso' | 'wachap';
+
+/** Fournisseur choisi par WHATSAPP_OTP_PROVIDER (Kapso par défaut). */
+export function otpProvider(value: string | undefined): OtpProvider {
+  return (value ?? '').trim().toLowerCase() === 'wachap' ? 'wachap' : 'kapso';
+}
+
+/** Texte du code envoyé par WaChap. */
+export function otpText(otp: string, ttlMinutes: number): string {
+  const minutes = Number.isFinite(ttlMinutes) && ttlMinutes > 0 ? Math.round(ttlMinutes) : 5;
+  return `Votre code eREA : ${otp}\n\nIl est valable ${minutes} minutes. Ne le communiquez à personne, même pas à l'équipe eREA.`;
+}
+
+/** Corps de l'appel POST /v1/whatsapp/messages/send de WaChap. */
+export function wachapTextPayload(e164: string, otp: string, accountId: string, ttlMinutes: number) {
+  return { data: { accountId, to: e164, type: 'text', content: otpText(otp, ttlMinutes) } };
+}
+
+type WachapBody = { success?: boolean; code?: string; error?: string | { code?: string }; message?: string; messageId?: string };
+
+/** Code d'erreur WaChap (INVALID_SECRET_KEY, ACCOUNT_NOT_FOUND…), ou le statut HTTP. */
+export function wachapErrorCode(status: number, body: WachapBody): string {
+  if (typeof body?.code === 'string' && body.code) return body.code;
+  if (typeof body?.error === 'object' && body.error?.code) return String(body.error.code);
+  if (typeof body?.error === 'string' && /^[A-Z_]+$/.test(body.error)) return body.error;
+  return String(status);
+}
+
+/** Vrai si WaChap a accepté le message (HTTP 2xx et success différent de false). */
+export function wachapAccepted(status: number, body: WachapBody): boolean {
+  return status >= 200 && status < 300 && body?.success !== false;
+}
+
+/** Traduit une erreur WaChap en réponse du hook (message lisible par l'utilisateur). */
+export function wachapFailure(status: number, body: WachapBody): { status: number; code: string; message: string } {
+  const code = wachapErrorCode(status, body);
+  const text = `${typeof body?.message === 'string' ? body.message : ''} ${typeof body?.error === 'string' ? body.error : ''}`.toLowerCase();
+  if (/not (on|registered|exist)|n'existe pas|pas sur whatsapp|invalid (number|phone)|numéro invalide/.test(text)) {
+    return { status: 400, code, message: 'Ce numéro ne semble pas utiliser WhatsApp. Vérifiez-le ou connectez-vous par email.' };
+  }
+  if (status === 429 && code !== 'MESSAGE_LIMIT_REACHED') {
+    return { status: 429, code, message: 'Trop d’envois vers ce numéro. Patientez quelques minutes avant de réessayer.' };
+  }
+  // Clé, compte déconnecté, forfait expiré ou quota du forfait atteint : problème côté eREA.
+  return { status: 503, code, message: 'L’envoi du code WhatsApp est momentanément indisponible. Connectez-vous par email ou réessayez plus tard.' };
+}
