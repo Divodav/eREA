@@ -111,30 +111,31 @@ const SECTIONS = [
     content: (
       <>
         <p>
-          Vous pouvez demander l’accès à vos données, leur rectification et la désactivation
-          de votre compte depuis l’application ou contacter le support eREA sur{' '}
+          Vous pouvez demander l’accès à vos données et leur rectification, et supprimer
+          votre compte depuis l’application (Paramètres, « Supprimer mon compte ») ou en
+          écrivant au support eREA sur{' '}
           <a href={DATA_RIGHTS_WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp au +243 817 947 605</a>.
-          Pour demander la suppression de votre compte sans vous connecter, utilisez également
-          notre page Web dédiée. La demande bloque l’accès au compte et remplace ou efface certains éléments du
-          profil, comme le nom affiché, le téléphone et la photo. L’adresse e-mail de
-          connexion et l’enregistrement technique du compte restent conservés dans le
-          fonctionnement actuel du service.
         </p>
         <p>
-          Les dossiers associés aux commandes, règlements en espèces, recharges et wallet
-          Pro, vérifications KYC, réclamations et litiges peuvent être conservés pour la
-          traçabilité, la sécurité et les obligations applicables. Une commande en cours
-          doit être terminée ou annulée et le solde du wallet Pro régularisé avant la
-          demande dans l’application. La désactivation ne signifie donc pas l’effacement
-          immédiat de toutes les données.
+          Dans l’application, la suppression est immédiate et définitive. Elle efface votre
+          nom, votre téléphone, votre e-mail, votre photo, vos adresses, vos messages et le
+          texte de vos avis. Pour un professionnel, elle efface aussi les pièces d’identité,
+          le salon et ses photos.
+        </p>
+        <p>
+          Seuls restent les montants et les dates des commandes, des commissions et des
+          recharges, ainsi que les litiges, pour la comptabilité et le traitement des
+          réclamations. Ils ne portent plus votre nom ni vos coordonnées, sauf le numéro
+          Mobile Money enregistré avec une recharge et ce que vous avez écrit dans un
+          litige. Une commande en cours doit être terminée ou annulée, et le compte de
+          facturation d’un professionnel réglé, avant la suppression.
         </p>
         <p className="mt-5">
           Vous pouvez aussi{' '}
           <Link to="/delete-account" className="font-semibold text-erea-ink underline decoration-erea-yellow decoration-2 underline-offset-4">
             demander la suppression de votre compte depuis le Web
           </Link>
-          , sans vous connecter à l’application. La page explique les étapes et les
-          éventuelles données conservées.
+          , sans vous connecter à l’application.
         </p>
         <Link
           to="/delete-account"
@@ -151,11 +152,10 @@ const SECTIONS = [
     title: 'Durée de conservation',
     content: (
       <p>
-        Les données de profil sont conservées pendant l’utilisation du compte. Après sa
-        désactivation, les données de compte, de commande, de paiement, de wallet, de KYC
-        et de litige sont conservées selon leur nature, leur utilité pour la traçabilité et
-        les obligations applicables, puis supprimées ou anonymisées lorsqu’elles ne sont
-        plus nécessaires. La durée peut donc varier selon la catégorie de données.
+        Les données de profil et les pièces d’identité sont conservées pendant
+        l’utilisation du compte, puis effacées à sa suppression. Les montants des commandes,
+        des commissions et des recharges, ainsi que les litiges, sont conservés tant qu’ils
+        sont utiles à la comptabilité et au traitement des réclamations, puis supprimés.
       </p>
     ),
   },
@@ -195,8 +195,8 @@ export default function PrivacyPage() {
             ['Minimisation', 'Seules les données utiles à la prestation sont demandées.'],
             ['Floutage GPS', 'Position et téléphone masqués avant acceptation.'],
             [
-              'Désactivation du compte',
-              'Depuis l’app ou le Web; certains dossiers restent conservés selon leur nature.',
+              'Suppression du compte',
+              'Depuis l’app ou le Web ; vos données personnelles sont effacées.',
             ],
           ].map(([term, detail]) => (
             <div key={term}>

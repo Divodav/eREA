@@ -107,7 +107,7 @@ export default function DeleteAccountPage() {
           <div className="rounded-2xl border border-erea-line bg-white p-6 sm:p-8">
             <h2 className="font-display text-lg font-bold text-erea-ink">Ce qui est supprimé et ce qui peut rester</h2>
             <p className="mt-3 text-sm leading-relaxed text-erea-muted">
-              Après vérification, l’accès au compte est désactivé et les données de profil qui peuvent être supprimées — comme le nom affiché, le téléphone et la photo — sont effacées ou anonymisées.
+              Après vérification, le compte est supprimé définitivement : nom, téléphone, e-mail, photo, adresses, messages, texte des avis et, pour un professionnel, pièces d’identité et salon.
             </p>
             <div className="mt-5 border-t border-erea-line pt-5">
               <p className="flex items-start gap-2 text-sm font-semibold leading-relaxed text-erea-ink">
@@ -115,7 +115,7 @@ export default function DeleteAccountPage() {
                 Vous pouvez faire cette demande sans vous connecter à l’application.
               </p>
               <p className="mt-4 text-sm leading-relaxed text-erea-muted">
-                Certaines informations liées à l’authentification, aux commandes, paiements, wallets et recharges, dossiers KYC, réclamations ou litiges peuvent devoir être conservées pour la sécurité, la prévention de la fraude, la traçabilité ou les obligations applicables. Elles sont conservées selon leur nature et supprimées ou anonymisées lorsqu’elles ne sont plus nécessaires. L’équipe vous précisera ce qui s’applique à votre demande.
+                Seuls restent les montants et les dates des commandes, des commissions et des recharges, ainsi que les litiges, pour la comptabilité et le traitement des réclamations. Le plus rapide est de supprimer le compte vous-même dans l’application : Paramètres, puis « Supprimer mon compte ».
               </p>
             </div>
             <Link
@@ -127,7 +127,7 @@ export default function DeleteAccountPage() {
             </Link>
           </div>
           <p className="mt-5 px-1 text-xs leading-relaxed text-erea-muted">
-            Une commande en cours ou un solde wallet à régulariser peut nécessiter une étape de résolution avant la fermeture complète du compte. Vous pouvez tout de même initier votre demande ici.
+            Une commande en cours ou un compte de facturation à régler doit être traité avant la suppression. Vous pouvez tout de même initier votre demande ici.
           </p>
         </aside>
       </div>
