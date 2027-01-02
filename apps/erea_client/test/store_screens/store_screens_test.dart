@@ -80,8 +80,8 @@ Json _order(
 };
 
 final _orders = [
-  _order('o1', 'nails', 18000, const Duration(hours: 3)),
-  _order('o2', 'coiffure_homme', 13000, const Duration(hours: 5)),
+  _order('o1', 'nails', 18000, const Duration(minutes: 40)),
+  _order('o2', 'coiffure_homme', 13000, const Duration(minutes: 95)),
   _order('o3', 'makeup', 33000, const Duration(days: 2)),
   _order('o4', 'nails', 15000, const Duration(days: 4), travel: 'client_moves'),
   _order('o5', 'coiffure_homme', 13000, const Duration(days: 6)),
@@ -154,7 +154,7 @@ class _Repo extends EreaRepository {
       switch (name) {
         'refresh_order' => order,
         'order_contact' => {
-          'full_name': 'Aïcha Mbala',
+          'full_name': 'Grâce Mbuyi',
           'phone_number': '+243900000000',
         },
         _ => null,
