@@ -38,10 +38,10 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
       await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(tr('Confirmer la désactivation')),
+          title: Text(tr('Supprimer définitivement ?')),
           content: Text(
             tr(
-              'Cette action désactive l’accès à votre compte. L’e-mail de connexion et les dossiers liés aux commandes, aux transactions, à la vérification du compte et aux litiges restent conservés pour la traçabilité et les obligations applicables. Vous ne pourrez plus vous connecter à ce compte.',
+              'Votre compte et vos données personnelles seront effacés tout de suite. Cette action est irréversible : vous ne pourrez plus vous connecter à ce compte.',
             ),
           ),
           actions: [
@@ -55,7 +55,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(tr('Désactiver le compte')),
+              child: Text(tr('Supprimer mon compte')),
             ),
           ],
         ),
@@ -98,7 +98,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                 Expanded(
                   child: Text(
                     tr(
-                      'La demande désactive votre accès et anonymise le nom, le téléphone et la photo de votre profil. L’e-mail de connexion et les données liées aux commandes, aux transactions, à la vérification du compte et aux litiges restent conservés pour la traçabilité et les obligations applicables. Toute commande en cours doit être terminée ou annulée avant la demande.',
+                      'La suppression est immédiate et définitive. Elle efface votre nom, votre téléphone, votre e-mail, votre photo, vos adresses, vos messages, le texte de vos avis et, pour un professionnel, ses pièces d’identité et son salon. Seuls restent, pour la comptabilité et les réclamations, les montants des commandes et des commissions, les litiges et, pour un professionnel, les règlements de facturation avec le numéro utilisé. Toute commande en cours doit être terminée ou annulée avant.',
                     ),
                     style: const TextStyle(fontSize: 13, height: 1.4),
                   ),
@@ -124,7 +124,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
         ],
       ),
       bottom: ActionButton(
-        'Confirmer la suppression',
+        'Supprimer mon compte',
         secondary: true,
         onPressed: () async {
           if (!await _confirmDeactivation(context) || !mounted) return;
