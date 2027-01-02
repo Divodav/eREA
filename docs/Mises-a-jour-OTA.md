@@ -13,6 +13,8 @@ Le workflow lance les tests, construit la mise à jour, puis l'envoie. La case *
 
 Sur le téléphone, l'app télécharge la mise à jour en arrière-plan quand on l'ouvre. Le changement apparaît à l'ouverture suivante, après une fermeture complète de l'app.
 
+Pour savoir ce qu'un téléphone a reçu, regarder tout en bas de **Paramètres** : la ligne « Mise à jour 1 » est dans `settings_page.dart`, et il faut augmenter son numéro à chaque envoi OTA.
+
 ## Ce qui passe en OTA, et ce qui demande un build
 
 | Passe en OTA | Demande un nouveau build |
@@ -25,6 +27,8 @@ Sur le téléphone, l'app télécharge la mise à jour en arrière-plan quand on
 | | Fichiers des dossiers `android/` et `ios/` |
 
 En cas de doute, lancer d'abord le workflow avec **Vérifier seulement**. Sur Android, un changement natif bloque l'envoi. Sur iOS, il peut ne donner qu'un avertissement : c'est pourquoi le workflow passe toujours Android en premier quand les deux sont choisis.
+
+Sur iOS, l'avertissement « Your app contains native changes » apparaît même sans changement natif : deux compilations rangent le SDK Google Maps (fonctions `GMS…`) un peu différemment. Il est sans effet tant que rien n'a bougé dans `ios/` ni dans les paquets natifs.
 
 ## Versions
 
