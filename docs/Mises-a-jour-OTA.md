@@ -28,6 +28,8 @@ Pour savoir ce qu'un téléphone a reçu, regarder tout en bas de **Paramètres*
 
 En cas de doute, lancer d'abord le workflow avec **Vérifier seulement**. Sur Android, un changement natif bloque l'envoi. Sur iOS, il peut ne donner qu'un avertissement : c'est pourquoi le workflow passe toujours Android en premier quand les deux sont choisis.
 
+Sur iOS, l'avertissement « Your app contains native changes » apparaît même sans changement natif : deux compilations rangent le SDK Google Maps (fonctions `GMS…`) un peu différemment. Il est sans effet tant que rien n'a bougé dans `ios/` ni dans les paquets natifs.
+
 ## Versions
 
 - Une mise à jour OTA vise **une version précise**, par exemple `1.0.2+525600`. Les téléphones restés sur une version plus ancienne ne la reçoivent pas.
