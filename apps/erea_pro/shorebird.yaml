@@ -1,0 +1,6 @@
+# Mises à jour OTA (docs/Mises-a-jour-OTA.md). Cet identifiant n'est pas secret.
+# Ne pas le changer : les téléphones déjà équipés ne recevraient plus rien.
+app_id: 1d10d4f4-3104-48ea-a1b3-ac27b370bd94
+
+# Même version que dans les workflows mobile-*.yml.
+flutter_version: 3.50.4
