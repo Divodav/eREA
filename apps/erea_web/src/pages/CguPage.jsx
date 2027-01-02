@@ -9,9 +9,9 @@ const SECTIONS = [
     content: (
       <>
         <p>
-          La société <strong>eREA SARL</strong>, société à responsabilité limitée de droit
-          congolais, immatriculée au RCCM de Kinshasa sous le numéro{' '}
-          <strong>CD/KIN/RCCM/24-B-01429</strong>, édite et exploite la plateforme
+          <strong>ETS TEKSCAPE IT</strong>, établissement de droit congolais immatriculé au
+          RCCM de Kinshasa sous le numéro <strong>CD/KIN/RCCM/14-A-16175</strong>, édite et
+          exploite la plateforme
           technologique eREA (applications mobiles et site internet).
         </p>
         <p>
@@ -195,8 +195,8 @@ export default function CguPage() {
       eyebrow="Cadre contractuel"
       title="Conditions générales d’utilisation"
       intro="Les règles qui encadrent l’usage de la plateforme eREA par les clients, les artisans et les salons partenaires à Kinshasa."
-      updated="17 novembre 2026"
-      version="2.4"
+      updated="2 janvier 2027"
+      version="2.5"
       readingMinutes={7}
       Icon={Scale}
       sections={SECTIONS}

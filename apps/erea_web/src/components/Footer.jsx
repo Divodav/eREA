@@ -86,7 +86,7 @@ export default function Footer() {
 
         {/* Barre inférieure de copyright et accès direct */}
         <div className="flex flex-col gap-4 pt-6 text-xs text-white/75 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} eREA SARL. Tous droits réservés.</p>
+          <p>© {year} eREA, service de ETS TEKSCAPE IT. Tous droits réservés.</p>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <Link to="/cgu" className="transition-colors hover:text-white">

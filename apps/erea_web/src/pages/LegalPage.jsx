@@ -7,15 +7,10 @@ const DATA_RIGHTS_WHATSAPP = `https://wa.me/243817947605?text=${encodeURICompone
 )}`;
 
 const IDENTITY = [
-  ['Dénomination sociale', 'eREA SARL'],
-  ['Forme juridique', 'Société à responsabilité limitée'],
-  [
-    'Siège social',
-    'Immeuble Crown Tower, Boulevard du 30 Juin, Gombe, Kinshasa, RDC',
-  ],
-  ['RCCM', 'CD/KIN/RCCM/24-B-01429'],
-  ['Identification nationale', '01-G4700-N88129Q'],
-  ['Numéro impôt (NIF)', 'A2418934L'],
+  ['Éditeur', 'ETS TEKSCAPE IT'],
+  ['Forme juridique', 'Établissement (entreprise individuelle)'],
+  ['Adresse', 'Avenue TSF n° 108, Gombe, Kinshasa, RDC'],
+  ['RCCM', 'CD/KIN/RCCM/14-A-16175'],
   ['Email', 'contact@erea-app.com'],
   ['Téléphone / WhatsApp', '+243 817 947 605'],
 ];
@@ -48,8 +43,8 @@ const SECTIONS = [
     title: 'Directeur de la publication',
     content: (
       <p>
-        Le directeur de la publication de la plateforme eREA est le représentant légal de la
-        société eREA SARL.
+        Le directeur de la publication de la plateforme eREA est la personne responsable de
+        l’établissement ETS TEKSCAPE IT.
       </p>
     ),
   },
@@ -86,8 +81,8 @@ const SECTIONS = [
       <>
         <p>
           L’ensemble des éléments graphiques, marques, logos, visuels, maquettes logicielles
-          et codes sources constitutifs de la plateforme eREA sont la propriété exclusive
-          d’eREA SARL et sont protégés au titre des dispositions du droit de la propriété
+          et codes sources constitutifs de la plateforme eREA appartiennent à leurs titulaires
+          respectifs et sont protégés au titre des dispositions du droit de la propriété
           intellectuelle de l’OAPI et des conventions internationales.
         </p>
         <p>
@@ -126,9 +121,9 @@ export default function LegalPage() {
     <LegalLayout
       eyebrow="Informations légales"
       title="Mentions légales"
-      intro="Identification de la société éditrice, responsabilités éditoriales et informations d’hébergement de la plateforme eREA."
-      updated="1er octobre 2026"
-      version="1.2"
+      intro="Identification de l’éditeur, responsabilités éditoriales et informations d’hébergement de la plateforme eREA."
+      updated="2 janvier 2027"
+      version="1.3"
       readingMinutes={4}
       Icon={Building2}
       sections={SECTIONS}
@@ -136,11 +131,11 @@ export default function LegalPage() {
         <div className="flex flex-col gap-4 rounded-xl border border-erea-line bg-erea-paper p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-erea-muted">
-              Société éditrice
+              Éditeur
             </p>
-            <p className="mt-2 font-display text-lg font-bold text-erea-ink">eREA SARL</p>
+            <p className="mt-2 font-display text-lg font-bold text-erea-ink">ETS TEKSCAPE IT</p>
             <p className="mt-1 text-xs text-erea-muted">
-              RCCM CD/KIN/RCCM/24-B-01429 · Kinshasa, RDC
+              RCCM CD/KIN/RCCM/14-A-16175 · Kinshasa, RDC
             </p>
           </div>
           <a
