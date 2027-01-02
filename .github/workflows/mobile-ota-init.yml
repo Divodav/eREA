@@ -9,6 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+      # Sans SDK Android visible, init saute la détection des variantes (aucune ici).
+      ANDROID_HOME: ''
+      ANDROID_SDK_ROOT: ''
     steps:
       - uses: actions/checkout@v4
         with:
