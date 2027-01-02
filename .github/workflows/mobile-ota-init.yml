@@ -1,0 +1,25 @@
+name: TEMP Shorebird init
+on:
+  push:
+    branches: [ota-init]
+permissions:
+  contents: read
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Secret present
+        run: |
+          if [ -z "$SHOREBIRD_TOKEN" ]; then echo "::error::SHOREBIRD_TOKEN absent"; exit 1; fi
+          echo "SHOREBIRD_TOKEN present"
+      - uses: shorebirdtech/setup-shorebird@v1
+      - run: shorebird init --display-name "eREA Client"
+        working-directory: apps/erea_client
+      - run: shorebird init --display-name "eREA Pro"
+        working-directory: apps/erea_pro
+      - run: git status --short; cat apps/erea_client/shorebird.yaml apps/erea_pro/shorebird.yaml; git diff
