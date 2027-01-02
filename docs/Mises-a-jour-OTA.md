@@ -13,6 +13,8 @@ Le workflow lance les tests, construit la mise à jour, puis l'envoie. La case *
 
 Sur le téléphone, l'app télécharge la mise à jour en arrière-plan quand on l'ouvre. Le changement apparaît à l'ouverture suivante, après une fermeture complète de l'app.
 
+Pour savoir ce qu'un téléphone a reçu, regarder tout en bas de **Paramètres** : la ligne « Mise à jour 1 » est dans `settings_page.dart`, et il faut augmenter son numéro à chaque envoi OTA.
+
 ## Ce qui passe en OTA, et ce qui demande un build
 
 | Passe en OTA | Demande un nouveau build |
