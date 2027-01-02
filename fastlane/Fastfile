@@ -39,7 +39,7 @@ end
 def build_command(platform, ota)
   if ota
     check_ota_ready
-    ["shorebird", "release", platform]
+    ["shorebird", "release", platform, "--dry-run"]
   else
     ["flutter", "build", platform == "ios" ? "ipa" : "appbundle", "--release"]
   end
@@ -154,6 +154,10 @@ platform :android do
     upload_android_bundle("production")
   end
 
+  lane :dry do
+    build_android_bundle(ota: true)
+  end
+
   desc "Envoyer une mise à jour OTA aux téléphones Android."
   lane :ota do
     push_ota_patch("android")
@@ -198,6 +202,10 @@ platform :ios do
       submit_for_review: false,
       force: true
     )
+  end
+
+  lane :dry do
+    build_ios_ipa(ota: true)
   end
 
   desc "Envoyer une mise à jour OTA aux iPhone."
