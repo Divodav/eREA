@@ -1,0 +1,28 @@
+name: TEMP Store screens
+on:
+  push:
+    branches: [store-screens-temp]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+          cache-key: flutter-3.50.4-${{ runner.os }}-${{ hashFiles('apps/erea_client/pubspec.lock', 'apps/erea_pro/pubspec.lock') }}
+      - working-directory: apps/erea_client
+        run: flutter pub get
+      - working-directory: apps/erea_client
+        run: flutter test --no-pub test/store_screens || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-screens
+          path: apps/erea_client/build/store
+          retention-days: 3
