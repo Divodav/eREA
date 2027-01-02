@@ -60,6 +60,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('eREA Pro · Kinshasa'), findsOneWidget);
+    expect(find.textContaining('Mise à jour '), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

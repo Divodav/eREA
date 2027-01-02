@@ -125,6 +125,19 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 4),
+          // Repère visible des envois OTA : l'augmenter à chaque mise à jour
+          // envoyée sans nouveau build (docs/Mises-a-jour-OTA.md).
+          Center(
+            child: Text(
+              tr('Mise à jour 1'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                color: ReaColors.textSubtle,
+              ),
+            ),
+          ),
         ],
       ),
     );
